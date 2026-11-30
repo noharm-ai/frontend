@@ -36,11 +36,14 @@ const formTemplate = {
   ],
 };
 
-const prescriptionWith = (formValues: Record<string, unknown>) => {
+const prescriptionWith = (
+  formValues: Record<string, unknown>,
+  template: unknown = formTemplate,
+) => {
   const fixture = loadFixture<{
     data: { prescription: Record<string, unknown>[] } & Record<string, unknown>;
   }>("prescriptions/single-199.json");
-  fixture.data.formTemplate = formTemplate;
+  fixture.data.formTemplate = template;
   fixture.data.prescription = fixture.data.prescription.map((drug) => ({
     ...drug,
     formValues: formValues[drug.idPrescriptionDrug as string] ?? null,
@@ -63,6 +66,7 @@ async function openPrescription(
   page: Page,
   mockApi: MockApi,
   formValues: Record<string, unknown>,
+  template?: unknown,
 ) {
   const auth = loadFixture<{ permissions: string[] }>("auth/authenticate.json");
   await loginWithAuth(page, mockApi, {
@@ -71,7 +75,7 @@ async function openPrescription(
   });
 
   mockApi.override("GET /prescriptions/:id", {
-    json: prescriptionWith(formValues),
+    json: prescriptionWith(formValues, template),
   });
 
   await page.goto("/prescricao/199");
@@ -147,4 +151,28 @@ test("a failing save warns and keeps the count", async ({ page, mockApi }) => {
   expect(formCalls(mockApi)).toHaveLength(1);
   await expect(box.locator(".drug-form-status-content")).toHaveText("1 / 2");
   await expect(box.locator("button:has(.anticon-save)")).toBeEnabled();
+});
+
+test("without a form template the save does nothing", async ({
+  page,
+  mockApi,
+}) => {
+  await openPrescription(
+    page,
+    mockApi,
+    { "9001": { q1: "sim", updated: true }, "9002": { q1: "não" } },
+    null,
+  );
+
+  const box = page.locator("div:has(> .drug-form-status)");
+  await expect(box.locator(".drug-form-status-content")).toHaveText("1 / 2");
+
+  const pageErrors: Error[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error));
+
+  await box.locator("button:has(.anticon-save)").click();
+
+  await expect(box.locator(".drug-form-status-content")).toHaveText("1 / 2");
+  expect(formCalls(mockApi)).toHaveLength(0);
+  expect(pageErrors).toHaveLength(0);
 });

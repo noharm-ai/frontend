@@ -67,10 +67,19 @@ const drugReferenceDrawerSlice = createSlice({
         state.status = "loading";
       })
       .addCase(fetchDrugReference.fulfilled, (state, action) => {
+        // a late answer for a substance the drawer no longer shows
+        if (action.meta.arg.sctid !== state.sctid) {
+          return;
+        }
+
         state.status = "succeeded";
         state.data = action.payload.data.data;
       })
       .addCase(fetchDrugReference.rejected, (state, action) => {
+        if (action.meta.arg.sctid !== state.sctid) {
+          return;
+        }
+
         state.status = "failed";
         state.error = action.error.message;
         state.data = {};
@@ -80,4 +89,4 @@ const drugReferenceDrawerSlice = createSlice({
 
 export const { reset, setDrawerSctid } = drugReferenceDrawerSlice.actions;
 
-export default drugReferenceDrawerSlice.reducer;
+export const drugReferenceDrawerReducer = drugReferenceDrawerSlice.reducer;

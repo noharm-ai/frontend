@@ -84,4 +84,4 @@ const drugFormStatusSlice = createSlice({
 export const { setDrugFormList, updateDrugForm, reset } =
   drugFormStatusSlice.actions;
 
-export default drugFormStatusSlice.reducer;
+export const drugFormStatusReducer = drugFormStatusSlice.reducer;

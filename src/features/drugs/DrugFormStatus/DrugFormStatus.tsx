@@ -28,7 +28,8 @@ interface IFormTemplate {
 
 interface IDrugFormStatusProps {
   title?: string;
-  template: IFormTemplate;
+  // the screen renders the box even when the schema has no form template
+  template?: IFormTemplate | null;
 }
 
 const highlightRow = (rowKey: string | null) => {
@@ -61,6 +62,10 @@ export function DrugFormStatus({ title, template }: IDrugFormStatusProps) {
   });
 
   const saveAll = () => {
+    if (!template?.data) {
+      return;
+    }
+
     const errors: string[] = [];
     const requiredQuestions: Record<string, boolean> = {};
     template.data.forEach((g) => {
