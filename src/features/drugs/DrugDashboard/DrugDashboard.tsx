@@ -27,7 +27,7 @@ import Button from "components/Button";
 import PermissionService from "services/PermissionService";
 import Permission from "models/Permission";
 import { PageHeader } from "src/styles/PageHeader.style";
-import DrugReferenceDrawer from "features/admin/DrugReferenceDrawer/DrugReferenceDrawer";
+import { DrugReferenceDrawer } from "features/admin/DrugReferenceDrawer/DrugReferenceDrawer";
 import SubstanceForm from "features/admin/Substance/Form/SubstanceForm";
 import { KnowledgeBaseIcon } from "features/knowledgeBase/KnowledgeBaseIcon/KnowledgeBaseIcon";
 
