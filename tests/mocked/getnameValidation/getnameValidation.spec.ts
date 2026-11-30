@@ -37,6 +37,10 @@ type GetnameOptions = {
   hang?: boolean;
   // /health sends its headers and never finishes the body
   stallBody?: boolean;
+  // the getname is published under this path (e.g. "/getname")
+  prefix?: string;
+  // status of POST /patient-name/multiple when the request is authorized
+  multipleStatus?: number;
 };
 
 type Getname = {
@@ -58,12 +62,25 @@ const startGetname = async (options: GetnameOptions = {}): Promise<Getname> => {
     legacy = false,
     hang = false,
     stallBody = false,
+    prefix = "",
+    multipleStatus = 200,
   } = options;
   const requests: string[] = [];
   const control = { down: false, hang };
 
   const server = http.createServer((req, res) => {
     requests.push(`${req.method} ${req.url}`);
+
+    // everything of the getname lives under its prefix; the rest of the host
+    // is someone else's (a 200 at the root, as a hospital's intranet would)
+    if (prefix && !req.url!.startsWith(`${prefix}/`)) {
+      res.writeHead(req.url === "/" ? 200 : 404, {
+        "Access-Control-Allow-Origin": ORIGIN,
+      });
+      res.end("intranet");
+      return;
+    }
+    req.url = req.url!.slice(prefix.length);
 
     if (control.down) {
       req.socket.destroy();
@@ -77,7 +94,7 @@ const startGetname = async (options: GetnameOptions = {}): Promise<Getname> => {
     const headers: Record<string, string> = cors
       ? {
           "Access-Control-Allow-Origin": ORIGIN,
-          "Access-Control-Allow-Headers": "authorization",
+          "Access-Control-Allow-Headers": "authorization, content-type",
           "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
         }
       : {};
@@ -121,6 +138,13 @@ const startGetname = async (options: GetnameOptions = {}): Promise<Getname> => {
       });
     }
 
+    if (req.url === "/patient-name/multiple" && req.method === "POST") {
+      if (acceptToken && req.headers.authorization !== `Bearer ${acceptToken}`) {
+        return send(401, { status: "error", message: "Token inválido" });
+      }
+      return send(multipleStatus, []);
+    }
+
     if (req.url === "/patient-name/0") {
       if (acceptToken && req.headers.authorization !== `Bearer ${acceptToken}`) {
         return send(401, { status: "error", message: "Token inválido" });
@@ -139,7 +163,7 @@ const startGetname = async (options: GetnameOptions = {}): Promise<Getname> => {
   const { port } = server.address() as AddressInfo;
 
   return {
-    url: `http://localhost:${port}/`,
+    url: `http://localhost:${port}${prefix}/`,
     requests,
     control,
     close: () =>
@@ -212,7 +236,9 @@ test("an anonymous visitor tests a healthy getname and the receipt becomes a tic
 }) => {
   getname = await startGetname();
   mockApi.override("GET /public/getname-validation/:token", {
-    json: plan(getname),
+    json: plan(getname, {
+      multipleNameUrl: `${getname.url}patient-name/multiple`,
+    }),
   });
   mockApi.override("POST /public/getname-validation/:token/result", {
     json: saved(),
@@ -234,7 +260,14 @@ test("an anonymous visitor tests a healthy getname and the receipt becomes a tic
   await expect(
     page.getByText("Tudo certo: o getname está acessível e funcionando"),
   ).toBeVisible();
-  for (const id of ["reachability", "health", "database", "auth_config", "lookup"]) {
+  for (const id of [
+    "reachability",
+    "health",
+    "database",
+    "auth_config",
+    "lookup",
+    "lookup_multiple",
+  ]) {
     await expect(check(page, id)).toHaveAttribute("data-status", "passed");
   }
   await expect(page.getByText("no chamado T0042")).toBeVisible();
@@ -255,6 +288,7 @@ test("an anonymous visitor tests a healthy getname and the receipt becomes a tic
     "database",
     "auth_config",
     "lookup",
+    "lookup_multiple",
   ]);
   expect(receipt.environment.pageOrigin).toBe(ORIGIN);
   // the browser in words, for who reads the ticket: name and version
@@ -264,7 +298,60 @@ test("an anonymous visitor tests a healthy getname and the receipt becomes a tic
   expect(receipt.environment.getnameVersion).toBe("3.1.0");
   // the lookup asks for a patient that does not exist, and no name travels
   expect(getname.requests).toContain("GET /patient-name/0");
+  // the url the lists use is asked for the same patient that does not exist
+  expect(getname.requests).toContain("POST /patient-name/multiple");
   expect(result!.postData).not.toContain("Paciente 0");
+});
+
+test("a batch url that fails is reported even when the single lookup works", async ({
+  page,
+  mockApi,
+}) => {
+  getname = await startGetname({ multipleStatus: 404 });
+  mockApi.override("GET /public/getname-validation/:token", {
+    json: plan(getname, {
+      multipleNameUrl: `${getname.url}patient-name/multiple`,
+    }),
+  });
+  mockApi.override("POST /public/getname-validation/:token/result", {
+    json: saved(),
+  });
+
+  await page.goto(`/validar-getname/${LINK}`);
+  await page.getByRole("button", { name: "Iniciar teste" }).click();
+
+  // one name at a time works; the lists of the app would show none
+  await expect(verdict(page)).toHaveAttribute("data-diagnosis", "lookup_error");
+  await expect(check(page, "lookup")).toHaveAttribute("data-status", "passed");
+  await expect(check(page, "lookup_multiple")).toHaveAttribute(
+    "data-status",
+    "failed",
+  );
+});
+
+test("a getname published under a path is tested under that path, slash or not", async ({
+  page,
+  mockApi,
+}) => {
+  getname = await startGetname({ prefix: "/getname" });
+  // as a configuration could have it: no slash at the end
+  const base = getname.url.replace(/\/$/, "");
+  mockApi.override("GET /public/getname-validation/:token", {
+    json: plan({ url: `${base}/` }, { baseUrl: base }),
+  });
+  mockApi.override("POST /public/getname-validation/:token/result", {
+    json: saved(),
+  });
+
+  await page.goto(`/validar-getname/${LINK}`);
+  await page.getByRole("button", { name: "Iniciar teste" }).click();
+
+  // not the root of the host, which answers 200 for something else
+  await expect(verdict(page)).toHaveAttribute("data-diagnosis", "ok");
+  expect(getname.requests).toContain("GET /getname/health");
+  expect(getname.requests).toContain("GET /getname/health/detailed");
+  expect(getname.requests).not.toContain("GET /health");
+  expect(getname.requests).not.toContain("GET /");
 });
 
 test("a getname with authentication is tested with the token the backend issues", async ({
@@ -567,11 +654,12 @@ const withLocalNetworkPermission = async (
         : query(descriptor);
   }, state);
 
+  // the browser reports the change once per name the permission goes by
   return (next: "prompt" | "granted" | "denied") =>
     page.evaluate((value) => {
       const status = (window as any).__localNetwork;
       status.state = value;
-      status.onchange?.();
+      for (let alias = 0; alias < 3; alias += 1) status.onchange?.();
     }, next);
 };
 
@@ -675,7 +763,7 @@ test("answering the permission prompt late restarts the test by itself", async (
   await waitForDiagnosis(page, "ok");
 });
 
-test("a getname that sends its headers and stalls the body does not hold the test forever", async ({
+test("a getname that sends its headers and stalls the body is silence, and does not hold the test forever", async ({
   page,
   mockApi,
 }) => {
@@ -692,14 +780,13 @@ test("a getname that sends its headers and stalls the body does not hold the tes
   await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
-  // something answered, but not as a getname: the body is read under the
-  // same deadline as the request
-  await waitForDiagnosis(page, "http_error");
+  // the body is read under the same deadline as the request, and an answer
+  // that never finishes is no answer
+  await waitForDiagnosis(page, "unreachable_timeout");
   await expect(check(page, "reachability")).toHaveAttribute(
     "data-status",
-    "passed",
+    "failed",
   );
-  await expect(check(page, "health")).toHaveAttribute("data-status", "failed");
 });
 
 test("a getname the app answers with headers of its own is not failed for asking authentication", async ({
@@ -806,6 +893,8 @@ test("a browser that blocks the local network says where to click, and the test 
   await setPermission("granted");
 
   await expect(verdict(page)).toHaveAttribute("data-diagnosis", "ok");
+  await expect(page.getByText("no chamado T0042")).toBeVisible();
+  // one change, reported once per alias of the permission: one new run
   expect(receipts(mockApi)).toHaveLength(2);
 });
 
@@ -987,6 +1076,27 @@ test("a result that could not be saved can be sent again or copied", async ({
   await expect(
     page.getByText("Resultado registrado para a equipe NoHarm."),
   ).toBeVisible();
+});
+
+test("a saved run counts even when the answer does not say how many there are", async ({
+  page,
+  mockApi,
+}) => {
+  getname = await startGetname();
+  mockApi.override("GET /public/getname-validation/:token", {
+    json: plan(getname, { runs: 29 }),
+  });
+  mockApi.override("POST /public/getname-validation/:token/result", {
+    json: { status: "success", data: { saved: true, ticket: "T0042" } },
+  });
+
+  await page.goto(`/validar-getname/${LINK}`);
+  await page.getByRole("button", { name: "Iniciar teste" }).click();
+
+  await expect(verdict(page)).toHaveAttribute("data-diagnosis", "ok");
+  await expect(
+    page.getByRole("button", { name: "Testar novamente" }),
+  ).toBeDisabled();
 });
 
 test("a link that reached its run limit cannot test again", async ({

@@ -2,7 +2,10 @@ import styled from "styled-components";
 
 import colors from "styles/colors";
 import { get } from "styles/utils";
-import { Brand as LoginBrand } from "components/Login/Login.style";
+import {
+  Brand as LoginBrand,
+  BrandEN as LoginBrandEN,
+} from "components/Login/Login.style";
 
 /* a page of its own, centered: the login layout keeps its form to one side
    and is one screen tall, and a receipt is neither */
@@ -25,6 +28,13 @@ export const PageContainer = styled.div`
 
 /* the login's logo, with the room a page that scrolls can spare */
 export const Brand = styled(LoginBrand)`
+  && {
+    width: 13em;
+    margin: 0 auto 32px;
+  }
+`;
+
+export const BrandEN = styled(LoginBrandEN)`
   && {
     width: 13em;
     margin: 0 auto 32px;

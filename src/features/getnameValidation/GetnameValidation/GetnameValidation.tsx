@@ -32,6 +32,7 @@ import {
 } from "../getnameDiagnostics";
 import {
   Brand,
+  BrandEN,
   CheckIcon,
   CheckList,
   Guide,
@@ -54,6 +55,7 @@ const CHECK_ORDER: CheckId[] = [
   "database",
   "auth_config",
   "lookup",
+  "lookup_multiple",
 ];
 
 // Who has to act on each diagnosis. The person in front of the page only runs
@@ -141,7 +143,8 @@ export function GetnameValidation() {
         .saveResult(token, result)
         .then((response: any) => {
           setTicket(response.data.data.ticket ?? null);
-          setRuns(response.data.data.runs ?? 0);
+          // a run was saved either way: never count backwards
+          setRuns((previous) => response.data.data.runs ?? previous + 1);
           setSaveState("saved");
         })
         .catch(() => {
@@ -151,9 +154,15 @@ export function GetnameValidation() {
     [token],
   );
 
-  const start = async (observation?: Observation) => {
-    if (!plan || !token) return;
+  // Set and read synchronously: two triggers in the same tick (the browser
+  // reports a permission change once per alias of the permission) must not
+  // start two runs before React has re-rendered.
+  const runningRef = useRef(false);
 
+  const start = async (observation?: Observation) => {
+    if (!plan || !token || runningRef.current) return;
+
+    runningRef.current = true;
     setPhase("running");
     setChecks([]);
     setReceipt(null);
@@ -178,6 +187,7 @@ export function GetnameValidation() {
       onPermissionPrompt: () => setPermissionPrompt(true),
     });
 
+    runningRef.current = false;
     setPermissionPrompt(false);
     setRunning(null);
     setChecks(result.checks);
@@ -457,7 +467,11 @@ export function GetnameValidation() {
 
   return (
     <PageContainer>
-      <Brand title="noHarm.ai" />
+      {i18n.language?.startsWith("en") ? (
+        <BrandEN title="noHarm.ai" />
+      ) : (
+        <Brand title="noHarm.ai" />
+      )}
 
       <ValidationCard>
         <h1 data-kb="getnameValidation.title">

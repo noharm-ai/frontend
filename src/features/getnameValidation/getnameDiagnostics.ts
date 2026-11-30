@@ -24,7 +24,8 @@ export type CheckId =
   | "health"
   | "database"
   | "auth_config"
-  | "lookup";
+  | "lookup"
+  | "lookup_multiple";
 
 export interface ICheck {
   id: CheckId;
@@ -46,6 +47,8 @@ export interface IValidationPlan {
   mode?: "browser" | "backend" | "unconfigured";
   baseUrl?: string | null;
   nameUrl?: string | null;
+  // the url the lists of patients use (one request for many ids)
+  multipleNameUrl?: string | null;
   // token: with a getname token; open: without one; skip: not tested
   lookup?: "token" | "open" | "skip";
   // the app authenticates with headers of its own (never handed to this page)
@@ -137,6 +140,18 @@ const MAX_DETAIL = 300;
  */
 export const addressSpaceOf = (hostname: string): AddressSpace => {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+
+  // an ipv4 address written as ipv6 (::ffff:192.168.0.10, which the browser
+  // normalises to ::ffff:c0a8:a) lives where the ipv4 one does
+  const mapped = host.match(/^::ffff:(?:(\d{1,3}(?:\.\d{1,3}){3})|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/);
+  if (mapped) {
+    if (mapped[1]) return addressSpaceOf(mapped[1]);
+
+    const [high, low] = [parseInt(mapped[2], 16), parseInt(mapped[3], 16)];
+    return addressSpaceOf(
+      [high >> 8, high & 255, low >> 8, low & 255].join("."),
+    );
+  }
 
   if (host === "localhost" || host.endsWith(".localhost") || host === "::1") {
     return "loopback";
@@ -337,7 +352,11 @@ const attempt = async (
       try {
         body = await response.json();
       } catch {
-        // not JSON, or the deadline passed while it was coming
+        // the deadline passed while the body was coming: that is silence, the
+        // same as no answer at all, not "an answer that is not JSON"
+        if (timedOut) {
+          return { timedOut, durationMs: Math.round(performance.now() - start) };
+        }
         body = null;
       }
     }
@@ -430,7 +449,11 @@ const parseBaseUrl = (plan: IValidationPlan): URL | null => {
   }
 
   try {
-    const base = new URL(plan.baseUrl);
+    // "health" is resolved against this: without the slash at the end the last
+    // segment of a path prefix would be dropped (/getname -> /health)
+    const base = new URL(
+      plan.baseUrl.endsWith("/") ? plan.baseUrl : `${plan.baseUrl}/`,
+    );
 
     // the address is also offered as a link to open: nothing but http(s)
     return base.protocol === "http:" || base.protocol === "https:" ? base : null;
@@ -708,68 +731,97 @@ export const runGetnameValidation = async (
   }
 
   // --- lookup: does a name request go all the way to the database? ----------
-  if (plan.lookup === "skip" || !plan.nameUrl) {
+  if (plan.lookup === "skip" || (!plan.nameUrl && !plan.multipleNameUrl)) {
     add({ id: "lookup", status: "skipped", code: "not_tested" });
     return finish();
   }
 
-  progress("lookup");
   const headers: Record<string, string> = {};
 
   if (plan.lookup === "token") {
+    progress(plan.nameUrl ? "lookup" : "lookup_multiple");
     try {
       headers.Authorization = `Bearer ${await options.getAuthToken()}`;
     } catch {
-      add({ id: "lookup", status: "failed", code: "token_unavailable" });
+      add({
+        id: plan.nameUrl ? "lookup" : "lookup_multiple",
+        status: "failed",
+        code: "token_unavailable",
+      });
       return finish();
     }
   }
 
-  const lookup = await attempt(
-    plan.nameUrl.replace(ID_FLAG, LOOKUP_ID),
-    { mode: "cors", headers },
-    timeoutMs,
-  );
+  // One name request, judged by its status alone: the body is never read, so
+  // found or not, no name is kept or shown. Returns whether it passed.
+  const lookup = async (
+    id: CheckId,
+    url: string,
+    init: RequestInit,
+    passes: Record<number, string>,
+  ): Promise<boolean> => {
+    progress(id);
+    const answer = await attempt(url, { mode: "cors", ...init }, timeoutMs);
 
-  if (!lookup.response) {
-    // the getname answered /health a moment ago: what changed is the request
-    // (its header asks for a CORS preflight)
+    if (!answer.response) {
+      // the getname answered /health a moment ago: what changed is the request
+      // (its headers ask for a CORS preflight)
+      add({
+        id,
+        status: "failed",
+        code: answer.timedOut ? "lookup_timeout" : "preflight_blocked",
+        durationMs: answer.durationMs,
+      });
+      return false;
+    }
+
+    const httpStatus = answer.response.status;
+    const passed = passes[httpStatus];
+
     add({
-      id: "lookup",
-      status: "failed",
-      code: lookup.timedOut ? "lookup_timeout" : "preflight_blocked",
-      durationMs: lookup.durationMs,
+      id,
+      status: passed ? "passed" : "failed",
+      code:
+        passed ??
+        (httpStatus === 401 || httpStatus === 403
+          ? plan.lookup === "token"
+            ? "token_refused"
+            : "unauthorized"
+          : "lookup_error"),
+      httpStatus,
+      durationMs: answer.durationMs,
     });
+
+    return Boolean(passed);
+  };
+
+  // one patient: the getname answers an id it does not know with 400; a 404
+  // is a wrong path
+  if (
+    plan.nameUrl &&
+    !(await lookup(
+      "lookup",
+      plan.nameUrl.replace(ID_FLAG, LOOKUP_ID),
+      { headers },
+      { 200: "found", 400: "not_found_as_expected" },
+    ))
+  ) {
     return finish();
   }
 
-  const httpStatus = lookup.response.status;
-  // the body is never read: found or not, no name is kept or shown. The
-  // getname answers an id it does not know with 400; a 404 is a wrong path
-  if (httpStatus === 200 || httpStatus === 400) {
-    add({
-      id: "lookup",
-      status: "passed",
-      code: httpStatus === 200 ? "found" : "not_found_as_expected",
-      httpStatus,
-      durationMs: lookup.durationMs,
-    });
-  } else if (httpStatus === 401 || httpStatus === 403) {
-    add({
-      id: "lookup",
-      status: "failed",
-      code: plan.lookup === "token" ? "token_refused" : "unauthorized",
-      httpStatus,
-      durationMs: lookup.durationMs,
-    });
-  } else {
-    add({
-      id: "lookup",
-      status: "failed",
-      code: "lookup_error",
-      httpStatus,
-      durationMs: lookup.durationMs,
-    });
+  // many patients in one request, as the lists of the app ask: a url of its
+  // own, which can be wrong or blocked while the single one works
+  if (plan.multipleNameUrl) {
+    await lookup(
+      "lookup_multiple",
+      plan.multipleNameUrl,
+      {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ patients: [Number(LOOKUP_ID)] }),
+      },
+      { 200: "answered" },
+    );
   }
 
   return finish();

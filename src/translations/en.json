@@ -1575,7 +1575,8 @@
       "database": "Hospital database",
       "auth_config": "Authentication",
       "lookup": "Name lookup",
-      "manual": "What showed up when opening the getname"
+      "manual": "What showed up when opening the getname",
+      "lookup_multiple": "Batch name lookup (lists)"
     },
     "codes": {
       "resolved_by_backend": "Names are resolved by the NoHarm servers",
@@ -1610,7 +1611,8 @@
       "saw_not_found": "Address not found (DNS)",
       "saw_timeout": "No answer",
       "permission_pending": "No answer while the browser waited for the local network permission",
-      "custom_headers": "NoHarm uses headers of its own with this getname, which this page does not test"
+      "custom_headers": "NoHarm uses headers of its own with this getname, which this page does not test",
+      "answered": "Lookup answered"
     },
     "diagnosis": {
       "ok": {

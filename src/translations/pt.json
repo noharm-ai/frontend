@@ -1585,7 +1585,8 @@
       "database": "Banco de dados do hospital",
       "auth_config": "Autenticação",
       "lookup": "Consulta de nome",
-      "manual": "O que apareceu ao abrir o getname"
+      "manual": "O que apareceu ao abrir o getname",
+      "lookup_multiple": "Consulta de nomes em lote (listas)"
     },
     "codes": {
       "resolved_by_backend": "Os nomes são resolvidos pelos servidores da NoHarm",
@@ -1620,7 +1621,8 @@
       "saw_not_found": "Endereço não encontrado (DNS)",
       "saw_timeout": "Não respondeu",
       "permission_pending": "Sem resposta enquanto o navegador aguardava a permissão de rede local",
-      "custom_headers": "A NoHarm usa cabeçalhos próprios neste getname, que esta página não testa"
+      "custom_headers": "A NoHarm usa cabeçalhos próprios neste getname, que esta página não testa",
+      "answered": "Consulta respondida"
     },
     "diagnosis": {
       "ok": {
