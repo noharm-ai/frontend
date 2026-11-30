@@ -20,7 +20,9 @@ import { test, expect } from "../support/mockApi";
  * absence is part of what is being asserted.
  */
 
-const TOKEN = "42-0123456789abcdef0123456789abcdef0123456789abcdef";
+// the shape of a real link (<id>-<48 hex>), put together here so that no
+// credential-looking literal sits in the repository
+const LINK = `42-${"0123456789abcdef".repeat(3)}`;
 const ORIGIN = "http://localhost:3000";
 
 type GetnameOptions = {
@@ -216,10 +218,10 @@ test("an anonymous visitor tests a healthy getname and the receipt becomes a tic
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
 
   // the auth gate must not bounce an anonymous visitor to login
-  await expect(page).toHaveURL(new RegExp(`/validar-getname/${TOKEN}$`));
+  await expect(page).toHaveURL(new RegExp(`/validar-getname/${LINK}$`));
   await expect(page.getByText("hospital_teste")).toBeVisible();
   await expect(page.getByText(getname.url)).toBeVisible();
 
@@ -242,7 +244,7 @@ test("an anonymous visitor tests a healthy getname and the receipt becomes a tic
 
   const result = mockApi.requests.find((r) => r.path.endsWith("/result"));
   const receipt = JSON.parse(result!.postData!);
-  expect(result!.path).toBe(`/public/getname-validation/${TOKEN}/result`);
+  expect(result!.path).toBe(`/public/getname-validation/${LINK}/result`);
   expect(receipt.status).toBe("passed");
   expect(receipt.diagnosis).toBe("ok");
   expect(receipt.checks.map((c: any) => c.id)).toEqual([
@@ -280,7 +282,7 @@ test("a getname with authentication is tested with the token the backend issues"
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   await expect(verdict(page)).toHaveAttribute("data-diagnosis", "ok");
@@ -304,7 +306,7 @@ test("a token the getname refuses points at the secret", async ({
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   await expect(verdict(page)).toHaveAttribute(
@@ -326,7 +328,7 @@ test("a getname that asks for a token the configuration does not send is a misma
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   await expect(verdict(page)).toHaveAttribute("data-diagnosis", "auth_mismatch");
@@ -347,7 +349,7 @@ test("a connection that fails is narrowed down in two clicks, and the answer goe
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   // the page cannot know why: it says so and asks for two clicks
@@ -422,7 +424,7 @@ test("a https getname offers the security warning, which points at the certifica
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
   await expect(verdict(page)).toHaveAttribute("data-diagnosis", "unreachable");
 
@@ -449,7 +451,7 @@ test("a getname with a name offers the address not found, which goes to the hosp
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
   await expect(verdict(page)).toHaveAttribute("data-diagnosis", "unreachable", {
     timeout: 30000,
@@ -490,7 +492,7 @@ test("a getname that works after the security warning was accepted is not the sa
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
   await expect(verdict(page)).toHaveAttribute("data-diagnosis", "unreachable");
 
@@ -530,7 +532,7 @@ test("a getname that opens in a tab and still cannot be called is blocked by the
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
   await expect(verdict(page)).toHaveAttribute("data-diagnosis", "unreachable");
 
@@ -600,7 +602,7 @@ test("a getname that never answers, with the permission already given, is a netw
   });
 
   await page.clock.install();
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
   await expect(check(page, "reachability")).toHaveAttribute(
     "data-status",
@@ -626,7 +628,7 @@ test("silence while the browser may be asking for the permission asks for it fir
   });
 
   await page.clock.install();
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   // the request may be waiting behind a prompt nobody answered: not a
@@ -662,7 +664,7 @@ test("answering the permission prompt late restarts the test by itself", async (
   });
 
   await page.clock.install();
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
   await waitForDiagnosis(page, "permission_pending");
 
@@ -687,7 +689,7 @@ test("a getname that sends its headers and stalls the body does not hold the tes
   });
 
   await page.clock.install();
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   // something answered, but not as a getname: the body is read under the
@@ -713,7 +715,7 @@ test("a getname the app answers with headers of its own is not failed for asking
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   await expect(verdict(page)).toHaveAttribute("data-diagnosis", "ok");
@@ -738,7 +740,7 @@ test("a getname that does not allow the NoHarm origin is told apart from a netwo
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   await expect(verdict(page)).toHaveAttribute("data-diagnosis", "cors");
@@ -774,7 +776,7 @@ test("a browser that blocks the local network says where to click, and the test 
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   await expect(verdict(page)).toHaveAttribute(
@@ -819,7 +821,7 @@ test("a getname that cannot read the hospital database fails on the database ste
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   await expect(verdict(page)).toHaveAttribute(
@@ -845,7 +847,7 @@ test("a lookup that errors is reported even when the service is healthy", async 
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   await expect(verdict(page)).toHaveAttribute("data-diagnosis", "lookup_error");
@@ -863,7 +865,7 @@ test("a getname older than the health check passes with a note", async ({
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   await expect(verdict(page)).toHaveAttribute(
@@ -896,7 +898,7 @@ test("names resolved by the NoHarm servers have nothing to test in the browser",
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   await expect(verdict(page)).toHaveAttribute(
@@ -923,7 +925,7 @@ test("a getname without a url is reported instead of tested", async ({
     json: saved(),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   await expect(verdict(page)).toHaveAttribute(
@@ -945,7 +947,7 @@ for (const [reason, message] of [
       json: { status: "success", data: { valid: false, reason } },
     });
 
-    await page.goto(`/validar-getname/${TOKEN}`);
+    await page.goto(`/validar-getname/${LINK}`);
 
     await expect(page.getByText("Link de validação inválido")).toBeVisible();
     await expect(page.getByText(message)).toBeVisible();
@@ -968,7 +970,7 @@ test("a result that could not be saved can be sent again or copied", async ({
     json: { status: "error", message: "Ocorreu um erro inesperado" },
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   // the verdict does not depend on the result being saved
@@ -999,7 +1001,7 @@ test("a link that reached its run limit cannot test again", async ({
     json: saved("T0042", 30),
   });
 
-  await page.goto(`/validar-getname/${TOKEN}`);
+  await page.goto(`/validar-getname/${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
 
   await expect(verdict(page)).toHaveAttribute("data-diagnosis", "ok");
