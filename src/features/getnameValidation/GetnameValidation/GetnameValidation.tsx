@@ -282,7 +282,8 @@ export function GetnameValidation() {
   // a tab. Two clicks: open the getname, say what showed up; the test runs
   // again with the answer, which names the cause and goes with the receipt
   const renderGuide = () => {
-    if (!plan?.baseUrl) return null;
+    // serverOf only answers for a http(s) address: the link below opens it
+    if (!plan?.baseUrl || !serverOf(plan)) return null;
 
     return (
       <Guide data-kb="getnameValidation.guide">

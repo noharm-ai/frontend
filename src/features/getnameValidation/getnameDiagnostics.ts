@@ -430,7 +430,10 @@ const parseBaseUrl = (plan: IValidationPlan): URL | null => {
   }
 
   try {
-    return new URL(plan.baseUrl);
+    const base = new URL(plan.baseUrl);
+
+    // the address is also offered as a link to open: nothing but http(s)
+    return base.protocol === "http:" || base.protocol === "https:" ? base : null;
   } catch {
     return null;
   }
