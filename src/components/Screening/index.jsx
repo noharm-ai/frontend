@@ -19,7 +19,7 @@ import PreviousInterventionList from "containers/Screening/PreviousInterventionL
 import PageHeader from "containers/Screening/PageHeader";
 import Patient from "containers/Screening/Patient";
 import PrescriptionDrugForm from "containers/Forms/PrescriptionDrug";
-import DrugFormStatus from "features/drugs/DrugFormStatus/DrugFormStatus";
+import { DrugFormStatus } from "features/drugs/DrugFormStatus/DrugFormStatus";
 import ScreeningActions from "containers/Screening/ScreeningActions";
 import EvaluationWarning from "features/prescription/EvaluationWarning/EvaluationWarning";
 import FormIntervention from "containers/Forms/Intervention";

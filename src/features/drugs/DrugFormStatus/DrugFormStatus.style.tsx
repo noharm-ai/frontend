@@ -1,6 +1,10 @@
 import styled from "styled-components";
 
-export const DrugFormStatusContainer = styled.div`
+interface IDrugFormStatusContainerProps {
+  $completed: boolean;
+}
+
+export const DrugFormStatusContainer = styled.div<IDrugFormStatusContainerProps>`
   display: flex;
   padding: 0.5rem 1rem;
   border: 2px solid;
