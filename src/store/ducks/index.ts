@@ -1,6 +1,6 @@
 import { combineReducers } from "redux";
 
-import appReducer from "./app";
+import { appReducer } from "features/app/AppSlice";
 import authReducer from "./auth";
 import userReducer from "./user";
 import { segmentsReducer } from "features/segments/SegmentsSlice";

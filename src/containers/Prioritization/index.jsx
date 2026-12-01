@@ -1,10 +1,7 @@
 import { connect } from "react-redux";
 import { bindActionCreators } from "redux";
 
-import {
-  setScreeningListFilterThunk,
-  setJourneyThunk,
-} from "store/ducks/app/thunk";
+import { setScreeningListFilter } from "features/app/AppSlice";
 import {
   fetchPrescriptionsListThunk,
   checkScreeningThunk,
@@ -34,7 +31,6 @@ const mapStateToProps = ({ segments, prescriptions, app, drugs, user }) => ({
   drugs: drugs.search,
   frequencies: drugs.frequencies,
   prioritizationType: "cards",
-  currentJourney: app.preferences.journey,
   features: user.account.features,
   account: user.account,
 });
@@ -44,10 +40,9 @@ const mapDispatchToProps = (dispatch) =>
       fetchPrescriptionsList: fetchPrescriptionsListThunk,
       checkScreening: checkScreeningThunk,
       updatePrescriptionListStatus: updatePrescriptionStatusThunk,
-      setScreeningListFilter: setScreeningListFilterThunk,
+      setScreeningListFilter,
       searchDrugs: (idSegment, params) => searchDrugs({ idSegment, params }),
       fetchFrequencies: fetchDrugFrequencies,
-      setJourney: setJourneyThunk,
     },
     dispatch,
   );

@@ -19,7 +19,7 @@ import { useTrainingStatus } from "features/training/useTrainingStatus";
 export function useTicketCreationBlock() {
   const { isPending } = useTrainingStatus();
   const integrationStatus = useAppSelector(
-    (state) => (state.app as any).config.integrationStatus,
+    (state) => state.app.config.integrationStatus,
   );
   const canBypass = PermissionService().has(Permission.ADMIN_SUPPORT);
 

@@ -18,7 +18,7 @@ export function WelcomeOnboarding() {
   );
 
   const integrationStatus = useAppSelector(
-    (state: any) => state.app.config.integrationStatus,
+    (state) => state.app.config.integrationStatus,
   );
 
   // during integration the team is still setting the client up, so the welcome

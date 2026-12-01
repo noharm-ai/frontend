@@ -257,6 +257,27 @@ test("clearing the name cache also asks the getname service to drop its copy", a
   ).toHaveLength(1);
 });
 
+test.describe("without a getname service", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("clearing the name cache still clears it locally and confirms", async ({
+    page,
+    mockApi,
+  }) => {
+    await loginWithAuth(page, mockApi, { nameUrl: null });
+    await openProfile(page);
+
+    await page
+      .getByRole("button", { name: "Limpar cache de nomes dos pacientes" })
+      .click();
+
+    await expect(page.getByText("Cache limpo com sucesso!")).toBeVisible();
+    expect(
+      mockApi.requests.filter((r) => r.path.endsWith("/clear")),
+    ).toHaveLength(0);
+  });
+});
+
 /**
  * "Alto contraste" lives in the user preferences (redux-persist + a unique
  * memory record per user), and swaps both the styled-components palette (the
