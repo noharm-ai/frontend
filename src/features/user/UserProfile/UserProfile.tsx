@@ -33,17 +33,19 @@ export function UserProfile() {
     dispatch(resetScreeningListFilter({}));
     cleanPatientCache();
 
-    // set at login, so this page always has it
-    const nameUrl = endpointConfig.nameUrl as string;
-    const urlRequest = nameUrl.replace("{idPatient}", "clear");
+    // a schema without a getname service has no nameUrl: only the local
+    // cache is cleared then
+    if (endpointConfig.nameUrl) {
+      const urlRequest = endpointConfig.nameUrl.replace("{idPatient}", "clear");
 
-    try {
-      await axios.get(urlRequest, {
-        timeout: 8000,
-        headers: endpointConfig.nameHeaders,
-      });
-    } catch (error) {
-      console.error(error);
+      try {
+        await axios.get(urlRequest, {
+          timeout: 8000,
+          headers: endpointConfig.nameHeaders,
+        });
+      } catch (error) {
+        console.error(error);
+      }
     }
 
     notification.success({

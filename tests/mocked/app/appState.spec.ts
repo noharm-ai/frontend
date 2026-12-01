@@ -131,10 +131,14 @@ test("changing a filter is saved and sent with the next search", async ({
 test("a legacy persisted entry with retired keys still loads", async ({
   page,
 }) => {
-  // keys the old reduxsauce duck persisted and nothing reads anymore
+  // keys the old reduxsauce duck persisted and nothing reads anymore. The old
+  // duck had no persist version, so its entries carry version -1: that is what
+  // makes redux-persist run the migration (the setup login already saved 0).
   await patchPersistedAppOnce(page, {
     help: { section: null },
+    data: {},
     preferences: { journey: "cards" },
+    _persist: { version: -1, rehydrated: true },
   });
 
   await page.goto(PRIORITIZATION);
@@ -142,10 +146,18 @@ test("a legacy persisted entry with retired keys still loads", async ({
   await expect(
     page.getByRole("heading", { name: "Priorização por Pacientes" }),
   ).toBeVisible();
-  // the login config survived the rehydration
+
+  // once saved again, the entry is migrated: retired keys gone, the login
+  // config and the version kept
   await expect
-    .poll(async () => (await readPersistedApp(page))?.config?.nameUrl)
-    .toBeTruthy();
+    .poll(async () => (await readPersistedApp(page))?._persist?.version)
+    .toBe(0);
+  const persisted = await readPersistedApp(page);
+  expect(persisted).not.toHaveProperty("help");
+  expect(persisted).not.toHaveProperty("data");
+  expect(persisted).not.toHaveProperty("preferences");
+  expect(persisted?.config?.nameUrl).toBeTruthy();
+  expect(persisted?.currentVersion).toBeTruthy();
 });
 
 test("a session from another app version is sent back to login", async ({
