@@ -6,7 +6,11 @@ import { errorHandler } from "utils";
 import { segmentsFetchListSuccess } from "features/segments/SegmentsSlice";
 import { Creators as UserCreators } from "../user";
 import { Creators as AuthCreators } from "./index";
-import { Creators as AppCreators } from "../app";
+import {
+  setConfig as appSetConfig,
+  setCurrentVersion as appSetCurrentVersion,
+  resetScreeningListFilter as appResetScreeningListFilter,
+} from "features/app/AppSlice";
 import { resetReduxState } from "../reset";
 import {
   setSavedPreferences,
@@ -18,11 +22,6 @@ import { setStorageItem, removeStorageItem } from "utils/storage";
 
 const { userLogout, userSetLoginStart, userSetCurrentUser } = UserCreators;
 const { authSetErrorIdentify, authDelIdentify } = AuthCreators;
-const {
-  appSetConfig,
-  appSetCurrentVersion,
-  appResetScreeningListFilter,
-} = AppCreators;
 
 export const oauthLoginThunk = (params) => async (dispatch) => {
   return new Promise(async (resolve, reject) => {

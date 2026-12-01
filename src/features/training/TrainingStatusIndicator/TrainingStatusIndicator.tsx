@@ -14,7 +14,7 @@ export function TrainingStatusIndicator() {
   const navigate = useNavigate();
   const { isPending, remaining } = useTrainingStatus();
   const integrationStatus = useAppSelector(
-    (state) => (state.app as any).config.integrationStatus,
+    (state) => state.app.config.integrationStatus,
   );
 
   // pending training only matters once the schema is in production: during

@@ -37,7 +37,7 @@ export function SupportForm() {
   const question = useAppSelector((state) => state.support.aiform.question);
   const aiResponse = useAppSelector((state) => state.support.aiform.response);
   const integrationStatus = useAppSelector(
-    (state) => (state.app as any).config.integrationStatus
+    (state) => state.app.config.integrationStatus,
   );
   const [loading, setLoading] = useState<boolean>(false);
   const { blocked, requiresUrgent } = useTicketCreationBlock();
@@ -62,7 +62,7 @@ export function SupportForm() {
     data.extra_fields.forEach((field: any) => {
       if (field.type !== "archive") {
         extraInfo.push(
-          `<strong>${field.label}</strong>: <br/>${params[field.label]}`
+          `<strong>${field.label}</strong>: <br/>${params[field.label]}`,
         );
       } else {
         attachmentPayload[field.label] = params[field.label];
@@ -233,7 +233,7 @@ export function SupportForm() {
                     message: `${value.name}: ${t("validation.max2mb")}`,
                     path: field.label,
                   });
-            })
+            }),
         );
       }
     });
