@@ -816,6 +816,7 @@
 
   "errors": {
     "generic": "Unexpected error",
+    "multipleCheckSessionExpired": "Session expired. {{count}} prescription(s) were not checked.",
     "invalidUser": "Non-existent user",
     "unauthorizedUser": "Unauthorized user",
     "serviceUnavailable": "AI service unavailable. Please try again shortly.",

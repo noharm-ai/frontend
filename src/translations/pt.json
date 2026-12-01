@@ -820,6 +820,7 @@
 
   "errors": {
     "generic": "Ocorreu um erro inesperado",
+    "multipleCheckSessionExpired": "Sessão expirada. {{count}} prescrição(ões) não foram checadas.",
     "invalidUser": "Usuário inválido",
     "unauthorizedUser": "Usuário não autorizado",
     "serviceUnavailable": "Serviço de IA indisponível. Tente novamente em instantes.",

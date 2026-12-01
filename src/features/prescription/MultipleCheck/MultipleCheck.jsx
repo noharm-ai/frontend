@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { useTranslation } from "react-i18next";
 import { CheckCircleOutlined, CheckOutlined } from "@ant-design/icons";
@@ -17,6 +17,7 @@ import {
 } from "../PrescriptionSlice";
 import { getErrorMessage } from "utils/errorHandler";
 import notification from "components/notification";
+import { getStorageItem } from "utils/storage";
 import { multipleCheckUpdateStatusThunk } from "store/ducks/prescriptions/thunk";
 
 import { Form } from "styles/Form.style";
@@ -28,6 +29,19 @@ export default function MultipleCheck({ open, setOpen }) {
   const [checkStatus, setCheckStatus] = useState("idle");
   const [checkErrorMessage, setCheckErrorMessage] = useState([]);
   const [progressPercentage, setProgressPercentage] = useState(0);
+
+  const cancelledRef = useRef(false);
+
+  // closing the modal (or leaving the page) stops the run at the next item
+  useEffect(() => {
+    if (!open) cancelledRef.current = true;
+  }, [open]);
+  useEffect(
+    () => () => {
+      cancelledRef.current = true;
+    },
+    [],
+  );
 
   const resetState = () => {
     setCheckStatus("idle");
@@ -118,8 +132,18 @@ export default function MultipleCheck({ open, setOpen }) {
     let progressTotal = 0;
     const errors = [];
     const checkedPrescriptions = [];
+    let sessionExpired = false;
+    let processed = 0;
+    cancelledRef.current = false;
 
     for (let i = 0; i < list.length; i++) {
+      // stop when the modal was closed or the session is gone
+      if (cancelledRef.current) break;
+      if (!getStorageItem("ac1")) {
+        sessionExpired = true;
+        break;
+      }
+
       const idPrescription = list[i].idPrescription;
 
       const response = await dispatch(
@@ -127,6 +151,21 @@ export default function MultipleCheck({ open, setOpen }) {
           idPrescription,
         }),
       );
+
+      processed = i + 1;
+
+      // 401, no response (network error) or a failed refresh: the
+      // autoRefreshToken middleware then answers with a non-thunk result
+      // (no `meta`) instead of the thunk's own
+      if (
+        !response.meta ||
+        response.payload?.httpStatus === 401 ||
+        response.payload?.httpStatus === 0
+      ) {
+        sessionExpired = true;
+        processed = i;
+        break;
+      }
 
       if (response.payload?.status !== "success") {
         errors.push(
@@ -145,7 +184,19 @@ export default function MultipleCheck({ open, setOpen }) {
       setProgressPercentage(progressTotal);
     }
 
-    dispatch(multipleCheckUpdateStatusThunk(checkedPrescriptions, "s"));
+    if (checkedPrescriptions.length > 0) {
+      dispatch(multipleCheckUpdateStatusThunk(checkedPrescriptions, "s"));
+    }
+
+    if (cancelledRef.current) return;
+
+    const notChecked = list.length - processed;
+    if (sessionExpired) {
+      errors.push(
+        t("errors.multipleCheckSessionExpired", { count: notChecked }),
+      );
+    }
+
     dispatch(setSelectedRows([]));
     dispatch(setSelectedRowsActive(false));
 
