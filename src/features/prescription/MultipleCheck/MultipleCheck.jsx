@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector, useDispatch, useStore } from "react-redux";
 import { useTranslation } from "react-i18next";
 import { CheckCircleOutlined, CheckOutlined } from "@ant-design/icons";
 import { Result, Alert } from "antd";
@@ -25,20 +25,23 @@ import { Form } from "styles/Form.style";
 export default function MultipleCheck({ open, setOpen }) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
+  const store = useStore();
   const list = useSelector((state) => state.prescriptionv2.multipleCheck.list);
   const [checkStatus, setCheckStatus] = useState("idle");
   const [checkErrorMessage, setCheckErrorMessage] = useState([]);
   const [progressPercentage, setProgressPercentage] = useState(0);
 
-  const cancelledRef = useRef(false);
+  // each run owns a token; closing the modal or unmounting bumps it, so a
+  // run that no longer holds the current token is cancelled for good and can
+  // never be revived by a newer run
+  const runRef = useRef(0);
 
-  // closing the modal (or leaving the page) stops the run at the next item
   useEffect(() => {
-    if (!open) cancelledRef.current = true;
+    if (!open) runRef.current += 1;
   }, [open]);
   useEffect(
     () => () => {
-      cancelledRef.current = true;
+      runRef.current += 1;
     },
     [],
   );
@@ -128,19 +131,20 @@ export default function MultipleCheck({ open, setOpen }) {
   const checkAll = async () => {
     setCheckStatus("loading");
 
+    const runId = ++runRef.current;
+    const isCancelled = () => runRef.current !== runId;
     const progressStep = 100 / list.length;
     let progressTotal = 0;
     const errors = [];
     const checkedPrescriptions = [];
-    let sessionExpired = false;
+    let stopReason = null; // "session" | "network"
     let processed = 0;
-    cancelledRef.current = false;
 
     for (let i = 0; i < list.length; i++) {
       // stop when the modal was closed or the session is gone
-      if (cancelledRef.current) break;
+      if (isCancelled()) break;
       if (!getStorageItem("ac1")) {
-        sessionExpired = true;
+        stopReason = "session";
         break;
       }
 
@@ -152,27 +156,35 @@ export default function MultipleCheck({ open, setOpen }) {
         }),
       );
 
-      processed = i + 1;
-
-      // 401, no response (network error) or a failed refresh: the
-      // autoRefreshToken middleware then answers with a non-thunk result
-      // (no `meta`) instead of the thunk's own
-      if (
-        !response.meta ||
-        response.payload?.httpStatus === 401 ||
-        response.payload?.httpStatus === 0
-      ) {
-        sessionExpired = true;
-        processed = i;
+      // the request in flight when the modal closed still counts if it worked
+      if (response.payload?.status === "success") {
+        checkedPrescriptions.push(idPrescription);
+      }
+      if (isCancelled()) {
+        processed = i + 1;
         break;
       }
+
+      // 401 or a failed refresh: the autoRefreshToken middleware then answers
+      // with a non-thunk result (no `meta`) instead of the thunk's own
+      if (!response.meta || response.payload?.httpStatus === 401) {
+        stopReason = "session";
+        break;
+      }
+
+      // no response at all (dropped connection, timeout, CORS): the session
+      // may still be valid, but every next request would fail the same way
+      if (response.payload?.httpStatus === 0) {
+        stopReason = "network";
+        break;
+      }
+
+      processed = i + 1;
 
       if (response.payload?.status !== "success") {
         errors.push(
           `Prescrição ${idPrescription}: ${getErrorMessage(response, t)}`,
         );
-      } else {
-        checkedPrescriptions.push(idPrescription);
       }
 
       if (i === list.length - 1) {
@@ -188,12 +200,34 @@ export default function MultipleCheck({ open, setOpen }) {
       dispatch(multipleCheckUpdateStatusThunk(checkedPrescriptions, "s"));
     }
 
-    if (cancelledRef.current) return;
+    const notChecked = list.length - checkedPrescriptions.length;
 
-    const notChecked = list.length - processed;
-    if (sessionExpired) {
+    if (isCancelled()) {
+      // the modal is gone (or a newer run owns it): tell the user what
+      // happened and drop only the rows that were really checked
+      const current = store.getState().prescriptionv2.selectedRows.list;
+      dispatch(
+        setSelectedRows(
+          current.filter((id) => checkedPrescriptions.indexOf(id) === -1),
+        ),
+      );
+      notification.warning({
+        message: t("errors.multipleCheckCancelled", {
+          checked: checkedPrescriptions.length,
+          count: notChecked,
+        }),
+      });
+      return;
+    }
+
+    if (stopReason) {
       errors.push(
-        t("errors.multipleCheckSessionExpired", { count: notChecked }),
+        t(
+          stopReason === "session"
+            ? "errors.multipleCheckSessionExpired"
+            : "errors.multipleCheckNetwork",
+          { count: list.length - processed },
+        ),
       );
     }
 

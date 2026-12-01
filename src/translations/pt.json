@@ -821,6 +821,8 @@
   "errors": {
     "generic": "Ocorreu um erro inesperado",
     "multipleCheckSessionExpired": "Sessão expirada. {{count}} prescrição(ões) não foram checadas.",
+    "multipleCheckNetwork": "Falha de conexão. {{count}} prescrição(ões) não foram checadas.",
+    "multipleCheckCancelled": "Checagem interrompida: {{checked}} prescrição(ões) checadas, {{count}} não checadas.",
     "invalidUser": "Usuário inválido",
     "unauthorizedUser": "Usuário não autorizado",
     "serviceUnavailable": "Serviço de IA indisponível. Tente novamente em instantes.",

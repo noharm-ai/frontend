@@ -1,4 +1,7 @@
+import type { Page } from "@playwright/test";
+
 import { test, expect } from "../support/mockApi";
+import type { MockApi } from "../support/mockApi";
 import { loadFixture } from "../support/defaultHandlers";
 
 /**
@@ -15,10 +18,7 @@ const OK_BEFORE_EXPIRY = 2;
 const STATUS = "POST /prescriptions/status";
 const STATUS_PATH = "/prescriptions/status";
 
-test("stops the bulk check when the session expires", async ({
-  page,
-  mockApi,
-}) => {
+async function openBulkCheck(page: Page, mockApi: MockApi) {
   const fixture = loadFixture<{ data: Record<string, unknown>[] }>(
     "prescriptions/list.json",
   );
@@ -32,12 +32,31 @@ test("stops the bulk check when the session expires", async ({
   }));
   mockApi.override("POST /prescriptions", { json: fixture });
 
-  let statusCalls = 0;
+  await page.goto("/priorizacao/pacientes");
+  await expect(
+    page.getByRole("button", { name: `Pacientes pendentes ${ROWS}` }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Ativar seleção múltipla" }).click();
+  await page.locator("thead").getByRole("button", { name: "border" }).click();
+  await page.getByRole("button", { name: "ellipsis" }).click();
+  await page.getByRole("menuitem", { name: "Checar paciente" }).click();
+  await page.getByRole("button", { name: "Checar selecionados" }).click();
+}
+
+const statusCalls = (mockApi: MockApi) =>
+  mockApi.requests.filter((r) => r.path === STATUS_PATH).length;
+
+test("stops the bulk check when the session expires", async ({
+  page,
+  mockApi,
+}) => {
+  let calls = 0;
   mockApi.override(STATUS, (route) => {
-    statusCalls += 1;
-    if (statusCalls <= OK_BEFORE_EXPIRY) {
+    calls += 1;
+    if (calls <= OK_BEFORE_EXPIRY) {
       return route.fulfill({
-        json: { status: "success", data: [1000 + statusCalls] },
+        json: { status: "success", data: [1000 + calls] },
       });
     }
     return route.fulfill({
@@ -50,16 +69,7 @@ test("stops the bulk check when the session expires", async ({
     json: { status: "error", message: "Token has expired" },
   });
 
-  await page.goto("/priorizacao/pacientes");
-  await expect(
-    page.getByRole("button", { name: `Pacientes pendentes ${ROWS}` }),
-  ).toBeVisible();
-
-  await page.getByRole("button", { name: "Ativar seleção múltipla" }).click();
-  await page.locator("thead").getByRole("button", { name: "border" }).click();
-  await page.getByRole("button", { name: "ellipsis" }).click();
-  await page.getByRole("menuitem", { name: "Checar paciente" }).click();
-  await page.getByRole("button", { name: "Checar selecionados" }).click();
+  await openBulkCheck(page, mockApi);
 
   await expect(
     page.getByText("Sessão expirada. 6 prescrição(ões) não foram checadas."),
@@ -67,8 +77,32 @@ test("stops the bulk check when the session expires", async ({
 
   // gave up at the first 401, nothing was sent after that
   await page.waitForTimeout(500);
-  expect(statusCalls).toBe(OK_BEFORE_EXPIRY + 1);
-  expect(mockApi.requests.filter((r) => r.path === STATUS_PATH)).toHaveLength(
-    OK_BEFORE_EXPIRY + 1,
-  );
+  expect(calls).toBe(OK_BEFORE_EXPIRY + 1);
+  expect(statusCalls(mockApi)).toBe(OK_BEFORE_EXPIRY + 1);
+});
+
+test("a network error stops the run without claiming the session expired", async ({
+  page,
+  mockApi,
+}) => {
+  let calls = 0;
+  mockApi.override(STATUS, (route) => {
+    calls += 1;
+    if (calls <= OK_BEFORE_EXPIRY) {
+      return route.fulfill({
+        json: { status: "success", data: [1000 + calls] },
+      });
+    }
+    return route.abort("failed");
+  });
+
+  await openBulkCheck(page, mockApi);
+
+  await expect(
+    page.getByText("Falha de conexão. 6 prescrição(ões) não foram checadas."),
+  ).toBeVisible();
+  await expect(page.getByText("Sessão expirada")).toHaveCount(0);
+
+  await page.waitForTimeout(500);
+  expect(calls).toBe(OK_BEFORE_EXPIRY + 1);
 });
