@@ -1,6 +1,6 @@
 import { combineReducers } from "redux";
 
-import appReducer from "./app";
+import { appReducer } from "features/app/AppSlice";
 import authReducer from "./auth";
 import userReducer from "./user";
 import { segmentsReducer } from "features/segments/SegmentsSlice";
@@ -9,7 +9,7 @@ import prescriptionsReducer from "./prescriptions";
 import prescriptionDrugsReducer from "./prescriptionDrugs";
 import clinicalNotesReducer from "./clinicalNotes";
 import drugUnitConversionSlice from "features/drugs/DrugUnitConversion/DrugUnitConversionSlice";
-import drugFormStatus from "features/drugs/DrugFormStatus/DrugFormStatusSlice";
+import { drugFormStatusReducer } from "features/drugs/DrugFormStatus/DrugFormStatusSlice";
 import lists from "features/lists/ListsSlice";
 import serverActionsSlice from "features/serverActions/ServerActionsSlice";
 import summaryReducer from "features/summary/SummarySlice";
@@ -42,7 +42,7 @@ import { drugsReducer } from "features/drugs/DrugsSlice";
 import adminIntegration from "features/admin/Integration/IntegrationSlice";
 import adminExam from "features/admin/Exam/ExamSlice";
 import adminSubstanceForm from "features/admin/Substance/SubstanceFormSlice";
-import adminDrugReferenceDrawer from "features/admin/DrugReferenceDrawer/DrugReferenceDrawerSlice";
+import { drugReferenceDrawerReducer } from "features/admin/DrugReferenceDrawer/DrugReferenceDrawerSlice";
 import adminTag from "features/admin/Tag/TagSlice";
 import adminProtocol from "features/admin/Protocol/ProtocolSlice";
 import adminExamForm from "features/admin/Exam/ExamForm/ExamFormSlice";
@@ -92,7 +92,7 @@ const adminReducers = combineReducers({
   exam: adminExam,
   examForm: adminExamForm,
   substanceForm: adminSubstanceForm,
-  drugReferenceDrawer: adminDrugReferenceDrawer,
+  drugReferenceDrawer: drugReferenceDrawerReducer,
   tag: adminTag,
   protocol: adminProtocol,
 });
@@ -148,7 +148,7 @@ const rootReducer = combineReducers({
   navigationSoapNote: navigationSoapNoteReducer,
   digitalSignature: digitalSignatureReducer,
   drugUnitConversion: drugUnitConversionSlice,
-  drugFormStatus: drugFormStatus,
+  drugFormStatus: drugFormStatusReducer,
   lists: lists,
   serverActions: serverActionsSlice,
   summary: summaryReducer,

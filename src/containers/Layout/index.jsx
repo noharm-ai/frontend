@@ -2,7 +2,7 @@ import { connect } from "react-redux";
 import { bindActionCreators } from "redux";
 
 import { logoutThunk } from "store/ducks/auth/thunk";
-import { setSiderThunk } from "store/ducks/app/thunk";
+import { setSider } from "features/app/AppSlice";
 import Layout from "components/Layout";
 
 const mapStateToProps = ({ auth, user, app, segments }) => ({
@@ -16,9 +16,9 @@ const mapDispatchToProps = (dispatch) =>
   bindActionCreators(
     {
       doLogout: logoutThunk,
-      setAppSider: setSiderThunk,
+      setAppSider: setSider,
     },
-    dispatch
+    dispatch,
   );
 
 export default connect(mapStateToProps, mapDispatchToProps)(Layout);

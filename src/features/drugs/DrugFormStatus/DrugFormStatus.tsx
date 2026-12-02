@@ -1,5 +1,3 @@
-import React from "react";
-import { useSelector, useDispatch } from "react-redux";
 import { SaveOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 
@@ -7,16 +5,50 @@ import Button from "components/Button";
 import Tooltip from "components/Tooltip";
 import notification from "components/notification";
 import { getErrorMessage } from "utils/errorHandler";
+import { useAppDispatch, useAppSelector } from "store/index";
 
-import { updateAllDrugForms, setDrugFormList } from "./DrugFormStatusSlice";
+import {
+  updateAllDrugForms,
+  setDrugFormList,
+  DrugFormList,
+  IDrugFormValues,
+} from "./DrugFormStatusSlice";
 
 import { DrugFormStatusContainer } from "./DrugFormStatus.style";
 
-function DrugFormStatus({ title, template }) {
+interface IFormTemplateQuestion {
+  id: string;
+  required?: boolean;
+}
+
+interface IFormTemplate {
+  name?: string;
+  data: { questions: IFormTemplateQuestion[] }[];
+}
+
+interface IDrugFormStatusProps {
+  title?: string;
+  // the screen renders the box even when the schema has no form template
+  template?: IFormTemplate | null;
+}
+
+const highlightRow = (rowKey: string | null) => {
+  const elm = document.querySelector(`tr[data-row-key="${rowKey}"]`);
+
+  if (elm) {
+    document
+      .querySelector(`tr[data-row-key].highlight`)
+      ?.classList.remove("highlight");
+    elm.classList.add("highlight");
+    elm.scrollIntoView({ behavior: "smooth" });
+  }
+};
+
+export function DrugFormStatus({ title, template }: IDrugFormStatusProps) {
   const { t } = useTranslation();
-  const list = useSelector((state) => state.drugFormStatus.list);
-  const status = useSelector((state) => state.drugFormStatus.status);
-  const dispatch = useDispatch();
+  const list = useAppSelector((state) => state.drugFormStatus.list);
+  const status = useAppSelector((state) => state.drugFormStatus.status);
+  const dispatch = useAppDispatch();
 
   const count = {
     updated: 0,
@@ -30,8 +62,12 @@ function DrugFormStatus({ title, template }) {
   });
 
   const saveAll = () => {
-    const errors = [];
-    const requiredQuestions = {};
+    if (!template?.data) {
+      return;
+    }
+
+    const errors: string[] = [];
+    const requiredQuestions: Record<string, boolean> = {};
     template.data.forEach((g) => {
       g.questions.forEach((q) => {
         if (q.required) {
@@ -40,18 +76,19 @@ function DrugFormStatus({ title, template }) {
       });
     });
 
-    const pdList = { ...list };
+    const pdList: DrugFormList = { ...list };
     Object.keys(pdList).forEach((k) => {
-      pdList[k] = {
+      const values: IDrugFormValues = {
         ...(pdList[k] || {}),
         updated: true,
       };
+      pdList[k] = values;
 
       Object.keys(requiredQuestions).forEach((rq) => {
         if (
-          pdList[k][rq] === null ||
-          pdList[k][rq] === undefined ||
-          pdList[k][rq] === ""
+          values[rq] === null ||
+          values[rq] === undefined ||
+          values[rq] === ""
         ) {
           errors.push(k);
         }
@@ -59,15 +96,7 @@ function DrugFormStatus({ title, template }) {
     });
 
     if (errors.length) {
-      const elm = document.querySelector(`tr[data-row-key="${errors[0]}"]`);
-
-      if (elm) {
-        document
-          .querySelector(`tr[data-row-key].highlight`)
-          ?.classList.remove("highlight");
-        elm.classList.add("highlight");
-        elm.scrollIntoView({ behavior: "smooth" });
-      }
+      highlightRow(errors[0]);
 
       notification.error({
         message: "Existem campos obrigatórios que não foram preenchidos.",
@@ -75,37 +104,31 @@ function DrugFormStatus({ title, template }) {
       return;
     }
 
-    dispatch(updateAllDrugForms(pdList)).then((response) => {
-      if (response.error) {
-        notification.error({
-          message: getErrorMessage(response, t),
-        });
-      } else {
-        dispatch(setDrugFormList(pdList));
-        notification.success({
-          message: t("success.generic"),
-        });
-      }
-    });
+    dispatch(updateAllDrugForms(pdList)).then(
+      (response: { error?: unknown; payload?: unknown }) => {
+        if (response.error) {
+          notification.error({
+            message: getErrorMessage(response, t),
+          });
+        } else {
+          dispatch(setDrugFormList(pdList));
+          notification.success({
+            message: t("success.generic"),
+          });
+        }
+      },
+    );
   };
 
   const focusPending = () => {
-    let pending = null;
+    let pending: string | null = null;
     Object.keys(list).forEach((k) => {
       if (!pending && (!list[k] || !list[k].updated)) {
         pending = k;
       }
     });
 
-    const elm = document.querySelector(`tr[data-row-key="${pending}"]`);
-
-    if (elm) {
-      document
-        .querySelector(`tr[data-row-key].highlight`)
-        ?.classList.remove("highlight");
-      elm.classList.add("highlight");
-      elm.scrollIntoView({ behavior: "smooth" });
-    }
+    highlightRow(pending);
   };
 
   return (
@@ -132,5 +155,3 @@ function DrugFormStatus({ title, template }) {
     </DrugFormStatusContainer>
   );
 }
-
-export default DrugFormStatus;

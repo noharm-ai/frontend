@@ -79,7 +79,14 @@ export const fastCheckPrescription = createAsyncThunk(
 
       return response.data;
     } catch (err) {
-      return thunkAPI.rejectWithValue(err.response.data);
+      // no err.response means a network error / blocked request (status 0)
+      return thunkAPI.rejectWithValue({
+        ...(err.response?.data ?? {
+          status: "error",
+          message: err.message,
+        }),
+        httpStatus: err.response?.status ?? 0,
+      });
     }
   },
 );

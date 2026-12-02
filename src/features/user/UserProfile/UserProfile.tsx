@@ -1,5 +1,4 @@
 import axios from "axios";
-import { useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
 import { Avatar, Tag, Flex } from "antd";
 import { UserOutlined } from "@ant-design/icons";
@@ -8,9 +7,9 @@ import { Row, Col } from "components/Grid";
 import Card from "components/Card";
 import Button from "components/Button";
 import notification from "components/notification";
-import { useAppDispatch, useAppSelector, IRootState } from "store/index";
+import { useAppDispatch, useAppSelector } from "store/index";
 import { clearCache as cleanPatientCache } from "utils/patientCache";
-import { Creators as AppCreators } from "store/ducks/app/index";
+import { resetScreeningListFilter } from "features/app/AppSlice";
 import { FeatureService } from "src/services/FeatureService";
 import Feature from "models/Feature";
 
@@ -20,13 +19,10 @@ import { PageHeader } from "src/styles/PageHeader.style";
 import { KnowledgeBaseIcon } from "features/knowledgeBase/KnowledgeBaseIcon/KnowledgeBaseIcon";
 import { HighContrast } from "features/preferences/HighContrast/HighContrast";
 
-const { appResetScreeningListFilter } = AppCreators;
-
 export function UserProfile() {
   const { t, i18n } = useTranslation();
   const dispatch = useAppDispatch();
-  // @ts-expect-error - app duck is not typed
-  const endpointConfig = useSelector((state: IRootState) => state.app.config);
+  const endpointConfig = useAppSelector((state) => state.app.config);
   const userName = useAppSelector((state: any) => state.user.account.userName);
   const email = useAppSelector((state: any) => state.user.account.email);
   const roles: string[] = useAppSelector(
@@ -34,18 +30,22 @@ export function UserProfile() {
   );
 
   const executeCleanCache = async () => {
-    dispatch(appResetScreeningListFilter({}));
+    dispatch(resetScreeningListFilter({}));
     cleanPatientCache();
 
-    const urlRequest = endpointConfig.nameUrl.replace("{idPatient}", "clear");
+    // a schema without a getname service has no nameUrl: only the local
+    // cache is cleared then
+    if (endpointConfig.nameUrl) {
+      const urlRequest = endpointConfig.nameUrl.replace("{idPatient}", "clear");
 
-    try {
-      await axios.get(urlRequest, {
-        timeout: 8000,
-        headers: endpointConfig.nameHeaders,
-      });
-    } catch (error) {
-      console.error(error);
+      try {
+        await axios.get(urlRequest, {
+          timeout: 8000,
+          headers: endpointConfig.nameHeaders,
+        });
+      } catch (error) {
+        console.error(error);
+      }
     }
 
     notification.success({
