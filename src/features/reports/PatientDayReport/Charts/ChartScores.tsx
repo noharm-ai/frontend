@@ -1,10 +1,20 @@
-import React from "react";
+import type {
+  DefaultLabelFormatterCallbackParams,
+  EChartsOption,
+} from "echarts";
+import type { PatientDayChartProps } from "../patientDayReportTypes";
 
 import { EChartBase } from "components/EChartBase";
 
-export default function ChartScores({ reportData, isLoading }) {
+interface CheckedScoreBarDatum {
+  value: number;
+  total: number;
+  percentage: string | number;
+}
+
+export function ChartScores({ reportData, isLoading }: PatientDayChartProps) {
   const data = reportData?.scoreSummary ? reportData?.scoreSummary : [];
-  const chartOptions = {
+  const chartOptions: EChartsOption = {
     tooltip: {
       trigger: "axis",
       axisPointer: {
@@ -55,8 +65,9 @@ export default function ChartScores({ reportData, isLoading }) {
           show: true,
           position: "top",
           valueAnimation: true,
-          formatter: (params) => {
-            return `Total: ${params.data.total}\nChecados: ${params.data.percentage}%`;
+          formatter: (params: DefaultLabelFormatterCallbackParams) => {
+            const datum = params.data as CheckedScoreBarDatum;
+            return `Total: ${datum.total}\nChecados: ${datum.percentage}%`;
           },
         },
       },
@@ -68,6 +79,9 @@ export default function ChartScores({ reportData, isLoading }) {
       option={chartOptions}
       style={{ height: "40vh", minHeight: "600px" }}
       loading={isLoading}
+      settings={undefined}
+      theme={undefined}
+      onClick={undefined}
     />
   );
 }

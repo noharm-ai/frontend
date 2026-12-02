@@ -284,3 +284,113 @@ test("loading a saved filter with days off does not break the report", async ({
 
   expect(pageErrors).toEqual([]);
 });
+
+/** The canvas of the chart under the given section title */
+const chartCanvas = (page: Page, title: string) =>
+  page
+    .getByRole("heading", { name: title, exact: true })
+    .locator("xpath=following::canvas[1]");
+
+/** The element ECharts draws into: it holds the canvas and the tooltip */
+const chartRoot = (page: Page, title: string) =>
+  chartCanvas(page, title).locator("xpath=../..");
+
+/** Hover the chart canvas at a fraction of its size; ECharts then writes its
+ * tooltip as HTML next to the canvas. */
+const hoverChart = async (page: Page, title: string, x: number, y: number) => {
+  const canvas = chartCanvas(page, title);
+  await expect(canvas).toBeVisible();
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error(`chart "${title}" has no canvas`);
+  await canvas.hover({ position: { x: box.width * x, y: box.height * y } });
+  return chartRoot(page, title);
+};
+
+test("draws the charts from the summarized patient-days", async ({
+  page,
+  mockApi,
+}) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+
+  mockReport(mockApi, ROWS);
+  await page.goto(REPORT_URL);
+  await waitForReport(page);
+  await expect(stat(page, "Total de Pacientes-Dia")).toHaveText("4");
+
+  // one day in the period: 4 patient-days, 2 checked
+  const days = await hoverChart(page, "Pacientes-Dia", 0.5, 0.5);
+  await expect(days).toContainText(dayjs(DAY).format("DD/MM/YYYY"));
+  await expect(days).toContainText(/Pacientes-Dia\s*4/);
+  await expect(days).toContainText(/Pacientes-Dia Checados\s*2/);
+
+  // each responsible checked 1 of the 2 checked patient-days
+  const responsibles = await hoverChart(
+    page,
+    "Checagem por Responsável",
+    0.5,
+    0.5,
+  );
+  await expect(responsibles).toContainText(
+    /Pacientes-Dia Checados por Responsável\s*(Fulano Beltrano|Ciclano de Tal):\s*1 \(50\.0%\)/,
+  );
+
+  // every row has score 20 (yellow): 2 pending, 2 checked
+  const scores = await hoverChart(page, "Pacientes-Dia por Escore", 0.38, 0.5);
+  await expect(scores).toContainText("Amarelo");
+  await expect(scores).toContainText(/Pacientes-Dia Pendentes\s*2/);
+  await expect(scores).toContainText(/Pacientes-Dia Checados\s*2/);
+
+  // one checked patient-day in each department
+  const departments = await hoverChart(page, "Top 20 Setores", 0.5, 0.5);
+  await expect(departments).toContainText(
+    /(Setor Teste A|Setor Teste B)\s*Pacientes-Dia Checados por Setor\s*1/,
+  );
+
+  // two segments with one checked patient-day each: hover the right half of
+  // the ring
+  const segmentsCanvas = chartCanvas(page, "Checagem por Segmento");
+  const box = await segmentsCanvas.boundingBox();
+  if (!box) throw new Error("segments chart has no canvas");
+  const ring = (Math.min(box.width, box.height) / 2) * 0.45;
+  await segmentsCanvas.hover({
+    position: { x: box.width / 2 + ring, y: box.height / 2 },
+  });
+  await expect(chartRoot(page, "Checagem por Segmento")).toContainText(
+    /Segmento (A|B)\s*1/,
+  );
+
+  expect(pageErrors).toEqual([]);
+});
+
+test("a failed request shows the error and leaves the charts empty", async ({
+  page,
+  mockApi,
+}) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+
+  mockApi.override(ENDPOINT, {
+    status: 500,
+    json: { status: "error", message: "boom" },
+  });
+  await page.goto(REPORT_URL);
+
+  // the dev server runs React.StrictMode, which mounts the page (and so
+  // opens the modal) twice
+  const modal = page.getByRole("dialog").last();
+  await expect(modal).toContainText("Não foi possível exibir este relatório.");
+
+  // the charts still mount, empty, without breaking the page
+  for (const title of [
+    "Pacientes-Dia",
+    "Checagem por Responsável",
+    "Pacientes-Dia por Escore",
+    "Top 20 Setores",
+    "Checagem por Segmento",
+  ]) {
+    await expect(chartCanvas(page, title)).toBeAttached();
+  }
+
+  expect(pageErrors).toEqual([]);
+});

@@ -1,13 +1,17 @@
-import React from "react";
+import type { EChartsOption } from "echarts";
+import type { PatientDayChartProps } from "../patientDayReportTypes";
 
 import { EChartBase } from "components/EChartBase";
 import { HIDDEN_NAME } from "utils/report";
 import { FeatureService } from "services/FeatureService";
 import Feature from "models/Feature";
 
-export default function ChartDepartments({ reportData, isLoading }) {
+export function ChartDepartments({
+  reportData,
+  isLoading,
+}: PatientDayChartProps) {
   const hideNames = FeatureService.has(Feature.HIDE_NAMES);
-  const chartOptions = {
+  const chartOptions: EChartsOption = {
     tooltip: {
       trigger: "axis",
       axisPointer: {
@@ -60,6 +64,9 @@ export default function ChartDepartments({ reportData, isLoading }) {
       option={chartOptions}
       style={{ height: "40vh", minHeight: "600px" }}
       loading={isLoading}
+      settings={undefined}
+      theme={undefined}
+      onClick={undefined}
     />
   );
 }
