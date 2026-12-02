@@ -79,7 +79,14 @@ const indicators = {
         expired: 34,
       },
       // by the treatment type in force on the day ("none": not informed)
-      treatmentTypeDays: { "1": 500, "2": 400, "3": 80, "4": 20, none: 234 },
+      treatmentTypeDays: {
+        "1": 500,
+        "2": 350,
+        "3": 80,
+        "4": 20,
+        "5": 50,
+        none: 234,
+      },
     },
   ],
   monthly: [
@@ -952,12 +959,13 @@ test("shows the indication of the antimicrobials in the tabs", async ({
   await expect(departments.getByRole("columnheader")).toContainText([
     "% empírico",
     "% guiado por cultura",
+    "% terapia direcionada",
     "% profilaxia",
   ]);
-  // 500, 400 and 80 + 20 of 1,234 DOT
+  // 500, 350, 50 and 80 + 20 of 1,234 DOT
   await expect(
     departments.getByRole("row", { name: /UTI Teste/ }),
-  ).toContainText("40,5%32,4%8,1%");
+  ).toContainText("40,5%28,4%4,1%8,1%");
 
   // courses: how long surgical prophylaxis lasted
   await openTab(page, "Cursos");

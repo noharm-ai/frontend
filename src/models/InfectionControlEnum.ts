@@ -62,11 +62,13 @@ export class AntimicrobialTreatmentTypeEnum {
   static CULTURE_GUIDED = 2;
   static SURGICAL_PROPHYLAXIS = 3;
   static MEDICAL_PROPHYLAXIS = 4;
+  static DIRECTED = 5;
 
-  // in the order they are offered
+  // in the order they are offered: the treatments, then the prophylaxes
   static list = [
     AntimicrobialTreatmentTypeEnum.EMPIRICAL,
     AntimicrobialTreatmentTypeEnum.CULTURE_GUIDED,
+    AntimicrobialTreatmentTypeEnum.DIRECTED,
     AntimicrobialTreatmentTypeEnum.SURGICAL_PROPHYLAXIS,
     AntimicrobialTreatmentTypeEnum.MEDICAL_PROPHYLAXIS,
   ];

@@ -16,6 +16,7 @@ import {
   IAntimicrobialTimeline,
   ICourse,
   ICultureCollection,
+  IDrugAlert,
   IFollowUp,
 } from "../InfectionControlSlice";
 import { IExamSeries, REPORT_EXAM_DAYS, toDailyExams } from "../exams";
@@ -36,6 +37,30 @@ import { formatDose, formatRegimen, getAge } from "../timeline";
 import { EvaluationExamTriggers } from "../EvaluationExamTriggers/EvaluationExamTriggers";
 import { ExamResultMatches } from "../ExamResultMatches/ExamResultMatches";
 import { ReportDocument } from "./InfectionControlReport.style";
+
+interface IAlertTypeCount {
+  type: string;
+  level: IDrugAlert["level"];
+  count: number;
+}
+
+// the screening alerts counted by type and level, the most severe first: the
+// report keeps the counts, as the full texts would make it too long
+const countAlertTypes = (alerts: IDrugAlert[]): IAlertTypeCount[] => {
+  const counts = new Map<string, IAlertTypeCount>();
+  alerts.forEach(({ type, level }) => {
+    const key = `${type}|${level}`;
+    const entry = counts.get(key) ?? { type, level, count: 0 };
+    entry.count += 1;
+    counts.set(key, entry);
+  });
+
+  return [...counts.values()].sort(
+    (a, b) =>
+      ALERT_LEVELS.indexOf(a.level) - ALERT_LEVELS.indexOf(b.level) ||
+      b.count - a.count,
+  );
+};
 
 interface InfectionControlReportProps {
   // the document, for react-to-print
@@ -313,9 +338,8 @@ export function InfectionControlReport({
     const followUpCourse =
       followUpCourses[courseKey(course.idDrug, course.start)];
     const evaluations = followUpCourse?.history ?? [];
-    const alerts = [...(course.alerts ?? [])].sort(
-      (a, b) => ALERT_LEVELS.indexOf(a.level) - ALERT_LEVELS.indexOf(b.level),
-    );
+    const alertCount = course.alerts?.length ?? 0;
+    const alertTypes = countAlertTypes(course.alerts ?? []);
     const hasDoseWeight = course.regimens.some(
       (regimen) => regimen.doseWeight || regimen.doseWeightDay,
     );
@@ -459,18 +483,17 @@ export function InfectionControlReport({
           </>
         )}
 
-        {alerts.length > 0 && (
+        {alertCount > 0 && (
           <>
             <h4>
-              {t("infectionControl.alerts.title")} ({alerts.length})
+              {t("infectionControl.alerts.title")} ({alertCount})
             </h4>
-            <ul className="report-list">
-              {alerts.map((alert, index) => (
-                <li key={`${alert.key}-${index}`} className="report-alert">
-                  <strong>
-                    {t(`infectionControl.alerts.level.${alert.level}`)}:
-                  </strong>
-                  <RichTextView text={alert.text} maxWidth="100%" />
+            <ul className="report-list" data-testid="report-alerts">
+              {alertTypes.map(({ type, level, count }) => (
+                <li key={`${type}-${level}`}>
+                  {t(`drugAlertType.${type}`, { defaultValue: type })} (
+                  {t(`infectionControl.alerts.level.${level}`)}):{" "}
+                  <strong>{count}</strong>
                 </li>
               ))}
             </ul>

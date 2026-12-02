@@ -199,10 +199,6 @@ export const ReportDocument = styled.div`
     white-space: nowrap;
   }
 
-  .report-alert strong {
-    margin-right: 4px;
-  }
-
   .report-conforming {
     color: #389e0d;
     font-weight: 600;
