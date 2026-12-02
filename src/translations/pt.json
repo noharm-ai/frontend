@@ -2212,7 +2212,8 @@
         "1": "Empírico",
         "2": "Guiado por cultura",
         "3": "Profilaxia cirúrgica",
-        "4": "Profilaxia clínica"
+        "4": "Profilaxia clínica",
+        "5": "Terapia direcionada"
       },
       "foci": {
         "1": "Respiratório inferior (pneumonia)",
@@ -2848,6 +2849,7 @@
       "drill": "Ver os atendimentos do setor",
       "empirical": "% empírico",
       "cultureGuided": "% guiado por cultura",
+      "directed": "% terapia direcionada",
       "prophylaxis": "% profilaxia"
     },
     "drill": {

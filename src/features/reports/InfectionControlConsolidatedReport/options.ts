@@ -48,6 +48,7 @@ export const ROUTE_COLORS: Record<string, string> = {
 export const TREATMENT_TYPE_GROUPS: { key: string; color: string }[] = [
   { key: "1", color: "#f2b530" },
   { key: "2", color: "#74b077" },
+  { key: "5", color: "#26a69a" },
   { key: "3", color: "#1e88e5" },
   { key: "4", color: "#7e57c2" },
   { key: "none", color: "#bdbdbd" },

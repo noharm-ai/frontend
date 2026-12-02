@@ -2202,7 +2202,8 @@
         "1": "Empirical",
         "2": "Culture-guided",
         "3": "Surgical prophylaxis",
-        "4": "Medical prophylaxis"
+        "4": "Medical prophylaxis",
+        "5": "Directed therapy"
       },
       "foci": {
         "1": "Lower respiratory (pneumonia)",
@@ -2838,6 +2839,7 @@
       "drill": "See the department's admissions",
       "empirical": "% empirical",
       "cultureGuided": "% culture-guided",
+      "directed": "% directed therapy",
       "prophylaxis": "% prophylaxis"
     },
     "drill": {

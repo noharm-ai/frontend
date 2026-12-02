@@ -115,6 +115,7 @@ export function Departments({
         : [
             typeColumn("empirical", ["1"]),
             typeColumn("cultureGuided", ["2"]),
+            typeColumn("directed", ["5"]),
             typeColumn("prophylaxis", PROPHYLAXIS_TYPES),
           ]),
     ],

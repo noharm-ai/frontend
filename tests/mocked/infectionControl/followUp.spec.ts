@@ -1333,6 +1333,7 @@ test.describe("with WRITE_INFECTION_CONTROL", () => {
     ).toHaveText([
       "Empírico",
       "Guiado por cultura",
+      "Terapia direcionada",
       "Profilaxia cirúrgica",
       "Profilaxia clínica",
     ]);
@@ -1344,6 +1345,11 @@ test.describe("with WRITE_INFECTION_CONTROL", () => {
       .click();
     await expect(focusHint).toHaveText("opcional");
     await expect(hint).toHaveText("Informe o motivo da não conformidade");
+    // a directed therapy treats an infection: its focus is required
+    await treatmentTypes
+      .getByText("Terapia direcionada", { exact: true })
+      .click();
+    await expect(focusHint).toHaveText("obrigatório");
     await treatmentTypes.getByText("Empírico", { exact: true }).click();
     await expect(focusHint).toHaveText("obrigatório");
     await expect(hint).toHaveText("Informe o foco infeccioso");
