@@ -1,22 +1,38 @@
-import React from "react";
+import type {
+  EChartsOption,
+  TooltipComponentFormatterCallbackParams,
+} from "echarts";
+import { format } from "echarts";
+import type { PatientDayChartProps } from "../../patientDayReportTypes";
 
 import { EChartBase } from "components/EChartBase";
 import { HIDDEN_NAME } from "utils/report";
 import { FeatureService } from "services/FeatureService";
 import Feature from "models/Feature";
 
-export default function ChartResponsibles({ reportData, isLoading }) {
+interface ResponsibleBarDatum {
+  value: number;
+  percentage: string;
+}
+
+export function ChartResponsibles({
+  reportData,
+  isLoading,
+}: PatientDayChartProps) {
   const hideNames = FeatureService.has(Feature.HIDE_NAMES);
-  const chartOptions = {
+  const chartOptions: EChartsOption = {
     tooltip: {
       trigger: "axis",
       axisPointer: {
         type: "shadow",
       },
-      formatter: function (params) {
-        const sData = params[0];
-        return `${sData.seriesName}<br />
-                <strong>${sData.name}:</strong> ${sData.data.value} (${sData.data.percentage}%)`;
+      formatter: function (params: TooltipComponentFormatterCallbackParams) {
+        const sData = Array.isArray(params) ? params[0] : params;
+        if (!sData) return "";
+        const data = sData.data as ResponsibleBarDatum;
+        // ECharts renders the formatter's string as HTML: escape the names
+        return `${format.encodeHTML(sData.seriesName ?? "")}<br />
+                <strong>${format.encodeHTML(sData.name)}:</strong> ${data.value} (${data.percentage}%)`;
       },
     },
     legend: {},
@@ -68,6 +84,9 @@ export default function ChartResponsibles({ reportData, isLoading }) {
       option={chartOptions}
       style={{ height: "40vh", minHeight: "600px" }}
       loading={isLoading}
+      settings={undefined}
+      theme={undefined}
+      onClick={undefined}
     />
   );
 }
