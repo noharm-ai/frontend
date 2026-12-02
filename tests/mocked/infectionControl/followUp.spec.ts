@@ -556,6 +556,18 @@ test("opens a printable report detailing the courses in use and every review", a
             },
           ],
           gaps: [{ start: hoursFromNow(-72), end: hoursFromNow(-60) }],
+          alerts: [
+            ["kidney", "medium", "Medicamento deve sofrer ajuste renal"],
+            ["it", "high", "Interação Medicamentosa: vancomicina e outro"],
+            ["it", "high", "Interação Medicamentosa: vancomicina e mais um"],
+          ].map(([type, level, text], index) => ({
+            idPrescriptionDrug: "199001",
+            key: `${type}-${index}`,
+            type,
+            level,
+            text,
+            handling: false,
+          })),
         }),
         course({
           idDrug: 13,
@@ -623,6 +635,14 @@ test("opens a printable report detailing the courses in use and every review", a
   await expect(vancomycin).not.toContainText("Infundir em 1 hora");
   await expect(vancomycin).toContainText("Intervalos sem prescrição (1)");
   await expect(vancomycin).toContainText("Avaliações (1)");
+  // the screening alerts only counted by type, the most severe first
+  await expect(vancomycin).toContainText("Alertas da triagem (3)");
+  const alertTypes = vancomycin.getByTestId("report-alerts").locator("li");
+  await expect(alertTypes).toHaveText([
+    "Interação Medicamentosa (Alto): 2",
+    "Ajuste Renal (Médio): 1",
+  ]);
+  await expect(vancomycin).not.toContainText("ajuste renal");
   await expect(courses.filter({ hasText: "MEROPENEM" })).toContainText(
     "Nenhuma avaliação registrada.",
   );
