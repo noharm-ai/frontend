@@ -363,7 +363,7 @@ test("draws the charts from the summarized patient-days", async ({
   expect(pageErrors).toEqual([]);
 });
 
-test("a failed request shows the error and leaves the charts empty", async ({
+test("a failed request shows the error and still mounts the charts", async ({
   page,
   mockApi,
 }) => {
@@ -381,7 +381,7 @@ test("a failed request shows the error and leaves the charts empty", async ({
   const modal = page.getByRole("dialog").last();
   await expect(modal).toContainText("Não foi possível exibir este relatório.");
 
-  // the charts still mount, empty, without breaking the page
+  // the charts still mount, without data, without breaking the page
   for (const title of [
     "Pacientes-Dia",
     "Checagem por Responsável",
@@ -393,4 +393,22 @@ test("a failed request shows the error and leaves the charts empty", async ({
   }
 
   expect(pageErrors).toEqual([]);
+});
+
+test("the responsibles tooltip shows a name with HTML as text", async ({
+  page,
+  mockApi,
+}) => {
+  mockReport(mockApi, [buildRow({ responsible: "<i>Fulano Beltrano</i>" })]);
+  await page.goto(REPORT_URL);
+  await waitForReport(page);
+
+  const responsibles = await hoverChart(
+    page,
+    "Checagem por Responsável",
+    0.5,
+    0.5,
+  );
+  await expect(responsibles).toContainText("<i>Fulano Beltrano</i>: 1");
+  await expect(responsibles.locator("i")).toHaveCount(0);
 });

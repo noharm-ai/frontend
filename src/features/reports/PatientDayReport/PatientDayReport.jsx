@@ -15,13 +15,13 @@ import {
   ReportFilterContainer,
 } from "styles/Report.style";
 import Filter from "./Filter/Filter";
-import { ChartPrescriptionDay } from "./Charts/ChartPrescriptionDay";
-import { ChartResponsibles } from "./Charts/ChartResponsibles";
-import { ChartDepartments } from "./Charts/ChartDepartments";
-import { ChartSegments } from "./Charts/ChartSegments";
+import { ChartPrescriptionDay } from "./Charts/ChartPrescriptionDay/ChartPrescriptionDay";
+import { ChartResponsibles } from "./Charts/ChartResponsibles/ChartResponsibles";
+import { ChartDepartments } from "./Charts/ChartDepartments/ChartDepartments";
+import { ChartSegments } from "./Charts/ChartSegments/ChartSegments";
 import { NoHarmLogoHorizontal as Brand } from "assets/NoHarmLogoHorizontal";
 import { filtersToDescription, formatDuration } from "utils/report";
-import { ChartScores } from "./Charts/ChartScores";
+import { ChartScores } from "./Charts/ChartScores/ChartScores";
 import { ReportHelpModal } from "../ReportHelpModal/ReportHelpModal";
 import { setHelpModal } from "./PatientDayReportSlice";
 import Tooltip from "components/Tooltip";

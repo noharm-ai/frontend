@@ -2,7 +2,8 @@ import type {
   EChartsOption,
   TooltipComponentFormatterCallbackParams,
 } from "echarts";
-import type { PatientDayChartProps } from "../patientDayReportTypes";
+import { format } from "echarts";
+import type { PatientDayChartProps } from "../../patientDayReportTypes";
 
 import { EChartBase } from "components/EChartBase";
 import { HIDDEN_NAME } from "utils/report";
@@ -27,9 +28,11 @@ export function ChartResponsibles({
       },
       formatter: function (params: TooltipComponentFormatterCallbackParams) {
         const sData = Array.isArray(params) ? params[0] : params;
+        if (!sData) return "";
         const data = sData.data as ResponsibleBarDatum;
-        return `${sData.seriesName}<br />
-                <strong>${sData.name}:</strong> ${data.value} (${data.percentage}%)`;
+        // ECharts renders the formatter's string as HTML: escape the names
+        return `${format.encodeHTML(sData.seriesName ?? "")}<br />
+                <strong>${format.encodeHTML(sData.name)}:</strong> ${data.value} (${data.percentage}%)`;
       },
     },
     legend: {},

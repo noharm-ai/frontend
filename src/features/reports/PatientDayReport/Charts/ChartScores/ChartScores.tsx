@@ -2,7 +2,7 @@ import type {
   DefaultLabelFormatterCallbackParams,
   EChartsOption,
 } from "echarts";
-import type { PatientDayChartProps } from "../patientDayReportTypes";
+import type { PatientDayChartProps } from "../../patientDayReportTypes";
 
 import { EChartBase } from "components/EChartBase";
 
