@@ -1801,7 +1801,7 @@
     },
     "explanation": {
       "title": "O que é um segmento?",
-      "what": "Na NoHarm, um segmento agrupa setores que atendem pacientes com perfil clínico parecido — por exemplo, UTI Adulto, Pediatria ou Oncologia.",
+      "what": "Na NoHarm, um segmento agrupa setores que atendem pacientes com perfil clínico parecido. Todo hospital começa com dois: Adulto e Pediátrico. Se fizer sentido para o seu hospital, você pode adicionar Quimioterápico, Ambulatorial, Adulto Crítico ou Neonatologia.",
       "references": "Cada segmento tem as suas próprias referências: as doses e frequências habituais de cada medicamento (aprendidas com o histórico de prescrições dos setores do segmento), as doses máximas, os atributos dos medicamentos e as faixas de referência dos exames. Os farmacêuticos também filtram as listas de prescrições por segmento.",
       "howTo": "Como organizar:",
       "rules": [
@@ -1817,25 +1817,22 @@
       "hint": "Clique em um segmento para ver apenas os setores dele.",
       "all": "Todos os setores",
       "none": "Sem segmento",
-      "empty": "Nenhum segmento ainda. Crie o primeiro abaixo.",
-      "addPlaceholder": "Nome do novo segmento",
-      "add": "Adicionar",
-      "rename": "Renomear",
-      "renameLabel": "Renomear o segmento {{name}}",
+      "empty": "Nenhum segmento no rascunho. Adicione um abaixo.",
+      "addTitle": "Adicionar segmento",
+      "addLabel": "Adicionar o segmento {{name}}",
+      "optional": "opcional",
       "removeLabel": "Remover o segmento {{name}}",
-      "save": "Salvar",
       "cancel": "Cancelar",
       "remove": "Remover",
       "removeConfirm": "Remover o segmento {{name}}?",
       "removeConfirmDepartments_one": "{{count}} setor ficará sem segmento.",
       "removeConfirmDepartments_other": "{{count}} setores ficarão sem segmento.",
       "removeConfirmEmpty": "Nenhum setor está neste segmento.",
-      "limit": "Limite de {{max}} segmentos atingido."
-    },
-    "nameErrors": {
-      "empty": "Informe o nome do segmento.",
-      "tooLong": "Use no máximo {{max}} caracteres.",
-      "duplicate": "Já existe um segmento com este nome."
+      "optionalWarning": {
+        "title_one": "Você incluiu o segmento {{names}}",
+        "title_other": "Você incluiu os segmentos {{names}}",
+        "description": "Segmentos específicos ajudam a separar perfis de pacientes diferentes. Recomendamos, porém, que esses segmentos reúnam setores com um bom volume de pacientes e histórico de prescrições, para que a ferramenta tenha dados suficientes para gerar escores mais confiáveis."
+      }
     },
     "departments": {
       "title": "Setores",
@@ -1882,7 +1879,7 @@
     },
     "saveError": {
       "invalid": "O rascunho não foi aceito",
-      "local": "Confira os nomes dos segmentos: cada um precisa de um nome diferente, com até 250 caracteres.",
+      "local": "Confira os segmentos do rascunho: cada um pode aparecer uma vez só.",
       "generic": "Não foi possível salvar o rascunho. Verifique a conexão com a internet e tente novamente.",
       "conflict": {
         "title": "Há um rascunho mais recente",

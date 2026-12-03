@@ -1791,7 +1791,7 @@
     },
     "explanation": {
       "title": "What is a segment?",
-      "what": "In NoHarm, a segment groups departments that care for patients with a similar clinical profile — for example, Adult ICU, Pediatrics or Oncology.",
+      "what": "In NoHarm, a segment groups departments that care for patients with a similar clinical profile. Every hospital starts with two: Adulto (adult) and Pediátrico (pediatric). If it makes sense for your hospital, you can add Quimioterápico (chemotherapy), Ambulatorial (outpatient), Adulto Crítico (adult critical care) or Neonatologia (neonatology).",
       "references": "Each segment has its own references: the usual doses and frequencies of each drug (learned from the prescription history of the segment's departments), maximum doses, drug attributes and exam reference ranges. Pharmacists also filter the prescription lists by segment.",
       "howTo": "How to organize:",
       "rules": [
@@ -1807,25 +1807,22 @@
       "hint": "Click a segment to see only its departments.",
       "all": "All departments",
       "none": "No segment",
-      "empty": "No segments yet. Create the first one below.",
-      "addPlaceholder": "New segment name",
-      "add": "Add",
-      "rename": "Rename",
-      "renameLabel": "Rename segment {{name}}",
+      "empty": "No segments in the draft. Add one below.",
+      "addTitle": "Add segment",
+      "addLabel": "Add the segment {{name}}",
+      "optional": "optional",
       "removeLabel": "Remove segment {{name}}",
-      "save": "Save",
       "cancel": "Cancel",
       "remove": "Remove",
       "removeConfirm": "Remove segment {{name}}?",
       "removeConfirmDepartments_one": "{{count}} department will be left without a segment.",
       "removeConfirmDepartments_other": "{{count}} departments will be left without a segment.",
       "removeConfirmEmpty": "No department is in this segment.",
-      "limit": "Limit of {{max}} segments reached."
-    },
-    "nameErrors": {
-      "empty": "Enter the segment name.",
-      "tooLong": "Use at most {{max}} characters.",
-      "duplicate": "There is already a segment with this name."
+      "optionalWarning": {
+        "title_one": "You included the segment {{names}}",
+        "title_other": "You included the segments {{names}}",
+        "description": "Specific segments help separate different patient profiles. We recommend, however, that these segments group departments with a good volume of patients and prescription history, so the tool has enough data to generate more reliable scores."
+      }
     },
     "departments": {
       "title": "Departments",
@@ -1872,7 +1869,7 @@
     },
     "saveError": {
       "invalid": "The draft was not accepted",
-      "local": "Check the segment names: each one needs a different name, up to 250 characters.",
+      "local": "Check the segments of the draft: each one can appear only once.",
       "generic": "The draft could not be saved. Check your internet connection and try again.",
       "conflict": {
         "title": "There is a newer draft",

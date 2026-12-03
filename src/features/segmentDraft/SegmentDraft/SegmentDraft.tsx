@@ -18,18 +18,17 @@ import {
   MAX_NOTE_LENGTH,
   SegmentFilter,
   addSegment,
+  availableSegments,
   assign,
   buildPayload,
-  canAddSegment,
   countBySegment,
   draftSignature,
   initialState,
+  optionalSegmentsInUse,
   progress,
   removeSegment,
-  renameSegment,
   setNote,
   validateDraft,
-  validateSegmentName,
 } from "../segmentDraftState";
 import { SegmentExplanation } from "../SegmentExplanation/SegmentExplanation";
 import { SegmentList } from "../SegmentList/SegmentList";
@@ -109,6 +108,7 @@ export function SegmentDraft() {
 
   const departments = useMemo(() => link?.departments ?? [], [link]);
   const hospitals = useMemo(() => link?.hospitals ?? [], [link]);
+  const catalog = useMemo(() => link?.catalog ?? [], [link]);
   const maxSaves = link?.maxSaves;
 
   const dirty = useMemo(
@@ -289,6 +289,7 @@ export function SegmentDraft() {
     if (!link || !draft) return null;
 
     const { assigned, total } = progress(draft);
+    const optionalInUse = optionalSegmentsInUse(draft, catalog);
     const percent = total ? Math.round((assigned / total) * 100) : 0;
     // nothing new to save once a draft exists and matches the page
     const nothingToSave = !dirty && draft.baseDraftId !== null;
@@ -341,21 +342,30 @@ export function SegmentDraft() {
           />
         </ProgressRow>
 
+        {optionalInUse.length > 0 && (
+          <Alert
+            className="notice"
+            data-testid="segment-draft-optional-warning"
+            data-kb="segmentDraft.optionalWarning"
+            type="warning"
+            showIcon
+            title={t("segmentDraft.segments.optionalWarning.title", {
+              names: optionalInUse.join(", "),
+              count: optionalInUse.length,
+            })}
+            description={t("segmentDraft.segments.optionalWarning.description")}
+          />
+        )}
+
         <Workspace>
           <SegmentList
             segments={draft.segments}
             counts={counts}
             total={total}
             filter={segmentFilter}
-            canAdd={canAddSegment(draft)}
-            validateName={(name, exceptKey) =>
-              validateSegmentName(draft, name, exceptKey)
-            }
+            available={availableSegments(draft, catalog)}
             onFilter={setSegmentFilter}
             onAdd={(name) => update((state) => addSegment(state, name).state)}
-            onRename={(key, name) =>
-              update((state) => renameSegment(state, key, name))
-            }
             onRemove={(key) => {
               update((state) => removeSegment(state, key));
               if (segmentFilter === key) setSegmentFilter(FILTER_ALL);

@@ -104,36 +104,26 @@ export const Panel = styled.section`
     text-align: center;
   }
 
-  .editing {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 4px 0;
-  }
-
-  .editing-actions {
-    display: flex;
-    gap: 4px;
-  }
-
   .add {
+    margin-top: 16px;
+
+    h3 {
+      margin: 0 0 8px;
+      color: ${colors.primary};
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+  }
+
+  .add-options {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-
-    .ant-input {
-      flex: 1 1 100%;
-    }
-
-    .ant-btn {
-      flex: 1 1 auto;
-    }
   }
 
-  .error {
-    margin: 4px 0 0;
-    color: ${colors.danger};
-    font-size: 0.8rem;
+  .optional {
+    margin-left: 6px;
+    color: ${colors.text};
+    font-size: 0.75rem;
   }
 `;

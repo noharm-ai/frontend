@@ -1,11 +1,12 @@
 /**
- * The draft of the public segment page (/configurar-segmentos/:token).
+ * The draft of the public segment page (/configurar-segmentos#<token>).
  *
  * Someone at the hospital groups its departments into segments; what they do
  * is saved as a draft that the NoHarm team reviews in the admin before it
  * takes effect. Pure functions only: the page keeps an IDraftState and every
  * change goes through here, so the rules of the payload (every department
- * shown exactly once, keys and names unique) live in one place.
+ * shown exactly once, keys and names unique, new segments named from the
+ * catalog) live in one place.
  *
  * Contract: backend docs/agents/segment-draft.md.
  */
@@ -55,9 +56,19 @@ export interface ISavedDraft {
   note: string | null;
 }
 
+/**
+ * A segment the page offers: the hospital never types a name, it picks one of
+ * these. The standard ones (Adulto, Pediátrico) are where a schema with no
+ * segment starts; the others are optional.
+ */
+export interface ICatalogSegment {
+  name: string;
+  standard: boolean;
+}
+
 export interface ISegmentDraftLink {
   valid: boolean;
-  reason?: "expired" | "exhausted" | null;
+  reason?: "expired" | "exhausted" | "revoked" | null;
   schema?: string;
   expiresAt?: string;
   saves?: number;
@@ -65,6 +76,7 @@ export interface ISegmentDraftLink {
   hospitals?: IHospital[];
   departments?: IDepartment[];
   segments?: ICurrentSegment[];
+  catalog?: ICatalogSegment[];
   draft?: ISavedDraft | null;
 }
 
@@ -101,9 +113,11 @@ const existingKey = (id: number) => `s${id}`;
 
 /**
  * Where the page starts: the pending draft when there is one, else the
- * current configuration. A department the draft never saw (created after it
- * was saved) keeps its current segment when the draft still has that
- * segment, and starts without one otherwise.
+ * current configuration, else — a schema with no segment yet — the standard
+ * segments of the catalog, with every department still to place. A
+ * department the draft never saw (created after it was saved) keeps its
+ * current segment when the draft still has that segment, and starts without
+ * one otherwise.
  */
 export function initialState(link: ISegmentDraftLink): IDraftState {
   const departments = link.departments ?? [];
@@ -115,6 +129,22 @@ export function initialState(link: ISegmentDraftLink): IDraftState {
       currentSegmentOf.set(departmentKey(department), segment.id),
     ),
   );
+
+  if (!link.draft && current.length === 0) {
+    const segments = (link.catalog ?? [])
+      .filter((segment) => segment.standard)
+      .map((segment, index) => ({
+        key: `n${index + 1}`,
+        id: null,
+        name: segment.name,
+      }));
+    const assignments: Record<string, string | null> = {};
+    departments.forEach((department) => {
+      assignments[departmentKey(department)] = null;
+    });
+
+    return { baseDraftId: null, segments, assignments, note: "" };
+  }
 
   if (!link.draft) {
     const segments = current.map((segment) => ({
@@ -217,11 +247,39 @@ export function nextSegmentKey(state: IDraftState): string {
   return `n${n}`;
 }
 
-/** Whether another segment can be created. */
-export const canAddSegment = (state: IDraftState) =>
-  state.segments.length < MAX_SEGMENTS;
+const sameName = (a: string, b: string) =>
+  a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
-/** Adds a new segment (the name must have passed validateSegmentName). */
+/** The segments of the catalog the draft does not have yet, in its order. */
+export function availableSegments(
+  state: IDraftState,
+  catalog: ICatalogSegment[],
+): ICatalogSegment[] {
+  if (state.segments.length >= MAX_SEGMENTS) return [];
+
+  return catalog.filter(
+    (entry) =>
+      !state.segments.some((segment) => sameName(segment.name, entry.name)),
+  );
+}
+
+/**
+ * The optional segments of the catalog the draft has: they need departments
+ * with enough patients and prescription history, and the page says so.
+ */
+export function optionalSegmentsInUse(
+  state: IDraftState,
+  catalog: ICatalogSegment[],
+): string[] {
+  return catalog
+    .filter((entry) => !entry.standard)
+    .filter((entry) =>
+      state.segments.some((segment) => sameName(segment.name, entry.name)),
+    )
+    .map((entry) => entry.name);
+}
+
+/** Adds a segment of the catalog (one of availableSegments). */
 export function addSegment(
   state: IDraftState,
   name: string,
@@ -234,20 +292,6 @@ export function addSegment(
       ...state,
       segments: [...state.segments, { key, id: null, name: name.trim() }],
     },
-  };
-}
-
-/** Renames a segment (the name must have passed validateSegmentName). */
-export function renameSegment(
-  state: IDraftState,
-  key: string,
-  name: string,
-): IDraftState {
-  return {
-    ...state,
-    segments: state.segments.map((segment) =>
-      segment.key === key ? { ...segment, name: name.trim() } : segment,
-    ),
   };
 }
 
@@ -312,7 +356,7 @@ export function validateDraft(state: IDraftState): string[] {
 }
 
 /**
- * The body of POST /public/segment-draft/<token>: every department shown,
+ * The draft posted to /public/segment-draft/save: every department shown,
  * once, in the order the backend sent them.
  */
 export function buildPayload(
