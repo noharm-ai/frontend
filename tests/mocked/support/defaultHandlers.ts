@@ -12,6 +12,7 @@ const FIXTURES_DIR = fileURLToPath(new URL("../fixtures", import.meta.url));
  * Loads a fixture JSON, replacing date/token placeholders so the data is
  * always "fresh" relative to the moment the test runs:
  *   __FAKE_JWT__         a well-formed JWT with a far-future exp
+ *   __NAMES_CACHE_KEY__  the key of the encrypted names cache (an object)
  *   __DATE_NOW__         2 hours ago (prescription release date)
  *   __DATE_EXPIRE__      22 hours from now (prescription expiration)
  *   __DATE_ADMISSION__   5 days ago
@@ -25,6 +26,7 @@ export function loadFixture<T = unknown>(relativePath: string): T {
 
   const hydrated = raw
     .replaceAll("__FAKE_JWT__", fakeJwt())
+    .replaceAll('"__NAMES_CACHE_KEY__"', JSON.stringify(cacheKey()))
     .replaceAll("__DATE_NOW__", hoursFromNow(-2))
     .replaceAll("__DATE_EXPIRE__", hoursFromNow(22))
     .replaceAll("__DATE_ADMISSION__", hoursFromNow(-5 * 24))

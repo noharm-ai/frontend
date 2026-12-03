@@ -19,7 +19,7 @@ import {
 import { fetchPendingActionTickets } from "src/features/support/SupportSlice";
 import { setNotifications } from "features/notifications/NotificationsSlice";
 import { setStorageItem, removeStorageItem } from "utils/storage";
-import * as patientCache from "utils/patientCache";
+import { lockPatientCache, rememberCacheKey } from "services/patientCacheKey";
 
 const { userLogout, userSetLoginStart, userSetCurrentUser } = UserCreators;
 const { authSetErrorIdentify, authDelIdentify } = AuthCreators;
@@ -75,7 +75,7 @@ export const logoutThunk = () => {
       removeStorageItem("ac1");
       removeStorageItem("ac2");
       // names and key leave the memory; the encrypted cache stays on disk
-      patientCache.lock();
+      lockPatientCache();
 
       dispatch(userLogout());
       dispatch(authDelIdentify());
@@ -109,6 +109,7 @@ export const setUser = (userData, keepMeLogged, dispatch) => {
     onboardingStatus,
     training,
     recentNews,
+    namesCacheKey,
     ...identify
   } = userData;
   const user = {
@@ -132,7 +133,7 @@ export const setUser = (userData, keepMeLogged, dispatch) => {
   };
 
   // another user or schema: the names in memory are not this session's
-  patientCache.lock();
+  lockPatientCache();
 
   setStorageItem("schema", schema);
   if (userData.oauth) {
@@ -145,6 +146,9 @@ export const setUser = (userData, keepMeLogged, dispatch) => {
 
   setStorageItem("ac1", identify.access_token.substring(0, 10));
   setStorageItem("ac2", identify.access_token.substring(10));
+  // the key of the names cache comes with the login and stays in memory:
+  // never in the store, which is persisted
+  rememberCacheKey(namesCacheKey);
 
   user.features = [...features, ...userFeatures];
   // the schema's own, for what a user feature must not turn on

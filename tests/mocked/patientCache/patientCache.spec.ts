@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "../support/mockApi";
 import type { MockApi } from "../support/mockApi";
 import { loginWithAuth } from "../support/featureLogin";
+import { fakeJwt } from "../support/token";
 import {
   cacheKey,
   readStoredCache,
@@ -15,8 +16,13 @@ import {
  * Names resolved by the getname are kept between page loads, and between
  * logins, so a list of patients is not one name request per row every time.
  * On disk the cache is encrypted (AES-GCM, in IndexedDB) with a key the
- * backend hands to a logged-in session (GET /names/cache-key) and the app
- * keeps in memory only: without a session the stored names cannot be read.
+ * backend hands to a logged-in session and the app keeps in memory only:
+ * without a session the stored names cannot be read.
+ *
+ * The key comes with the login. A tab opened later asks the open tabs for it
+ * (src/services/patientCacheKey.ts); only a session with no tab holding it
+ * asks the backend (GET /names/cache-key) — as these tests do when they boot
+ * from the saved storage state, where no tab ever logged in.
  */
 
 const LIST = "/priorizacao/pacientes/cards";
@@ -96,7 +102,7 @@ test("a reload takes the names from the stored cache", async ({
 
   // the name on the screen came from the cache
   expect(nameRequests(mockApi)).toBe(requested);
-  // and the key is asked for once per page load, not once per list
+  // no other tab had the key: each load asked the backend, once
   expect(keyRequests(mockApi)).toBe(2);
 });
 
@@ -124,7 +130,94 @@ test.describe("across sessions", () => {
     await openList(page);
 
     expect(nameRequests(mockApi)).toBe(requested);
+    // both logins brought the key with them
+    expect(keyRequests(mockApi)).toBe(0);
   });
+
+  test("the key that came with the login reaches the tabs opened after it", async ({
+    page,
+    mockApi,
+  }) => {
+    await loginWithAuth(page, mockApi, {});
+    await openList(page);
+    await expectStored(page, [NAME]);
+    const requested = nameRequests(mockApi);
+
+    const tab = await page.context().newPage();
+    await openList(tab);
+
+    expect(keyRequests(mockApi)).toBe(0);
+    expect(nameRequests(mockApi)).toBe(requested);
+    expect(await webStorageText(tab)).not.toContain(cacheKey().key);
+  });
+
+  test("a login without the key (older backend) asks for it", async ({
+    page,
+    mockApi,
+  }) => {
+    await loginWithAuth(page, mockApi, { namesCacheKey: undefined });
+    await openList(page);
+    await expectStored(page, [NAME]);
+
+    expect(keyRequests(mockApi)).toBe(1);
+  });
+});
+
+test("a new tab takes the key from a tab that has it", async ({
+  page,
+  mockApi,
+}) => {
+  await openList(page);
+  await expectStored(page, [NAME]);
+  const requested = nameRequests(mockApi);
+  expect(keyRequests(mockApi)).toBe(1);
+
+  const tab = await page.context().newPage();
+  await openList(tab);
+  // and that tab can hand it on, even once the first one is gone
+  await page.close();
+  const another = await tab.context().newPage();
+  await openList(another);
+
+  // neither tab asked the backend, and both read the stored names
+  expect(keyRequests(mockApi)).toBe(1);
+  expect(nameRequests(mockApi)).toBe(requested);
+});
+
+test("a tab does not hand its key to a tab of another session", async ({
+  page,
+  mockApi,
+}) => {
+  await openList(page);
+  await expectStored(page, [NAME]);
+  expect(keyRequests(mockApi)).toBe(1);
+
+  // another user logged in: the tokens, which every tab shares, are theirs
+  const tab = await page.context().newPage();
+  await tab.addInitScript((token) => {
+    localStorage.setItem("ac1", token.substring(0, 10));
+    localStorage.setItem("ac2", token.substring(10));
+  }, fakeJwt(undefined, { sub: "2" }));
+  await openList(tab);
+
+  expect(keyRequests(mockApi)).toBe(2);
+});
+
+test("logging out in one tab takes the names out of the other tabs", async ({
+  page,
+}) => {
+  await openList(page);
+  const tab = await page.context().newPage();
+  await openList(tab);
+
+  await page.getByText("E2E Test").first().click();
+  await page.getByRole("menuitem", { name: "Sair" }).click();
+  await expect(page.getByPlaceholder("Email")).toBeVisible();
+
+  // the other tab no longer has the name in memory
+  await expect(tab.getByText(NAME)).toHaveCount(0);
+  // the cache itself stays, for the next login
+  expect(await storedNames(page)).toEqual([NAME]);
 });
 
 test("another user's key does not open the cache", async ({

@@ -126,6 +126,14 @@ function flush(): void {
   writing = writing.then(() => target.write(entries)).catch(() => {});
 }
 
+// Removes what is stored, after the writes already on their way.
+function dropStored(): void {
+  if (!vault) return;
+
+  const target = vault;
+  writing = writing.then(() => target.clear()).catch(() => {});
+}
+
 if (typeof window !== "undefined") {
   const flushPending = () => {
     if (persistTimer) flush();
@@ -183,7 +191,7 @@ function hydrate(stored: CacheEntries | null): void {
   const legacy = discardStored ? [] : readLegacy(getSchema());
   const older = discardStored ? [] : [...legacy, ...validEntries(stored)];
   const newer = Array.from(mem.entries());
-  const changed = discardStored || legacy.length > 0 || newer.length > 0;
+  const changed = legacy.length > 0 || newer.length > 0;
 
   mem = new Map();
   [...older, ...newer].forEach(([key, data]) => {
@@ -191,6 +199,9 @@ function hydrate(stored: CacheEntries | null): void {
     mem.set(key, data);
   });
   trim(mem);
+
+  // the cache was cleared while it was being opened
+  if (discardStored) dropStored();
   discardStored = false;
 
   if (changed) flush();
@@ -328,8 +339,7 @@ export function clearCache(): void {
   removeStorageItem(LEGACY_PREFIX + getSchema());
 
   if (vault) {
-    const target = vault;
-    writing = writing.then(() => target.clear()).catch(() => {});
+    dropStored();
   } else {
     // not open yet: the stored cache is dropped as soon as it is
     discardStored = true;

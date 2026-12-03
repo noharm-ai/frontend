@@ -3,6 +3,7 @@ import moment from "moment";
 
 import { FeatureService } from "services/FeatureService";
 import api from "services/api";
+import { loadCacheKey } from "services/patientCacheKey";
 import { store } from "store/index";
 import * as patientCache from "utils/patientCache";
 import { getStorageItem } from "utils/storage";
@@ -35,19 +36,11 @@ const resolveNameHeaders = async ({ nameHeaders, proxy }) => {
   return nameHeaders;
 };
 
-const loadCacheKey = async () => {
-  if (!getStorageItem("ac1")) {
-    throw new Error("not logged in");
-  }
-
-  const { data } = await api.getPatientNamesCacheKey();
-  return data.data;
-};
-
 /**
- * Opens the stored (encrypted) names cache of the logged-in user, asking the
- * backend for its key. One request per page load however often it is called;
- * never rejects. Await it before deciding which names to request.
+ * Opens the stored (encrypted) names cache of the logged-in user, with the
+ * key of the session (services/patientCacheKey). Call it at will: the cache
+ * is opened once per page load. Never rejects. Await it before deciding which
+ * names to request.
  */
 const unlockPatientCache = () => {
   if (FeatureService.has("DISABLE_GETNAME")) {

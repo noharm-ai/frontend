@@ -4,15 +4,15 @@ import type { PatientData } from "./patientCache";
  * Where the patient names cache lives on disk: one record per user and schema
  * in IndexedDB, encrypted with AES-GCM.
  *
- * The key comes from the backend (GET /names/cache-key) and is only ever held
- * in memory, as a non-extractable CryptoKey. What is on disk cannot be read
- * without a logged-in session, and the same user gets the same key at every
- * login, so the cache outlives the session.
+ * The key comes from the backend, with the login, and is only ever held in
+ * memory (services/patientCacheKey). What is on disk cannot be read without a
+ * logged-in session, and the same user gets the same key at every login, so
+ * the cache outlives the session.
  */
 
 export type CacheEntries = [string, PatientData][];
 
-/** What GET /names/cache-key answers. */
+/** The login's `namesCacheKey`, also what GET /names/cache-key answers. */
 export type CacheKey = {
   /** base64 of the 32 bytes of an AES-256 key */
   key: string;
