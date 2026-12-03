@@ -183,6 +183,9 @@ export const SaveBar = styled.div`
   }
 `;
 
+/* a full row of the save bar, above the status and the button */
 export const SaveFeedback = styled.div`
-  margin-top: 16px;
+  flex: 1 0 100%;
+  max-height: 40vh;
+  overflow-y: auto;
 `;

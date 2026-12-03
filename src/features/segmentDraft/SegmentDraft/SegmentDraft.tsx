@@ -387,15 +387,17 @@ export function SegmentDraft() {
           />
         </NoteField>
 
-        {saveError && <SaveFeedback>{renderSaveFeedback()}</SaveFeedback>}
-
-        {spent && (
-          <SaveFeedback>
-            <Alert type="warning" showIcon title={t("segmentDraft.save.spent")} />
-          </SaveFeedback>
-        )}
-
         <SaveBar data-kb="segmentDraft.save">
+          {/* inside the sticky bar: what went wrong with a save is always
+              in view, next to the button it is about */}
+          {saveError && <SaveFeedback>{renderSaveFeedback()}</SaveFeedback>}
+
+          {spent && (
+            <SaveFeedback>
+              <Alert type="warning" showIcon title={t("segmentDraft.save.spent")} />
+            </SaveFeedback>
+          )}
+
           <div>
             {renderSaveStatus()}
             {!spent &&

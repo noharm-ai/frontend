@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Empty, Input, Select, Table } from "antd";
+import { Empty, Grid, Input, Select, Table } from "antd";
 import type { TableColumnsType } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
 
@@ -68,6 +68,11 @@ export function DepartmentTable({
   const [bulkTarget, setBulkTarget] = useState<string | undefined>(undefined);
 
   const multipleHospitals = hospitals.length > 1;
+  // on a phone the segment select is what matters: the hospital column (its
+  // filter stays) and the table's own width would push it off screen
+  const screens = Grid.useBreakpoint();
+  const narrow = !screens.md;
+  const showHospital = multipleHospitals && !narrow;
 
   const rows = useMemo<IRow[]>(() => {
     const hospitalNames = new Map(hospitals.map((h) => [h.id, h.name]));
@@ -142,7 +147,7 @@ export function DepartmentTable({
       dataIndex: "name",
       render: (name: string) => <span className="department-name">{name}</span>,
     },
-    ...(multipleHospitals
+    ...(showHospital
       ? [
           {
             key: "hospital",
@@ -158,7 +163,7 @@ export function DepartmentTable({
     {
       key: "segment",
       title: t("segmentDraft.departments.columns.segment"),
-      width: 230,
+      width: narrow ? 150 : 230,
       render: (_: unknown, row: IRow) => {
         const segment = assignments[row.key];
 
@@ -276,7 +281,7 @@ export function DepartmentTable({
         rowKey="key"
         dataSource={filtered}
         columns={columns}
-        scroll={{ x: multipleHospitals ? 620 : 460, y: TABLE_HEIGHT }}
+        scroll={{ x: narrow ? undefined : showHospital ? 620 : 460, y: TABLE_HEIGHT }}
         rowSelection={{
           columnWidth: 44,
           selectedRowKeys: visibleSelected,
