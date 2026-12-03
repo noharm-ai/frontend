@@ -1790,7 +1790,7 @@
   },
   "segmentDraft": {
     "pageTitle": "Configuração de segmentos",
-    "subtitle": "Organize os setores do hospital em segmentos. O que você fizer aqui é salvo como rascunho para a equipe NoHarm revisar.",
+    "subtitle": "Organize os setores do hospital em segmentos e envie para a equipe NoHarm revisar. O link vale para um único envio.",
     "loading": "Carregando o link de configuração...",
     "steps": {
       "explanation": "O que é um segmento",
@@ -1799,7 +1799,7 @@
     "hospital": "Hospital",
     "expiresAt": "Link válido até",
     "draftNotice": {
-      "resumed": "Você está continuando o rascunho salvo em {{date}}."
+      "resumed": "Você está continuando o rascunho enviado em {{date}}."
     },
     "explanation": {
       "title": "O que é um segmento?",
@@ -1872,33 +1872,42 @@
       "placeholder": "Ex.: o setor Hemodiálise atende adultos e crianças."
     },
     "save": {
-      "button": "Salvar rascunho",
-      "saving": "Salvando...",
-      "unsaved": "Alterações não salvas",
-      "savedAt": "Rascunho salvo em {{date}}",
-      "justSaved": "Rascunho salvo em {{date}}. A equipe NoHarm vai revisá-lo.",
-      "never": "Nenhum rascunho salvo ainda",
-      "remaining_one": "Este link permite mais {{count}} salvamento.",
-      "remaining_other": "Este link permite mais {{count}} salvamentos.",
-      "spent": "Este link atingiu o limite de salvamentos. Peça um novo link à equipe NoHarm para continuar: o último rascunho salvo não se perde."
+      "button": "Enviar para a NoHarm",
+      "saving": "Enviando...",
+      "unsaved": "Alterações ainda não enviadas",
+      "savedAt": "Rascunho enviado em {{date}}",
+      "never": "Ainda não enviado",
+      "confirm": {
+        "title": "Enviar o rascunho para a equipe NoHarm?",
+        "description": "O link vale para um único envio: depois dele, para mudar algo, peça um novo link à equipe NoHarm.",
+        "unassigned_one": "{{count}} setor está sem segmento.",
+        "unassigned_other": "{{count}} setores estão sem segmento.",
+        "ok": "Enviar",
+        "cancel": "Continuar editando"
+      }
+    },
+    "sent": {
+      "title": "Rascunho enviado",
+      "description": "Recebemos o rascunho em {{date}}. A equipe NoHarm vai revisar a proposta antes de aplicá-la: nada muda na NoHarm até lá.",
+      "linkSpent": "Este link não funciona mais. Para mudar algo, peça um novo link à equipe NoHarm: ele abre o rascunho enviado."
     },
     "saveError": {
       "invalid": "O rascunho não foi aceito",
       "local": "Confira os segmentos do rascunho: cada um pode aparecer uma vez só.",
-      "generic": "Não foi possível salvar o rascunho. Verifique a conexão com a internet e tente novamente.",
+      "generic": "Não foi possível enviar o rascunho. Verifique a conexão com a internet e tente novamente.",
       "conflict": {
         "title": "Há um rascunho mais recente",
-        "description": "Outra pessoa salvou um rascunho deste hospital depois que você abriu esta página. Recarregue a página para continuar a partir da versão mais recente. As alterações que você fez aqui e ainda não salvou serão perdidas.",
+        "description": "O rascunho deste hospital mudou depois que você abriu esta página (outro envio, ou a equipe NoHarm já o revisou). Recarregue a página para continuar a partir da versão mais recente. As alterações que você fez aqui serão perdidas.",
         "reload": "Recarregar página"
       }
     },
     "invalid": {
       "title": "Link de configuração inválido",
       "unknown": "Este link não é válido. Confira se o endereço foi copiado por inteiro ou peça um novo link à equipe NoHarm.",
-      "expired": "Este link expirou. Peça um novo link à equipe NoHarm: o último rascunho salvo não se perde.",
-      "exhausted": "Este link atingiu o limite de salvamentos. Peça um novo link à equipe NoHarm: o último rascunho salvo não se perde.",
-      "revoked": "Este link foi substituído por um mais novo ou cancelado pela equipe NoHarm. Use o link mais recente que recebeu ou peça um novo: o último rascunho salvo não se perde.",
-      "lostChanges": "As alterações que ainda não tinham sido salvas não puderam ser registradas."
+      "expired": "Este link expirou. Peça um novo link à equipe NoHarm: o último rascunho enviado não se perde.",
+      "exhausted": "Este link já foi usado: o rascunho foi enviado para a equipe NoHarm. Para mudar algo, peça um novo link à equipe NoHarm: ele abre o rascunho enviado.",
+      "revoked": "Este link foi substituído por um mais novo ou cancelado pela equipe NoHarm. Use o link mais recente que recebeu ou peça um novo: o último rascunho enviado não se perde.",
+      "lostChanges": "As alterações desta página não foram enviadas."
     },
     "loadError": {
       "title": "Não foi possível carregar o link",

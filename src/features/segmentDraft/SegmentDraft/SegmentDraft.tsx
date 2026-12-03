@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Input, Progress, Steps } from "antd";
+import { Alert, Input, Popconfirm, Progress, Result, Steps } from "antd";
 import {
   LoadingOutlined,
   ReloadOutlined,
-  SaveOutlined,
+  SendOutlined,
 } from "@ant-design/icons";
 
 import api from "services/api";
@@ -46,7 +46,8 @@ import {
   Workspace,
 } from "./SegmentDraft.style";
 
-type Phase = "loading" | "invalid" | "error" | "ready";
+// "sent": the link sent its draft, and a link sends one: nothing to edit
+type Phase = "loading" | "invalid" | "error" | "ready" | "sent";
 
 // first what a segment is, then the segments themselves
 const STEP_EXPLANATION = 0;
@@ -79,9 +80,6 @@ type SaveError =
   | { kind: "conflict" }
   | { kind: "generic" };
 
-// show how many saves the link has left only when they are running out
-const REMAINING_SAVES_WARNING = 20;
-
 /** The public page where a hospital groups its departments into segments and saves a draft for the NoHarm team. */
 export function SegmentDraft() {
   const { t, i18n } = useTranslation();
@@ -94,10 +92,8 @@ export function SegmentDraft() {
   // signature of the draft as last saved (or as loaded): the unsaved changes
   const [savedSignature, setSavedSignature] = useState("");
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const [saves, setSaves] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<SaveError | null>(null);
-  const [justSaved, setJustSaved] = useState(false);
   // the link stopped working on a save: what was not saved is lost
   const [lostChanges, setLostChanges] = useState(false);
   const [segmentFilter, setSegmentFilter] = useState<SegmentFilter>(FILTER_ALL);
@@ -128,7 +124,6 @@ export function SegmentDraft() {
         setDraft(state);
         setSavedSignature(draftSignature(state, data.departments ?? []));
         setSavedAt(data.draft?.savedAt ?? null);
-        setSaves(data.saves ?? 0);
         setPhase("ready");
       })
       .catch(() => {
@@ -147,7 +142,6 @@ export function SegmentDraft() {
   const departments = useMemo(() => link?.departments ?? [], [link]);
   const hospitals = useMemo(() => link?.hospitals ?? [], [link]);
   const catalog = useMemo(() => link?.catalog ?? [], [link]);
-  const maxSaves = link?.maxSaves;
 
   const dirty = useMemo(
     () =>
@@ -178,7 +172,6 @@ export function SegmentDraft() {
 
   const update = useCallback((change: (state: IDraftState) => IDraftState) => {
     setDraft((current) => (current ? change(current) : current));
-    setJustSaved(false);
   }, []);
 
   const onAssign = useCallback(
@@ -187,9 +180,7 @@ export function SegmentDraft() {
     [update],
   );
 
-  const spent = maxSaves !== undefined && saves >= maxSaves;
   const conflict = saveError?.kind === "conflict";
-  const remainingSaves = maxSaves !== undefined ? maxSaves - saves : undefined;
 
   const save = () => {
     if (!token || !draft || saving) return;
@@ -207,21 +198,18 @@ export function SegmentDraft() {
 
     setSaving(true);
     setSaveError(null);
-    setJustSaved(false);
 
     api.segmentDraft
       .save(token, payload)
       .then((response: any) => {
         const data = response.data.data;
 
-        setDraft((current) =>
-          current ? { ...current, baseDraftId: data.id } : current,
-        );
+        // the link sent its draft and is spent: the page has nothing left
+        // to edit, and nothing unsent to warn about on leaving
         setSavedSignature(signature);
         setSavedAt(data.savedAt ?? new Date().toISOString());
-        // a draft was saved either way: never count backwards
-        setSaves((previous) => data.saves ?? previous + 1);
-        setJustSaved(true);
+        setPhase("sent");
+        window.scrollTo?.({ top: 0 });
       })
       .catch((error: any) => {
         const status = error?.response?.status;
@@ -313,9 +301,7 @@ export function SegmentDraft() {
     if (savedAt) {
       return (
         <span className="save-status">
-          {t(justSaved ? "segmentDraft.save.justSaved" : "segmentDraft.save.savedAt", {
-            date: formatDate(savedAt),
-          })}
+          {t("segmentDraft.save.savedAt", { date: formatDate(savedAt) })}
         </span>
       );
     }
@@ -389,6 +375,7 @@ export function SegmentDraft() {
     const percent = total ? Math.round((assigned / total) * 100) : 0;
     // nothing new to save once a draft exists and matches the page
     const nothingToSave = !dirty && draft.baseDraftId !== null;
+    const unassigned = total - assigned;
 
     return (
       <>
@@ -465,31 +452,39 @@ export function SegmentDraft() {
               in view, next to the button it is about */}
           {saveError && <SaveFeedback>{renderSaveFeedback()}</SaveFeedback>}
 
-          {spent && (
-            <SaveFeedback>
-              <Alert type="warning" showIcon title={t("segmentDraft.save.spent")} />
-            </SaveFeedback>
-          )}
-
-          <div>
-            {renderSaveStatus()}
-            {!spent &&
-              remainingSaves !== undefined &&
-              remainingSaves <= REMAINING_SAVES_WARNING && (
-                <span className="save-status save-remaining">
-                  {t("segmentDraft.save.remaining", { count: remainingSaves })}
-                </span>
-              )}
-          </div>
-          <Button
-            type="primary"
-            icon={<SaveOutlined />}
-            loading={saving}
-            disabled={saving || spent || conflict || nothingToSave}
-            onClick={save}
+          <div>{renderSaveStatus()}</div>
+          {/* a link sends one draft: the send is confirmed first */}
+          <Popconfirm
+            title={t("segmentDraft.save.confirm.title")}
+            description={
+              // the confirmation renders outside the card: styled inline
+              <div style={{ maxWidth: 340 }}>
+                <p style={{ margin: "4px 0" }}>
+                  {t("segmentDraft.save.confirm.description")}
+                </p>
+                {unassigned > 0 && (
+                  <p style={{ margin: "4px 0", fontWeight: 500 }}>
+                    {t("segmentDraft.save.confirm.unassigned", {
+                      count: unassigned,
+                    })}
+                  </p>
+                )}
+              </div>
+            }
+            okText={t("segmentDraft.save.confirm.ok")}
+            cancelText={t("segmentDraft.save.confirm.cancel")}
+            disabled={saving || conflict || nothingToSave}
+            onConfirm={save}
           >
-            {t("segmentDraft.save.button")}
-          </Button>
+            <Button
+              type="primary"
+              icon={<SendOutlined />}
+              loading={saving}
+              disabled={saving || conflict || nothingToSave}
+            >
+              {t("segmentDraft.save.button")}
+            </Button>
+          </Popconfirm>
         </SaveBar>
       </>
     );
@@ -538,6 +533,24 @@ export function SegmentDraft() {
         )}
 
         {phase === "ready" && renderReady()}
+
+        {phase === "sent" && (
+          <Result
+            status="success"
+            data-kb="segmentDraft.sent"
+            title={t("segmentDraft.sent.title")}
+            subTitle={
+              <>
+                <p>
+                  {t("segmentDraft.sent.description", {
+                    date: savedAt ? formatDate(savedAt) : "",
+                  })}
+                </p>
+                <p>{t("segmentDraft.sent.linkSpent")}</p>
+              </>
+            }
+          />
+        )}
       </DraftCard>
     </PageContainer>
   );

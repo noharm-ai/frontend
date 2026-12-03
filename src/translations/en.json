@@ -1780,7 +1780,7 @@
   },
   "segmentDraft": {
     "pageTitle": "Segment configuration",
-    "subtitle": "Organize the hospital's departments into segments. What you do here is saved as a draft for the NoHarm team to review.",
+    "subtitle": "Organize the hospital's departments into segments and send them for the NoHarm team to review. The link is valid for a single send.",
     "loading": "Loading the configuration link...",
     "steps": {
       "explanation": "What a segment is",
@@ -1789,7 +1789,7 @@
     "hospital": "Hospital",
     "expiresAt": "Link valid until",
     "draftNotice": {
-      "resumed": "You are continuing the draft saved on {{date}}."
+      "resumed": "You are continuing the draft sent on {{date}}."
     },
     "explanation": {
       "title": "What is a segment?",
@@ -1862,33 +1862,42 @@
       "placeholder": "E.g.: the Hemodialysis department cares for adults and children."
     },
     "save": {
-      "button": "Save draft",
-      "saving": "Saving...",
-      "unsaved": "Unsaved changes",
-      "savedAt": "Draft saved on {{date}}",
-      "justSaved": "Draft saved on {{date}}. The NoHarm team will review it.",
-      "never": "No draft saved yet",
-      "remaining_one": "This link allows {{count}} more save.",
-      "remaining_other": "This link allows {{count}} more saves.",
-      "spent": "This link reached its save limit. Ask the NoHarm team for a new link to continue: the last saved draft is not lost."
+      "button": "Send to NoHarm",
+      "saving": "Sending...",
+      "unsaved": "Changes not sent yet",
+      "savedAt": "Draft sent on {{date}}",
+      "never": "Not sent yet",
+      "confirm": {
+        "title": "Send the draft to the NoHarm team?",
+        "description": "The link is valid for a single send: after it, to change anything, ask the NoHarm team for a new link.",
+        "unassigned_one": "{{count}} department has no segment.",
+        "unassigned_other": "{{count}} departments have no segment.",
+        "ok": "Send",
+        "cancel": "Keep editing"
+      }
+    },
+    "sent": {
+      "title": "Draft sent",
+      "description": "We received the draft on {{date}}. The NoHarm team will review the proposal before applying it: nothing changes in NoHarm until then.",
+      "linkSpent": "This link no longer works. To change anything, ask the NoHarm team for a new link: it opens the draft you sent."
     },
     "saveError": {
       "invalid": "The draft was not accepted",
-      "local": "Check the segments of the draft: each one can appear only once.",
-      "generic": "The draft could not be saved. Check your internet connection and try again.",
+      "local": "Check the draft's segments: each one can appear only once.",
+      "generic": "The draft could not be sent. Check the internet connection and try again.",
       "conflict": {
         "title": "There is a newer draft",
-        "description": "Someone else saved a draft for this hospital after you opened this page. Reload the page to continue from the latest version. The changes you made here and did not save will be lost.",
+        "description": "This hospital's draft changed after you opened this page (another send, or the NoHarm team already reviewed it). Reload the page to continue from the newest version. The changes you made here will be lost.",
         "reload": "Reload page"
       }
     },
     "invalid": {
       "title": "Invalid configuration link",
-      "unknown": "This link is not valid. Check that the whole address was copied or ask the NoHarm team for a new link.",
-      "expired": "This link has expired. Ask the NoHarm team for a new link: the last saved draft is not lost.",
-      "exhausted": "This link reached its save limit. Ask the NoHarm team for a new link: the last saved draft is not lost.",
-      "revoked": "This link was replaced by a newer one or cancelled by the NoHarm team. Use the latest link you received or ask for a new one: the last saved draft is not lost.",
-      "lostChanges": "The changes that had not been saved yet could not be recorded."
+      "unknown": "This link is not valid. Check that the address was copied in full or ask the NoHarm team for a new link.",
+      "expired": "This link has expired. Ask the NoHarm team for a new link: the last draft sent is not lost.",
+      "exhausted": "This link was already used: the draft was sent to the NoHarm team. To change anything, ask the NoHarm team for a new link: it opens the draft you sent.",
+      "revoked": "This link was replaced by a newer one or cancelled by the NoHarm team. Use the most recent link you received or ask for a new one: the last draft sent is not lost.",
+      "lostChanges": "The changes on this page were not sent."
     },
     "loadError": {
       "title": "The link could not be loaded",

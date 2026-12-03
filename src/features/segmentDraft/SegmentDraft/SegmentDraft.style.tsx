@@ -187,10 +187,6 @@ export const SaveBar = styled.div`
     font-weight: 500;
   }
 
-  .save-remaining {
-    display: block;
-    font-size: 0.8rem;
-  }
 `;
 
 /* a full row of the save bar, above the status and the button */

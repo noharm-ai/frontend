@@ -6,7 +6,7 @@ import { openSelect, openSelectById, pickOption } from "../support/antd";
 /**
  * Public segment draft page (/configurar-segmentos#<token>). Someone at the
  * hospital opens a link generated in the admin, groups the departments into
- * segments and saves a draft that the NoHarm team reviews - without a NoHarm
+ * segments and sends a draft (one per link) that the NoHarm team reviews - without a NoHarm
  * account, which the schema may not have yet.
  *
  * As in the getname validation spec, there is no `loginWithAuth(...)`
@@ -66,7 +66,7 @@ const link = (overrides: object = {}) => ({
     schema: "hospital_exemplo",
     expiresAt: "2030-01-31T12:00:00+00:00",
     saves: 0,
-    maxSaves: 200,
+    maxSaves: 1,
     hospitals: [{ id: 1, name: "Hospital Exemplo" }],
     departments: DEPARTMENTS,
     segments: SEGMENTS,
@@ -78,7 +78,7 @@ const link = (overrides: object = {}) => ({
 
 const saved = (id = 501, saves = 1) => ({
   status: "success",
-  data: { id, savedAt: "2030-01-05T13:30:00+00:00", saves, maxSaves: 200 },
+  data: { id, savedAt: "2030-01-05T13:30:00+00:00", saves, maxSaves: 1 },
 });
 
 // anonymous: no stored session at all
@@ -116,7 +116,24 @@ const pickRowSegment = async (page: Page, scope: Locator, name: string) => {
 };
 
 const saveButton = (page: Page) =>
-  page.getByRole("button", { name: "Salvar rascunho" });
+  page.getByRole("button", { name: "Enviar para a NoHarm" });
+
+/** Sends the draft: the button, then the confirmation (a link sends one). */
+const send = async (page: Page) => {
+  await saveButton(page).click();
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+};
+
+/** The page after the send: done, nothing left to edit. */
+const expectSent = async (page: Page, date = "05/01/2030") => {
+  await expect(
+    page.getByText("Rascunho enviado", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(`Recebemos o rascunho em ${date}`)).toBeVisible();
+  await expect(page.getByText("Este link não funciona mais")).toBeVisible();
+  await expect(saveButton(page)).toHaveCount(0);
+  await expect(page.locator("[data-department]")).toHaveCount(0);
+};
 
 const continueButton = (page: Page) =>
   page.getByRole("button", { name: "Entendi, ir para os segmentos" });
@@ -171,7 +188,7 @@ test("an anonymous visitor starts from the current configuration", async ({
   await expect(segmentItem(page, "s1")).toContainText("Adulto");
   await expect(segmentItem(page, "s1").locator(".count")).toHaveText("2");
   await expect(segmentItem(page, "s2").locator(".count")).toHaveText("1");
-  await expect(page.getByText("Nenhum rascunho salvo ainda")).toBeVisible();
+  await expect(page.getByText("Ainda não enviado")).toBeVisible();
 
   await expect(row(page, 10)).toContainText("Adulto");
   await expect(row(page, 12)).toContainText("Pediatria");
@@ -238,7 +255,7 @@ test("going back to the explanation keeps what was changed", async ({
   await continueButton(page).click();
   await expect(page.getByText("4 de 7 setores com segmento")).toBeVisible();
   await expect(row(page, 15)).toContainText("Adulto");
-  await expect(page.getByText("Alterações não salvas")).toBeVisible();
+  await expect(page.getByText("Alterações ainda não enviadas")).toBeVisible();
 });
 
 test("a hospital without segments starts with Adulto and Pediátrico", async ({
@@ -262,8 +279,8 @@ test("a hospital without segments starts with Adulto and Pediátrico", async ({
   await expect(optionalWarning(page)).toHaveCount(0);
 
   await pickRowSegment(page, row(page, 11), "Pediátrico");
-  await saveButton(page).click();
-  await expect(page.getByText(/Rascunho salvo em/)).toBeVisible();
+  await send(page);
+  await expectSent(page);
 
   const [body] = posted(mockApi);
   expect(body.segments).toEqual([
@@ -345,7 +362,7 @@ test("a pending draft is where the page starts", async ({ page, mockApi }) => {
   await openSegments(page);
 
   await expect(
-    page.getByText("Você está continuando o rascunho salvo em 04/01/2030"),
+    page.getByText("Você está continuando o rascunho enviado em 04/01/2030"),
   ).toBeVisible();
   await expect(page.getByText("4 de 7 setores com segmento")).toBeVisible();
   await expect(segmentItem(page, "n1")).toContainText("Neonatologia");
@@ -357,15 +374,15 @@ test("a pending draft is where the page starts", async ({ page, mockApi }) => {
     "Pediatria ainda em discussão",
   );
   await expect(page.locator(".save-status")).toHaveText(
-    "Rascunho salvo em 04/01/2030, 15:00",
+    "Rascunho enviado em 04/01/2030, 15:00",
   );
   // nothing new to save
   await expect(saveButton(page)).toBeDisabled();
 
   await pickRowSegment(page, row(page, 15), "Neonatologia");
-  await expect(page.getByText("Alterações não salvas")).toBeVisible();
-  await saveButton(page).click();
-  await expect(page.getByText(/Rascunho salvo em 05\/01\/2030/)).toBeVisible();
+  await expect(page.getByText("Alterações ainda não enviadas")).toBeVisible();
+  await send(page);
+  await expectSent(page);
 
   const [body] = posted(mockApi);
   // the save carries the draft it started from
@@ -418,10 +435,9 @@ test("a new segment gets the filtered departments in bulk and the save sends the
     .getByRole("textbox", { name: "Observações para a equipe NoHarm" })
     .fill("  Hemodiálise atende adultos e crianças  ");
 
-  await expect(page.getByText("Alterações não salvas")).toBeVisible();
-  await saveButton(page).click();
-  await expect(page.getByText(/Rascunho salvo em 05\/01\/2030/)).toBeVisible();
-  await expect(saveButton(page)).toBeDisabled();
+  await expect(page.getByText("Alterações ainda não enviadas")).toBeVisible();
+  await send(page);
+  await expectSent(page);
 
   const [body] = posted(mockApi);
   expect(body).toEqual({
@@ -442,12 +458,35 @@ test("a new segment gets the filtered departments in bulk and the save sends the
     note: "Hemodiálise atende adultos e crianças",
   });
 
-  // the next save is based on the draft just saved
-  mockApi.override("POST /public/segment-draft/save", { json: saved(502, 2) });
-  await pickRowSegment(page, row(page, 15), "Adulto");
+  // a link sends one draft: nothing else was posted
+  expect(posted(mockApi)).toHaveLength(1);
+});
+
+test("sending asks first: the link sends one draft", async ({
+  page,
+  mockApi,
+}) => {
+  mockApi.override("POST /public/segment-draft/load", { json: link() });
+  mockApi.override("POST /public/segment-draft/save", { json: saved() });
+
+  await openSegments(page);
+  await expect(page.getByText("Ainda não enviado")).toBeVisible();
+
   await saveButton(page).click();
-  await expect(saveButton(page)).toBeDisabled();
-  expect(posted(mockApi)[1].baseDraftId).toBe(501);
+  await expect(
+    page.getByText("Enviar o rascunho para a equipe NoHarm?"),
+  ).toBeVisible();
+  const confirm = page.locator(".ant-popconfirm");
+  await expect(confirm).toContainText("O link vale para um único envio");
+  await expect(confirm).toContainText("4 setores estão sem segmento.");
+  // going back to editing sends nothing
+  await page.getByRole("button", { name: "Continuar editando" }).click();
+  expect(posted(mockApi)).toHaveLength(0);
+  await expect(row(page, 15)).toBeVisible();
+
+  await send(page);
+  await expectSent(page);
+  expect(posted(mockApi)).toHaveLength(1);
 });
 
 test("removing a segment leaves its departments without one", async ({
@@ -473,8 +512,8 @@ test("removing a segment leaves its departments without one", async ({
   await page.getByRole("button", { name: "Remover do segmento" }).click();
   await expect(page.getByText("0 de 7 setores com segmento")).toBeVisible();
 
-  await saveButton(page).click();
-  await expect(page.getByText(/Rascunho salvo em/)).toBeVisible();
+  await send(page);
+  await expectSent(page);
 
   const [body] = posted(mockApi);
   expect(body.segments).toEqual([{ key: "s2", id: 2, name: "Pediatria" }]);
@@ -498,7 +537,7 @@ test("a newer draft saved by someone else asks for a reload", async ({
 
   await openSegments(page);
   await pickRowSegment(page, row(page, 15), "Adulto");
-  await saveButton(page).click();
+  await send(page);
 
   await expect(page.getByText("Há um rascunho mais recente")).toBeVisible();
   await expect(
@@ -506,7 +545,7 @@ test("a newer draft saved by someone else asks for a reload", async ({
   ).toBeVisible();
   // saving again would be refused the same way
   await expect(saveButton(page)).toBeDisabled();
-  await expect(page.getByText("Alterações não salvas")).toBeVisible();
+  await expect(page.getByText("Alterações ainda não enviadas")).toBeVisible();
 
   // the page's own reload does not stop at the leave warning
   const gets = () =>
@@ -532,7 +571,7 @@ test("a draft the backend refuses shows why", async ({ page, mockApi }) => {
 
   await openSegments(page);
   await pickRowSegment(page, row(page, 15), "Adulto");
-  await saveButton(page).click();
+  await send(page);
 
   await expect(page.getByText("O rascunho não foi aceito")).toBeVisible();
   await expect(page.getByText("Setor inexistente no rascunho")).toBeVisible();
@@ -556,11 +595,11 @@ test("a link that stops working on save says the changes were not saved", async 
 
   await openSegments(page);
   await pickRowSegment(page, row(page, 15), "Adulto");
-  await saveButton(page).click();
+  await send(page);
 
   await expect(page.getByText("Link de configuração inválido")).toBeVisible();
   await expect(
-    page.getByText("As alterações que ainda não tinham sido salvas"),
+    page.getByText("As alterações desta página não foram enviadas"),
   ).toBeVisible();
   await expect(saveButton(page)).toHaveCount(0);
 });
@@ -606,7 +645,7 @@ test("several hospitals add a hospital filter", async ({ page, mockApi }) => {
 for (const [reason, message] of [
   [null, "Este link não é válido"],
   ["expired", "Este link expirou"],
-  ["exhausted", "Este link atingiu o limite de salvamentos"],
+  ["exhausted", "Este link já foi usado"],
   ["revoked", "Este link foi substituído por um mais novo ou cancelado"],
 ] as const) {
   test(`a link that opens nothing says why (${reason ?? "unknown"})`, async ({
@@ -647,8 +686,8 @@ test("the token goes in the body, never in a path", async ({
 
   await openSegments(page);
   await pickRowSegment(page, row(page, 15), "Adulto");
-  await saveButton(page).click();
-  await expect(page.getByText(/Rascunho salvo/).first()).toBeVisible();
+  await send(page);
+  await expectSent(page);
 
   // (the dev server's StrictMode may load twice: check every call, not a count)
   const calls = mockApi.requests.filter((r) => r.path.startsWith(API_PATH));
