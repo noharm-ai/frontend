@@ -1789,8 +1789,6 @@
     "hospital": "Hospital",
     "expiresAt": "Link valid until",
     "draftNotice": {
-      "title": "This is a draft",
-      "description": "Nothing changes in NoHarm when you save: the NoHarm team reviews the proposal before applying it. You can save as often as you need and come back to this link to continue while it is valid.",
       "resumed": "You are continuing the draft saved on {{date}}."
     },
     "explanation": {
@@ -1801,7 +1799,7 @@
       "continue": "Got it, go to the segments",
       "rules": [
         "Put together in one segment the departments where drugs are used the same way, and keep apart those where they are not.",
-        "Adults and children are never in the same segment.",
+        "Adults and children are not in the same segment. If a department sees both adults and children, put it in the Pediátrico segment: that is safer for dose alerts.",
         "Each department belongs to a single segment.",
         "Leave without a segment only the departments that do not prescribe (for example, administrative ones)."
       ]

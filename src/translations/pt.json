@@ -1799,8 +1799,6 @@
     "hospital": "Hospital",
     "expiresAt": "Link válido até",
     "draftNotice": {
-      "title": "Isto é um rascunho",
-      "description": "Nada muda na NoHarm quando você salva: a equipe NoHarm revisa a proposta antes de aplicá-la. Você pode salvar quantas vezes precisar e voltar a este link para continuar enquanto ele for válido.",
       "resumed": "Você está continuando o rascunho salvo em {{date}}."
     },
     "explanation": {
@@ -1811,7 +1809,7 @@
       "continue": "Entendi, ir para os segmentos",
       "rules": [
         "Junte no mesmo segmento os setores em que os medicamentos são usados da mesma forma, e separe os que não são.",
-        "Adultos e crianças nunca ficam no mesmo segmento.",
+        "Adultos e crianças não ficam no mesmo segmento. Se um setor atende adultos e crianças, coloque-o no segmento Pediátrico: é mais seguro para os alertas de dose.",
         "Cada setor fica em um único segmento.",
         "Deixe sem segmento apenas os setores que não prescrevem (por exemplo, os administrativos)."
       ]

@@ -341,24 +341,13 @@ export function SegmentDraft() {
           )}
         </dl>
 
-        <Alert
-          className="notice"
-          type="info"
-          showIcon
-          title={t("segmentDraft.draftNotice.title")}
-          description={
-            <>
-              <div>{t("segmentDraft.draftNotice.description")}</div>
-              {link.draft && (
-                <p className="resumed" data-resumed-draft={link.draft.id}>
-                  {t("segmentDraft.draftNotice.resumed", {
-                    date: formatDate(link.draft.savedAt),
-                  })}
-                </p>
-              )}
-            </>
-          }
-        />
+        {link.draft && (
+          <p className="resumed" data-resumed-draft={link.draft.id}>
+            {t("segmentDraft.draftNotice.resumed", {
+              date: formatDate(link.draft.savedAt),
+            })}
+          </p>
+        )}
 
         <StepsRow ref={stepsRef} data-kb="segmentDraft.steps">
           <Steps

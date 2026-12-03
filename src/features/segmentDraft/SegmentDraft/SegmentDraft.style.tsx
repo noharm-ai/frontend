@@ -94,7 +94,9 @@ export const DraftCard = styled.div`
   }
 
   .resumed {
-    margin: 6px 0 0;
+    margin: 0 0 20px;
+    color: ${colors.primary};
+    font-weight: 500;
   }
 `;
 
@@ -133,6 +135,7 @@ export const StepsRow = styled.div`
 
   .ant-steps {
     max-width: 560px;
+    margin: 0 auto;
   }
 `;
 

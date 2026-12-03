@@ -147,10 +147,16 @@ test("an anonymous visitor starts from the current configuration", async ({
   // the auth gate must not bounce an anonymous visitor to login
   await expect(page).toHaveURL(new RegExp(`/configurar-segmentos#${LINK}$`));
   await expect(page.getByText("hospital_exemplo")).toBeVisible();
-  await expect(page.getByText("Isto é um rascunho")).toBeVisible();
+  await expect(page.getByText("Isto é um rascunho")).toHaveCount(0);
   // the first step is what a segment is; the segments come after it
   await expect(
     page.getByText("um segmento agrupa setores que atendem pacientes"),
+  ).toBeVisible();
+  // a department with adults and children goes to Pediátrico
+  await expect(
+    page.getByText(
+      "coloque-o no segmento Pediátrico: é mais seguro para os alertas de dose",
+    ),
   ).toBeVisible();
   await expect(page.locator("[data-segment]")).toHaveCount(0);
   await expect(page.locator("[data-department]")).toHaveCount(0);
@@ -572,10 +578,7 @@ test("leaving with unsaved changes asks first", async ({ page, mockApi }) => {
   await prompt.accept();
 });
 
-test("several hospitals add a hospital filter", async ({
-  page,
-  mockApi,
-}) => {
+test("several hospitals add a hospital filter", async ({ page, mockApi }) => {
   mockApi.override("POST /public/segment-draft/load", {
     json: link({
       hospitals: [
