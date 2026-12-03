@@ -235,7 +235,7 @@ test("an anonymous visitor tests a healthy getname and the receipt becomes a tic
   mockApi,
 }) => {
   getname = await startGetname();
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname, {
       multipleNameUrl: `${getname.url}patient-name/multiple`,
     }),
@@ -277,7 +277,7 @@ test("an anonymous visitor tests a healthy getname and the receipt becomes a tic
 
   const result = mockApi.requests.find((r) => r.path.endsWith("/result"));
   const receipt = JSON.parse(result!.postData!);
-  // the token travels in a header, never in a path (access logs, telemetry)
+  // the token travels in the body, never in a path (access logs, telemetry)
   expect(result!.path).toBe(`/public/getname-validation/result`);
   expect(result!.linkToken).toBe(LINK);
   expect(
@@ -313,7 +313,7 @@ test("a batch url that fails is reported even when the single lookup works", asy
   mockApi,
 }) => {
   getname = await startGetname({ multipleStatus: 404 });
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname, {
       multipleNameUrl: `${getname.url}patient-name/multiple`,
     }),
@@ -341,7 +341,7 @@ test("a getname published under a path is tested under that path, slash or not",
   getname = await startGetname({ prefix: "/getname" });
   // as a configuration could have it: no slash at the end
   const base = getname.url.replace(/\/$/, "");
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan({ url: `${base}/` }, { baseUrl: base }),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -364,7 +364,7 @@ test("a getname with authentication is tested with the token the backend issues"
   mockApi,
 }) => {
   getname = await startGetname({ authEnabled: true, acceptToken: "getname-jwt" });
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname, { getnameType: "auth", lookup: "token" }),
   });
   mockApi.override("POST /public/getname-validation/auth-token", {
@@ -388,7 +388,7 @@ test("a token the getname refuses points at the secret", async ({
   mockApi,
 }) => {
   getname = await startGetname({ authEnabled: true, acceptToken: "another-jwt" });
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname, { getnameType: "auth", lookup: "token" }),
   });
   mockApi.override("POST /public/getname-validation/auth-token", {
@@ -413,7 +413,7 @@ test("a getname that asks for a token the configuration does not send is a misma
   mockApi,
 }) => {
   getname = await startGetname({ authEnabled: true });
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -434,7 +434,7 @@ test("a connection that fails is narrowed down in two clicks, and the answer goe
 }) => {
   const port = await closedPort();
   const url = `http://localhost:${port}/`;
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan({ url }),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -509,7 +509,7 @@ test("a https getname offers the security warning, which points at the certifica
   mockApi,
 }) => {
   const url = `https://localhost:${await closedPort()}/`;
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan({ url }),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -536,7 +536,7 @@ test("a getname with a name offers the address not found, which goes to the hosp
   mockApi,
 }) => {
   // .invalid never resolves (RFC 2606)
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan({ url: "http://getname.invalid:8443/" }),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -577,7 +577,7 @@ test("a getname that works after the security warning was accepted is not the sa
   getname = await startGetname();
   const httpUrl = getname.url;
   const httpsUrl = httpUrl.replace("http://", "https://");
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan({ url: httpsUrl }),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -617,7 +617,7 @@ test("a getname that opens in a tab and still cannot be called is blocked by the
   mockApi,
 }) => {
   const url = `http://localhost:${await closedPort()}/`;
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan({ url }),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -687,7 +687,7 @@ test("a getname that never answers, with the permission already given, is a netw
 }) => {
   getname = await startGetname({ hang: true });
   await withLocalNetworkPermission(page, "granted");
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -713,7 +713,7 @@ test("silence while the browser may be asking for the permission asks for it fir
 }) => {
   getname = await startGetname({ hang: true });
   await withLocalNetworkPermission(page, "prompt");
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -749,7 +749,7 @@ test("answering the permission prompt late restarts the test by itself", async (
 }) => {
   getname = await startGetname({ hang: true });
   const setPermission = await withLocalNetworkPermission(page, "prompt");
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -774,7 +774,7 @@ test("a getname that sends its headers and stalls the body is silence, and does 
 }) => {
   getname = await startGetname({ stallBody: true });
   await withLocalNetworkPermission(page, "granted");
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -799,7 +799,7 @@ test("a getname the app answers with headers of its own is not failed for asking
   mockApi,
 }) => {
   getname = await startGetname({ authEnabled: true });
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     // type default, but the schema has custom headers (never sent to the page)
     json: plan(getname, { lookup: "skip", customHeaders: true }),
   });
@@ -825,7 +825,7 @@ test("a getname that does not allow the NoHarm origin is told apart from a netwo
   mockApi,
 }) => {
   getname = await startGetname({ cors: false });
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -861,7 +861,7 @@ test("a browser that blocks the local network says where to click, and the test 
   // the browser's answer for a site whose local network access was blocked,
   // with a handle for the test to "allow it in the site settings"
   const setPermission = await withLocalNetworkPermission(page, "denied");
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -908,7 +908,7 @@ test("a getname that cannot read the hospital database fails on the database ste
   mockApi,
 }) => {
   getname = await startGetname({ database: "unhealthy" });
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -934,7 +934,7 @@ test("a lookup that errors is reported even when the service is healthy", async 
   mockApi,
 }) => {
   getname = await startGetname({ lookupStatus: 500 });
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -952,7 +952,7 @@ test("a getname older than the health check passes with a note", async ({
   mockApi,
 }) => {
   getname = await startGetname({ legacy: true });
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -976,7 +976,7 @@ test("names resolved by the NoHarm servers have nothing to test in the browser",
   page,
   mockApi,
 }) => {
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(
       { url: "" },
       {
@@ -1009,7 +1009,7 @@ test("a getname without a url is reported instead of tested", async ({
   page,
   mockApi,
 }) => {
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(
       { url: "" },
       { mode: "unconfigured", baseUrl: null, nameUrl: null, lookup: "skip" },
@@ -1037,7 +1037,7 @@ for (const [reason, message] of [
     page,
     mockApi,
   }) => {
-    mockApi.override("GET /public/getname-validation", {
+    mockApi.override("POST /public/getname-validation/plan", {
       json: { status: "success", data: { valid: false, reason } },
     });
 
@@ -1056,7 +1056,7 @@ test("a result that could not be saved can be sent again or copied", async ({
   mockApi,
 }) => {
   getname = await startGetname();
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -1088,7 +1088,7 @@ test("a saved run counts even when the answer does not say how many there are", 
   mockApi,
 }) => {
   getname = await startGetname();
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname, { runs: 29 }),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -1109,7 +1109,7 @@ test("a link that reached its run limit cannot test again", async ({
   mockApi,
 }) => {
   getname = await startGetname();
-  mockApi.override("GET /public/getname-validation", {
+  mockApi.override("POST /public/getname-validation/plan", {
     json: plan(getname, { runs: 29 }),
   });
   mockApi.override("POST /public/getname-validation/result", {
@@ -1133,12 +1133,12 @@ test("a link handed out with the token in the path still opens", async ({
   mockApi,
 }) => {
   getname = await startGetname();
-  mockApi.override("GET /public/getname-validation", { json: plan(getname) });
+  mockApi.override("POST /public/getname-validation/plan", { json: plan(getname) });
 
   await page.goto(`/validar-getname/${LINK}`);
 
   await expect(page.getByText("hospital_teste")).toBeVisible();
-  const call = mockApi.requests.find((r) => r.method === "GET");
-  expect(call!.path).toBe("/public/getname-validation");
+  const call = mockApi.requests.find((r) => r.path.endsWith("/plan"));
+  expect(call!.path).toBe("/public/getname-validation/plan");
   expect(call!.linkToken).toBe(LINK);
 });

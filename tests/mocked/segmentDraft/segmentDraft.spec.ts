@@ -17,6 +17,8 @@ import { openSelect, openSelectById, pickOption } from "../support/antd";
 // credential-looking literal sits in the repository
 const LINK = `7-${"0123456789abcdef".repeat(3)}`;
 const API_PATH = `/public/segment-draft`;
+const LOAD_PATH = `${API_PATH}/load`;
+const SAVE_PATH = `${API_PATH}/save`;
 
 const DEPARTMENTS = [
   { idHospital: 1, idDepartment: 10, name: "UTI Adulto" },
@@ -79,8 +81,13 @@ const posted = (mockApi: {
   requests: { method: string; path: string; postData?: string }[];
 }) =>
   mockApi.requests
-    .filter((r) => r.method === "POST" && r.path === API_PATH)
-    .map((r) => JSON.parse(r.postData!));
+    .filter((r) => r.method === "POST" && r.path === SAVE_PATH)
+    // the link token goes beside the draft: the draft itself is the rest
+    .map((r) => {
+      const { token, ...body } = JSON.parse(r.postData!);
+      expect(token).toBe(LINK);
+      return body;
+    });
 
 const assignments = (segments: Record<number, string | null>) =>
   DEPARTMENTS.map(({ idHospital, idDepartment }) => ({
@@ -101,7 +108,7 @@ test("an anonymous visitor starts from the current configuration", async ({
   page,
   mockApi,
 }) => {
-  mockApi.override("GET /public/segment-draft", { json: link() });
+  mockApi.override("POST /public/segment-draft/load", { json: link() });
 
   await page.goto(`/configurar-segmentos#${LINK}`);
 
@@ -139,7 +146,7 @@ test("an anonymous visitor starts from the current configuration", async ({
 });
 
 test("a pending draft is where the page starts", async ({ page, mockApi }) => {
-  mockApi.override("GET /public/segment-draft", {
+  mockApi.override("POST /public/segment-draft/load", {
     json: link({
       saves: 3,
       draft: {
@@ -163,7 +170,7 @@ test("a pending draft is where the page starts", async ({ page, mockApi }) => {
       },
     }),
   });
-  mockApi.override("POST /public/segment-draft", { json: saved(322, 4) });
+  mockApi.override("POST /public/segment-draft/save", { json: saved(322, 4) });
 
   await page.goto(`/configurar-segmentos#${LINK}`);
 
@@ -207,8 +214,8 @@ test("a new segment gets the filtered departments in bulk and the save sends the
   page,
   mockApi,
 }) => {
-  mockApi.override("GET /public/segment-draft", { json: link() });
-  mockApi.override("POST /public/segment-draft", { json: saved(501, 1) });
+  mockApi.override("POST /public/segment-draft/load", { json: link() });
+  mockApi.override("POST /public/segment-draft/save", { json: saved(501, 1) });
 
   await page.goto(`/configurar-segmentos#${LINK}`);
   await expect(page.getByText("3 de 7 setores com segmento")).toBeVisible();
@@ -275,7 +282,7 @@ test("a new segment gets the filtered departments in bulk and the save sends the
   });
 
   // the next save is based on the draft just saved
-  mockApi.override("POST /public/segment-draft", { json: saved(502, 2) });
+  mockApi.override("POST /public/segment-draft/save", { json: saved(502, 2) });
   await pickRowSegment(page, row(page, 15), "Adulto");
   await saveButton(page).click();
   await expect(saveButton(page)).toBeDisabled();
@@ -286,8 +293,8 @@ test("removing a segment leaves its departments without one", async ({
   page,
   mockApi,
 }) => {
-  mockApi.override("GET /public/segment-draft", { json: link() });
-  mockApi.override("POST /public/segment-draft", { json: saved() });
+  mockApi.override("POST /public/segment-draft/load", { json: link() });
+  mockApi.override("POST /public/segment-draft/save", { json: saved() });
 
   await page.goto(`/configurar-segmentos#${LINK}`);
 
@@ -322,8 +329,8 @@ test("a newer draft saved by someone else asks for a reload", async ({
   page,
   mockApi,
 }) => {
-  mockApi.override("GET /public/segment-draft", { json: link() });
-  mockApi.override("POST /public/segment-draft", {
+  mockApi.override("POST /public/segment-draft/load", { json: link() });
+  mockApi.override("POST /public/segment-draft/save", {
     status: 409,
     json: {
       status: "error",
@@ -346,7 +353,7 @@ test("a newer draft saved by someone else asks for a reload", async ({
 
   // the page's own reload does not stop at the leave warning
   const gets = () =>
-    mockApi.requests.filter((r) => r.method === "GET" && r.path === API_PATH)
+    mockApi.requests.filter((r) => r.path === LOAD_PATH)
       .length;
   const before = gets();
   await page.getByRole("button", { name: "Recarregar página" }).click();
@@ -355,8 +362,8 @@ test("a newer draft saved by someone else asks for a reload", async ({
 });
 
 test("a draft the backend refuses shows why", async ({ page, mockApi }) => {
-  mockApi.override("GET /public/segment-draft", { json: link() });
-  mockApi.override("POST /public/segment-draft", {
+  mockApi.override("POST /public/segment-draft/load", { json: link() });
+  mockApi.override("POST /public/segment-draft/save", {
     status: 400,
     json: {
       status: "error",
@@ -379,8 +386,8 @@ test("a link that stops working on save says the changes were not saved", async 
   page,
   mockApi,
 }) => {
-  mockApi.override("GET /public/segment-draft", { json: link() });
-  mockApi.override("POST /public/segment-draft", {
+  mockApi.override("POST /public/segment-draft/load", { json: link() });
+  mockApi.override("POST /public/segment-draft/save", {
     status: 401,
     json: { status: "error", message: "Link inválido", code: "errors.unauthorized" },
   });
@@ -397,7 +404,7 @@ test("a link that stops working on save says the changes were not saved", async 
 });
 
 test("leaving with unsaved changes asks first", async ({ page, mockApi }) => {
-  mockApi.override("GET /public/segment-draft", { json: link() });
+  mockApi.override("POST /public/segment-draft/load", { json: link() });
 
   await page.goto(`/configurar-segmentos#${LINK}`);
   await pickRowSegment(page, row(page, 15), "Adulto");
@@ -413,7 +420,7 @@ test("several hospitals add a hospital column and filter", async ({
   page,
   mockApi,
 }) => {
-  mockApi.override("GET /public/segment-draft", {
+  mockApi.override("POST /public/segment-draft/load", {
     json: link({
       hospitals: [
         { id: 1, name: "Hospital Exemplo" },
@@ -447,7 +454,7 @@ for (const [reason, message] of [
     page,
     mockApi,
   }) => {
-    mockApi.override("GET /public/segment-draft", {
+    mockApi.override("POST /public/segment-draft/load", {
       json: { status: "success", data: { valid: false, reason } },
     });
 
@@ -460,7 +467,7 @@ for (const [reason, message] of [
 }
 
 test("a link that cannot be loaded says so", async ({ page, mockApi }) => {
-  mockApi.override("GET /public/segment-draft", {
+  mockApi.override("POST /public/segment-draft/load", {
     status: 500,
     json: { status: "error", message: "Ocorreu um erro inesperado" },
   });
@@ -472,12 +479,12 @@ test("a link that cannot be loaded says so", async ({ page, mockApi }) => {
   ).toBeVisible();
 });
 
-test("the token goes in a header, never in a path", async ({
+test("the token goes in the body, never in a path", async ({
   page,
   mockApi,
 }) => {
-  mockApi.override("GET /public/segment-draft", { json: link() });
-  mockApi.override("POST /public/segment-draft", { json: saved(601, 1) });
+  mockApi.override("POST /public/segment-draft/load", { json: link() });
+  mockApi.override("POST /public/segment-draft/save", { json: saved(601, 1) });
 
   await page.goto(`/configurar-segmentos#${LINK}`);
   await pickRowSegment(page, row(page, 15), "Adulto");
@@ -487,7 +494,7 @@ test("the token goes in a header, never in a path", async ({
   // (the dev server's StrictMode may load twice: check every call, not a count)
   const calls = mockApi.requests.filter((r) => r.path.startsWith(API_PATH));
   expect(new Set(calls.map((r) => `${r.method} ${r.path}`))).toEqual(
-    new Set([`GET ${API_PATH}`, `POST ${API_PATH}`]),
+    new Set([`POST ${LOAD_PATH}`, `POST ${SAVE_PATH}`]),
   );
   expect(calls.every((r) => r.linkToken === LINK)).toBe(true);
   expect(mockApi.requests.some((r) => r.path.includes(LINK))).toBe(false);

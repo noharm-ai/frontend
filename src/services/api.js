@@ -992,41 +992,44 @@ api.training.validateCertificate = (code) =>
  * env var and the link token in the path is the credential.
  */
 api.getnameValidation = {};
-// The link token goes in a header, never in the path: a path is written to
-// access logs and to the browser telemetry, and the token opens the page.
-const publicHeaders = (token) => ({
+// The link token goes in the JSON body of a POST: never in the path or the
+// query string, which access logs and the browser telemetry record, and not in
+// a custom header, which the API gateway does not let through.
+const publicHeaders = () => ({
   headers: {
     "x-api-key": import.meta.env.VITE_APP_API_KEY,
-    "x-link-token": token,
   },
 });
 api.getnameValidation.getPlan = (token) =>
-  instance.get(`/public/getname-validation`, publicHeaders(token));
+  instance.post(`/public/getname-validation/plan`, { token }, publicHeaders());
 api.getnameValidation.getAuthToken = (token) =>
   instance.post(
     `/public/getname-validation/auth-token`,
-    {},
-    publicHeaders(token),
+    { token },
+    publicHeaders(),
   );
 api.getnameValidation.saveResult = (token, params) =>
   instance.post(
     `/public/getname-validation/result`,
-    params,
-    publicHeaders(token),
+    { ...params, token },
+    publicHeaders(),
   );
 
 /**
  * Segment draft namespace (public page /configurar-segmentos#<token>).
- * Public endpoints, as getnameValidation above: the link token (in the
- * X-Link-Token header) is the credential. Saving stores a draft that the
- * NoHarm team reviews in the admin; nothing in the schema's segments changes
- * here.
+ * Public endpoints, as getnameValidation above: the link token (posted in the
+ * body) is the credential. Saving stores a draft that the NoHarm team reviews
+ * in the admin; nothing in the schema's segments changes here.
  */
 api.segmentDraft = {};
 api.segmentDraft.get = (token) =>
-  instance.get(`/public/segment-draft`, publicHeaders(token));
+  instance.post(`/public/segment-draft/load`, { token }, publicHeaders());
 api.segmentDraft.save = (token, params) =>
-  instance.post(`/public/segment-draft`, params, publicHeaders(token));
+  instance.post(
+    `/public/segment-draft/save`,
+    { ...params, token },
+    publicHeaders(),
+  );
 
 /**
  * Summary namespace

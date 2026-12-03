@@ -5,8 +5,8 @@ import { useLocation, useParams } from "react-router-dom";
  *
  * Links carry it in the fragment (`/configurar-segmentos#<token>`): the
  * browser sends a fragment nowhere — not to the static host, not to the
- * browser telemetry, which record the path — and the page hands it to the API
- * in the X-Link-Token header. A `:token` path parameter is still read for links
+ * browser telemetry, which record the path — and the page posts it to the API
+ * in the request body. A `:token` path parameter is still read for links
  * handed out before (`/validar-getname/<token>`).
  */
 export function useLinkToken(): string {
