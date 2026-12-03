@@ -1,0 +1,472 @@
+import type { Locator, Page } from "@playwright/test";
+
+import { test, expect } from "../support/mockApi";
+import { openSelect, openSelectById, pickOption } from "../support/antd";
+
+/**
+ * Public segment draft page (/configurar-segmentos/:token). Someone at the
+ * hospital opens a link generated in the admin, groups the departments into
+ * segments and saves a draft that the NoHarm team reviews - without a NoHarm
+ * account, which the schema may not have yet.
+ *
+ * As in the getname validation spec, there is no `loginWithAuth(...)`
+ * anywhere: that absence is part of what is being asserted.
+ */
+
+// the shape of a real link (<id>-<48 hex>), put together here so that no
+// credential-looking literal sits in the repository
+const LINK = `7-${"0123456789abcdef".repeat(3)}`;
+const API_PATH = `/public/segment-draft/${LINK}`;
+
+const DEPARTMENTS = [
+  { idHospital: 1, idDepartment: 10, name: "UTI Adulto" },
+  { idHospital: 1, idDepartment: 11, name: "UTI Pediátrica" },
+  { idHospital: 1, idDepartment: 12, name: "Pediatria" },
+  { idHospital: 1, idDepartment: 13, name: "Clínica Médica" },
+  { idHospital: 1, idDepartment: 14, name: "Centro Cirúrgico" },
+  { idHospital: 1, idDepartment: 15, name: "Administrativo" },
+  { idHospital: 1, idDepartment: 16, name: "Clínica Cirúrgica" },
+];
+
+const SEGMENTS = [
+  {
+    id: 1,
+    name: "Adulto",
+    departments: [
+      { idHospital: 1, idDepartment: 10 },
+      { idHospital: 1, idDepartment: 13 },
+    ],
+  },
+  {
+    id: 2,
+    name: "Pediatria",
+    departments: [{ idHospital: 1, idDepartment: 12 }],
+  },
+];
+
+const link = (overrides: object = {}) => ({
+  status: "success",
+  data: {
+    valid: true,
+    schema: "hospital_exemplo",
+    expiresAt: "2030-01-31T12:00:00+00:00",
+    saves: 0,
+    maxSaves: 200,
+    hospitals: [{ id: 1, name: "Hospital Exemplo" }],
+    departments: DEPARTMENTS,
+    segments: SEGMENTS,
+    draft: null,
+    ...overrides,
+  },
+});
+
+const saved = (id = 501, saves = 1) => ({
+  status: "success",
+  data: { id, savedAt: "2030-01-05T13:30:00+00:00", saves, maxSaves: 200 },
+});
+
+// anonymous: no stored session at all
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const row = (page: Page, idDepartment: number) =>
+  page.locator(`[data-department="1:${idDepartment}"]`);
+
+const segmentItem = (page: Page, key: string) =>
+  page.locator(`[data-segment="${key}"]`);
+
+/** The drafts posted so far, oldest first. */
+const posted = (mockApi: {
+  requests: { method: string; path: string; postData?: string }[];
+}) =>
+  mockApi.requests
+    .filter((r) => r.method === "POST" && r.path === API_PATH)
+    .map((r) => JSON.parse(r.postData!));
+
+const assignments = (segments: Record<number, string | null>) =>
+  DEPARTMENTS.map(({ idHospital, idDepartment }) => ({
+    idHospital,
+    idDepartment,
+    segment: segments[idDepartment] ?? null,
+  }));
+
+const pickRowSegment = async (page: Page, scope: Locator, name: string) => {
+  await openSelect(scope);
+  await pickOption(page, name);
+};
+
+const saveButton = (page: Page) =>
+  page.getByRole("button", { name: "Salvar rascunho" });
+
+test("an anonymous visitor starts from the current configuration", async ({
+  page,
+  mockApi,
+}) => {
+  mockApi.override("GET /public/segment-draft/:token", { json: link() });
+
+  await page.goto(`/configurar-segmentos/${LINK}`);
+
+  // the auth gate must not bounce an anonymous visitor to login
+  await expect(page).toHaveURL(new RegExp(`/configurar-segmentos/${LINK}$`));
+  await expect(page.getByText("hospital_exemplo")).toBeVisible();
+  await expect(page.getByText("Isto é um rascunho")).toBeVisible();
+  // first visit: what a segment is shows open
+  await expect(
+    page.getByText("um segmento agrupa setores que atendem pacientes"),
+  ).toBeVisible();
+
+  await expect(page.getByText("3 de 7 setores com segmento")).toBeVisible();
+  await expect(segmentItem(page, "s1")).toContainText("Adulto");
+  await expect(segmentItem(page, "s1").locator(".count")).toHaveText("2");
+  await expect(segmentItem(page, "s2").locator(".count")).toHaveText("1");
+  await expect(page.getByText("Nenhum rascunho salvo ainda")).toBeVisible();
+
+  await expect(row(page, 10)).toContainText("Adulto");
+  await expect(row(page, 12)).toContainText("Pediatria");
+  await expect(row(page, 15)).toContainText("Sem segmento");
+  // a single hospital: no hospital column or filter
+  await expect(page.locator("#segment-draft-filter-hospital")).toHaveCount(0);
+
+  // clicking a segment filters the table to its departments
+  await segmentItem(page, "s1").locator(".filter").click();
+  await expect(page.getByText("Mostrando 2 de 7 setores")).toBeVisible();
+  await page.getByRole("button", { name: /Sem segmento/ }).click();
+  await expect(page.getByText("Mostrando 4 de 7 setores")).toBeVisible();
+  await expect(row(page, 15)).toBeVisible();
+  await expect(row(page, 10)).toHaveCount(0);
+
+  // nothing saved yet: the current configuration can be confirmed as is
+  await expect(saveButton(page)).toBeEnabled();
+});
+
+test("a pending draft is where the page starts", async ({ page, mockApi }) => {
+  mockApi.override("GET /public/segment-draft/:token", {
+    json: link({
+      saves: 3,
+      draft: {
+        id: 321,
+        savedAt: "2030-01-04T18:00:00+00:00",
+        segments: [
+          { key: "s1", id: 1, name: "Adulto" },
+          { key: "n1", id: null, name: "Cirúrgico" },
+        ],
+        // 13 (Clínica Médica) is missing: created after the draft, it keeps
+        // its current segment, which the draft still has
+        assignments: [
+          { idHospital: 1, idDepartment: 10, segment: "s1" },
+          { idHospital: 1, idDepartment: 11, segment: null },
+          { idHospital: 1, idDepartment: 12, segment: null },
+          { idHospital: 1, idDepartment: 14, segment: "n1" },
+          { idHospital: 1, idDepartment: 15, segment: null },
+          { idHospital: 1, idDepartment: 16, segment: "n1" },
+        ],
+        note: "Pediatria ainda em discussão",
+      },
+    }),
+  });
+  mockApi.override("POST /public/segment-draft/:token", { json: saved(322, 4) });
+
+  await page.goto(`/configurar-segmentos/${LINK}`);
+
+  await expect(
+    page.getByText("Você está continuando o rascunho salvo em 04/01/2030"),
+  ).toBeVisible();
+  await expect(page.getByText("4 de 7 setores com segmento")).toBeVisible();
+  await expect(segmentItem(page, "n1")).toContainText("Cirúrgico");
+  await expect(segmentItem(page, "n1").locator(".count")).toHaveText("2");
+  // the removed segment Pediatria is not offered
+  await expect(segmentItem(page, "s2")).toHaveCount(0);
+  await expect(row(page, 13)).toContainText("Adulto");
+  await expect(page.locator("#segment-draft-note")).toHaveValue(
+    "Pediatria ainda em discussão",
+  );
+  await expect(page.locator(".save-status")).toHaveText(
+    "Rascunho salvo em 04/01/2030, 15:00",
+  );
+  // nothing new to save
+  await expect(saveButton(page)).toBeDisabled();
+
+  await pickRowSegment(page, row(page, 15), "Cirúrgico");
+  await expect(page.getByText("Alterações não salvas")).toBeVisible();
+  await saveButton(page).click();
+  await expect(page.getByText(/Rascunho salvo em 05\/01\/2030/)).toBeVisible();
+
+  const [body] = posted(mockApi);
+  // the save carries the draft it started from
+  expect(body.baseDraftId).toBe(321);
+  expect(body.segments).toEqual([
+    { key: "s1", id: 1, name: "Adulto" },
+    { key: "n1", id: null, name: "Cirúrgico" },
+  ]);
+  expect(body.assignments).toEqual(
+    assignments({ 10: "s1", 13: "s1", 14: "n1", 15: "n1", 16: "n1" }),
+  );
+  expect(body.note).toBe("Pediatria ainda em discussão");
+});
+
+test("a new segment gets the filtered departments in bulk and the save sends the whole draft", async ({
+  page,
+  mockApi,
+}) => {
+  mockApi.override("GET /public/segment-draft/:token", { json: link() });
+  mockApi.override("POST /public/segment-draft/:token", { json: saved(501, 1) });
+
+  await page.goto(`/configurar-segmentos/${LINK}`);
+  await expect(page.getByText("3 de 7 setores com segmento")).toBeVisible();
+
+  // names are unique ignoring case and spaces
+  const newName = page.getByRole("textbox", { name: "Nome do novo segmento" });
+  await newName.fill("  adulto ");
+  await page.getByRole("button", { name: "Adicionar" }).click();
+  await expect(
+    page.getByText("Já existe um segmento com este nome."),
+  ).toBeVisible();
+
+  await newName.fill("  Cirúrgico ");
+  await newName.press("Enter");
+  await expect(segmentItem(page, "n1")).toContainText("Cirúrgico");
+  await expect(segmentItem(page, "n1").locator(".count")).toHaveText("0");
+
+  // the search ignores accents; the header checkbox takes what is shown
+  await page.getByRole("textbox", { name: "Buscar setor" }).fill("cirurg");
+  await expect(page.getByText("Mostrando 2 de 7 setores")).toBeVisible();
+  await page.locator(".ant-table-thead input[type=checkbox]").check();
+  await expect(page.getByText("2 selecionados")).toBeVisible();
+
+  await openSelectById(page, "segment-draft-bulk-target");
+  await pickOption(page, "Cirúrgico");
+  await page.getByRole("button", { name: "Atribuir", exact: true }).click();
+
+  await expect(page.getByText("2 selecionados")).toHaveCount(0);
+  await expect(row(page, 14)).toContainText("Cirúrgico");
+  await expect(row(page, 16)).toContainText("Cirúrgico");
+  await expect(segmentItem(page, "n1").locator(".count")).toHaveText("2");
+  await expect(page.getByText("5 de 7 setores com segmento")).toBeVisible();
+
+  // one department by hand, through its own select
+  await page.getByRole("textbox", { name: "Buscar setor" }).fill("");
+  await pickRowSegment(page, row(page, 11), "Pediatria");
+
+  await page
+    .getByRole("textbox", { name: "Observações para a equipe NoHarm" })
+    .fill("  Hemodiálise atende adultos e crianças  ");
+
+  await expect(page.getByText("Alterações não salvas")).toBeVisible();
+  await saveButton(page).click();
+  await expect(page.getByText(/Rascunho salvo em 05\/01\/2030/)).toBeVisible();
+  await expect(saveButton(page)).toBeDisabled();
+
+  const [body] = posted(mockApi);
+  expect(body).toEqual({
+    baseDraftId: null,
+    segments: [
+      { key: "s1", id: 1, name: "Adulto" },
+      { key: "s2", id: 2, name: "Pediatria" },
+      { key: "n1", id: null, name: "Cirúrgico" },
+    ],
+    assignments: assignments({
+      10: "s1",
+      11: "s2",
+      12: "s2",
+      13: "s1",
+      14: "n1",
+      16: "n1",
+    }),
+    note: "Hemodiálise atende adultos e crianças",
+  });
+
+  // the next save is based on the draft just saved
+  mockApi.override("POST /public/segment-draft/:token", { json: saved(502, 2) });
+  await pickRowSegment(page, row(page, 15), "Adulto");
+  await saveButton(page).click();
+  await expect(saveButton(page)).toBeDisabled();
+  expect(posted(mockApi)[1].baseDraftId).toBe(501);
+});
+
+test("removing a segment leaves its departments without one", async ({
+  page,
+  mockApi,
+}) => {
+  mockApi.override("GET /public/segment-draft/:token", { json: link() });
+  mockApi.override("POST /public/segment-draft/:token", { json: saved() });
+
+  await page.goto(`/configurar-segmentos/${LINK}`);
+
+  await page
+    .getByRole("button", { name: "Remover o segmento Adulto" })
+    .click();
+  await expect(
+    page.getByText("2 setores ficarão sem segmento."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Remover", exact: true }).click();
+
+  await expect(segmentItem(page, "s1")).toHaveCount(0);
+  await expect(page.getByText("1 de 7 setores com segmento")).toBeVisible();
+  await expect(row(page, 10)).toContainText("Sem segmento");
+
+  // a bulk removal from the segment as well
+  await page.getByRole("textbox", { name: "Buscar setor" }).fill("Pediatria");
+  await page.locator(".ant-table-thead input[type=checkbox]").check();
+  await page.getByRole("button", { name: "Remover do segmento" }).click();
+  await expect(page.getByText("0 de 7 setores com segmento")).toBeVisible();
+
+  await saveButton(page).click();
+  await expect(page.getByText(/Rascunho salvo em/)).toBeVisible();
+
+  const [body] = posted(mockApi);
+  expect(body.segments).toEqual([{ key: "s2", id: 2, name: "Pediatria" }]);
+  expect(body.assignments).toEqual(assignments({}));
+  expect(body.note).toBeNull();
+});
+
+test("a newer draft saved by someone else asks for a reload", async ({
+  page,
+  mockApi,
+}) => {
+  mockApi.override("GET /public/segment-draft/:token", { json: link() });
+  mockApi.override("POST /public/segment-draft/:token", {
+    status: 409,
+    json: {
+      status: "error",
+      message: "Há um rascunho mais recente",
+      code: "errors.conflict",
+    },
+  });
+
+  await page.goto(`/configurar-segmentos/${LINK}`);
+  await pickRowSegment(page, row(page, 15), "Adulto");
+  await saveButton(page).click();
+
+  await expect(page.getByText("Há um rascunho mais recente")).toBeVisible();
+  await expect(
+    page.getByText("serão perdidas", { exact: false }),
+  ).toBeVisible();
+  // saving again would be refused the same way
+  await expect(saveButton(page)).toBeDisabled();
+  await expect(page.getByText("Alterações não salvas")).toBeVisible();
+
+  // the page's own reload does not stop at the leave warning
+  const gets = () =>
+    mockApi.requests.filter((r) => r.method === "GET" && r.path === API_PATH)
+      .length;
+  const before = gets();
+  await page.getByRole("button", { name: "Recarregar página" }).click();
+  await expect.poll(gets).toBeGreaterThan(before);
+  await expect(page.getByText("3 de 7 setores com segmento")).toBeVisible();
+});
+
+test("a draft the backend refuses shows why", async ({ page, mockApi }) => {
+  mockApi.override("GET /public/segment-draft/:token", { json: link() });
+  mockApi.override("POST /public/segment-draft/:token", {
+    status: 400,
+    json: {
+      status: "error",
+      message: "Setor inexistente no rascunho",
+      code: "errors.invalidParams",
+    },
+  });
+
+  await page.goto(`/configurar-segmentos/${LINK}`);
+  await pickRowSegment(page, row(page, 15), "Adulto");
+  await saveButton(page).click();
+
+  await expect(page.getByText("O rascunho não foi aceito")).toBeVisible();
+  await expect(page.getByText("Setor inexistente no rascunho")).toBeVisible();
+  // the person can fix it and try again
+  await expect(saveButton(page)).toBeEnabled();
+});
+
+test("a link that stops working on save says the changes were not saved", async ({
+  page,
+  mockApi,
+}) => {
+  mockApi.override("GET /public/segment-draft/:token", { json: link() });
+  mockApi.override("POST /public/segment-draft/:token", {
+    status: 401,
+    json: { status: "error", message: "Link inválido", code: "errors.unauthorized" },
+  });
+
+  await page.goto(`/configurar-segmentos/${LINK}`);
+  await pickRowSegment(page, row(page, 15), "Adulto");
+  await saveButton(page).click();
+
+  await expect(page.getByText("Link de configuração inválido")).toBeVisible();
+  await expect(
+    page.getByText("As alterações que ainda não tinham sido salvas"),
+  ).toBeVisible();
+  await expect(saveButton(page)).toHaveCount(0);
+});
+
+test("leaving with unsaved changes asks first", async ({ page, mockApi }) => {
+  mockApi.override("GET /public/segment-draft/:token", { json: link() });
+
+  await page.goto(`/configurar-segmentos/${LINK}`);
+  await pickRowSegment(page, row(page, 15), "Adulto");
+
+  const dialog = page.waitForEvent("dialog");
+  void page.close({ runBeforeUnload: true });
+  const prompt = await dialog;
+  expect(prompt.type()).toBe("beforeunload");
+  await prompt.accept();
+});
+
+test("several hospitals add a hospital column and filter", async ({
+  page,
+  mockApi,
+}) => {
+  mockApi.override("GET /public/segment-draft/:token", {
+    json: link({
+      hospitals: [
+        { id: 1, name: "Hospital Exemplo" },
+        { id: 2, name: "Hospital Exemplo Norte" },
+      ],
+      departments: [
+        ...DEPARTMENTS,
+        { idHospital: 2, idDepartment: 10, name: "UTI Adulto" },
+      ],
+    }),
+  });
+
+  await page.goto(`/configurar-segmentos/${LINK}`);
+  await expect(page.getByText("3 de 8 setores com segmento")).toBeVisible();
+  await expect(page.locator('[data-department="2:10"]')).toContainText(
+    "Hospital Exemplo Norte",
+  );
+
+  await openSelectById(page, "segment-draft-filter-hospital");
+  await pickOption(page, "Hospital Exemplo Norte");
+  await expect(page.getByText("Mostrando 1 de 8 setores")).toBeVisible();
+});
+
+for (const [reason, message] of [
+  [null, "Este link não é válido"],
+  ["expired", "Este link expirou"],
+  ["exhausted", "Este link atingiu o limite de salvamentos"],
+] as const) {
+  test(`a link that opens nothing says why (${reason ?? "unknown"})`, async ({
+    page,
+    mockApi,
+  }) => {
+    mockApi.override("GET /public/segment-draft/:token", {
+      json: { status: "success", data: { valid: false, reason } },
+    });
+
+    await page.goto(`/configurar-segmentos/${LINK}`);
+
+    await expect(page.getByText("Link de configuração inválido")).toBeVisible();
+    await expect(page.getByText(message)).toBeVisible();
+    await expect(saveButton(page)).toHaveCount(0);
+  });
+}
+
+test("a link that cannot be loaded says so", async ({ page, mockApi }) => {
+  mockApi.override("GET /public/segment-draft/:token", {
+    status: 500,
+    json: { status: "error", message: "Ocorreu um erro inesperado" },
+  });
+
+  await page.goto(`/configurar-segmentos/${LINK}`);
+
+  await expect(
+    page.getByText("Não foi possível carregar o link"),
+  ).toBeVisible();
+});

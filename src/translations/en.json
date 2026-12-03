@@ -1778,6 +1778,120 @@
       }
     }
   },
+  "segmentDraft": {
+    "pageTitle": "Segment configuration",
+    "subtitle": "Organize the hospital's departments into segments. What you do here is saved as a draft for the NoHarm team to review.",
+    "loading": "Loading the configuration link...",
+    "hospital": "Hospital",
+    "expiresAt": "Link valid until",
+    "draftNotice": {
+      "title": "This is a draft",
+      "description": "Nothing changes in NoHarm when you save: the NoHarm team reviews the proposal before applying it. You can save as often as you need and come back to this link to continue while it is valid.",
+      "resumed": "You are continuing the draft saved on {{date}}."
+    },
+    "explanation": {
+      "title": "What is a segment?",
+      "what": "In NoHarm, a segment groups departments that care for patients with a similar clinical profile — for example, Adult ICU, Pediatrics or Oncology.",
+      "references": "Each segment has its own references: the usual doses and frequencies of each drug (learned from the prescription history of the segment's departments), maximum doses, drug attributes and exam reference ranges. Pharmacists also filter the prescription lists by segment.",
+      "howTo": "How to organize:",
+      "rules": [
+        "Put together in one segment the departments where drugs are used the same way, and keep apart those where they are not.",
+        "Adults and children are never in the same segment.",
+        "Each department belongs to a single segment.",
+        "Leave without a segment only the departments that do not prescribe (for example, administrative ones)."
+      ]
+    },
+    "progress": "{{assigned}} of {{total}} departments with a segment",
+    "segments": {
+      "title": "Segments",
+      "hint": "Click a segment to see only its departments.",
+      "all": "All departments",
+      "none": "No segment",
+      "empty": "No segments yet. Create the first one below.",
+      "addPlaceholder": "New segment name",
+      "add": "Add",
+      "rename": "Rename",
+      "renameLabel": "Rename segment {{name}}",
+      "removeLabel": "Remove segment {{name}}",
+      "save": "Save",
+      "cancel": "Cancel",
+      "remove": "Remove",
+      "removeConfirm": "Remove segment {{name}}?",
+      "removeConfirmDepartments_one": "{{count}} department will be left without a segment.",
+      "removeConfirmDepartments_other": "{{count}} departments will be left without a segment.",
+      "removeConfirmEmpty": "No department is in this segment.",
+      "limit": "Limit of {{max}} segments reached."
+    },
+    "nameErrors": {
+      "empty": "Enter the segment name.",
+      "tooLong": "Use at most {{max}} characters.",
+      "duplicate": "There is already a segment with this name."
+    },
+    "departments": {
+      "title": "Departments",
+      "search": "Search department",
+      "filterSegment": "Filter by segment",
+      "filterHospital": "Filter by hospital",
+      "allSegments": "All segments",
+      "allHospitals": "All hospitals",
+      "showing": "Showing {{shown}} of {{total}} departments",
+      "segmentOf": "Segment of {{name}}",
+      "empty": "No department matches these filters.",
+      "noDepartments": "No department of this hospital is registered in NoHarm.",
+      "columns": {
+        "name": "Department",
+        "hospital": "Hospital",
+        "segment": "Segment"
+      }
+    },
+    "bulk": {
+      "label": "Actions for the selected departments",
+      "selected_one": "{{count}} selected",
+      "selected_other": "{{count}} selected",
+      "choose": "Assign to...",
+      "noSegments": "Create a segment first",
+      "assign": "Assign",
+      "unassign": "Remove from segment",
+      "clear": "Clear selection"
+    },
+    "note": {
+      "label": "Notes for the NoHarm team",
+      "hint": "Optional. Share doubts, departments you were not sure where to place, or anything that helps the review.",
+      "placeholder": "E.g.: the Hemodialysis department cares for adults and children."
+    },
+    "save": {
+      "button": "Save draft",
+      "saving": "Saving...",
+      "unsaved": "Unsaved changes",
+      "savedAt": "Draft saved on {{date}}",
+      "justSaved": "Draft saved on {{date}}. The NoHarm team will review it.",
+      "never": "No draft saved yet",
+      "remaining_one": "This link allows {{count}} more save.",
+      "remaining_other": "This link allows {{count}} more saves.",
+      "spent": "This link reached its save limit. Ask the NoHarm team for a new link to continue: the last saved draft is not lost."
+    },
+    "saveError": {
+      "invalid": "The draft was not accepted",
+      "local": "Check the segment names: each one needs a different name, up to 250 characters.",
+      "generic": "The draft could not be saved. Check your internet connection and try again.",
+      "conflict": {
+        "title": "There is a newer draft",
+        "description": "Someone else saved a draft for this hospital after you opened this page. Reload the page to continue from the latest version. The changes you made here and did not save will be lost.",
+        "reload": "Reload page"
+      }
+    },
+    "invalid": {
+      "title": "Invalid configuration link",
+      "unknown": "This link is not valid. Check that the whole address was copied or ask the NoHarm team for a new link.",
+      "expired": "This link has expired. Ask the NoHarm team for a new link: the last saved draft is not lost.",
+      "exhausted": "This link reached its save limit. Ask the NoHarm team for a new link: the last saved draft is not lost.",
+      "lostChanges": "The changes that had not been saved yet could not be recorded."
+    },
+    "loadError": {
+      "title": "The link could not be loaded",
+      "description": "An error occurred while contacting NoHarm. Check your internet connection and reload the page."
+    }
+  },
   "trainingPlayer": {
     "previous": "Previous",
     "next": "Next",

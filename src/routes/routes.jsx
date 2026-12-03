@@ -34,6 +34,7 @@ import MemoryEditorPage from "pages/Memory/MemoryEditorPage";
 import TrainingCentral from "pages/TrainingCentral";
 import { CertificateValidationPage } from "pages/CertificateValidation/CertificateValidationPage";
 import { GetnameValidationPage } from "pages/GetnameValidation/GetnameValidationPage";
+import { SegmentDraftPage } from "pages/SegmentDraft/SegmentDraftPage";
 import TrainingPlayer from "pages/TrainingPlayer";
 import { KnowledgeBasePage } from "pages/KnowledgeBase/KnowledgeBasePage";
 import { KnowledgeBaseArticlePage } from "pages/KnowledgeBase/KnowledgeBaseArticlePage";
@@ -117,6 +118,13 @@ const routes = [
     element: (
       <WithAuth component={GetnameValidationPage} isPublicPage={true} />
     ),
+  },
+  // public: the link generated in the admin (Segmentos > Link para o hospital)
+  // points here, so this path is a contract with noharm-ai/admin
+  {
+    exact: true,
+    path: "/configurar-segmentos/:token",
+    element: <WithAuth component={SegmentDraftPage} isPublicPage={true} />,
   },
   {
     exact: true,

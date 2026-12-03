@@ -1788,6 +1788,120 @@
       }
     }
   },
+  "segmentDraft": {
+    "pageTitle": "Configuração de segmentos",
+    "subtitle": "Organize os setores do hospital em segmentos. O que você fizer aqui é salvo como rascunho para a equipe NoHarm revisar.",
+    "loading": "Carregando o link de configuração...",
+    "hospital": "Hospital",
+    "expiresAt": "Link válido até",
+    "draftNotice": {
+      "title": "Isto é um rascunho",
+      "description": "Nada muda na NoHarm quando você salva: a equipe NoHarm revisa a proposta antes de aplicá-la. Você pode salvar quantas vezes precisar e voltar a este link para continuar enquanto ele for válido.",
+      "resumed": "Você está continuando o rascunho salvo em {{date}}."
+    },
+    "explanation": {
+      "title": "O que é um segmento?",
+      "what": "Na NoHarm, um segmento agrupa setores que atendem pacientes com perfil clínico parecido — por exemplo, UTI Adulto, Pediatria ou Oncologia.",
+      "references": "Cada segmento tem as suas próprias referências: as doses e frequências habituais de cada medicamento (aprendidas com o histórico de prescrições dos setores do segmento), as doses máximas, os atributos dos medicamentos e as faixas de referência dos exames. Os farmacêuticos também filtram as listas de prescrições por segmento.",
+      "howTo": "Como organizar:",
+      "rules": [
+        "Junte no mesmo segmento os setores em que os medicamentos são usados da mesma forma, e separe os que não são.",
+        "Adultos e crianças nunca ficam no mesmo segmento.",
+        "Cada setor fica em um único segmento.",
+        "Deixe sem segmento apenas os setores que não prescrevem (por exemplo, os administrativos)."
+      ]
+    },
+    "progress": "{{assigned}} de {{total}} setores com segmento",
+    "segments": {
+      "title": "Segmentos",
+      "hint": "Clique em um segmento para ver apenas os setores dele.",
+      "all": "Todos os setores",
+      "none": "Sem segmento",
+      "empty": "Nenhum segmento ainda. Crie o primeiro abaixo.",
+      "addPlaceholder": "Nome do novo segmento",
+      "add": "Adicionar",
+      "rename": "Renomear",
+      "renameLabel": "Renomear o segmento {{name}}",
+      "removeLabel": "Remover o segmento {{name}}",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "remove": "Remover",
+      "removeConfirm": "Remover o segmento {{name}}?",
+      "removeConfirmDepartments_one": "{{count}} setor ficará sem segmento.",
+      "removeConfirmDepartments_other": "{{count}} setores ficarão sem segmento.",
+      "removeConfirmEmpty": "Nenhum setor está neste segmento.",
+      "limit": "Limite de {{max}} segmentos atingido."
+    },
+    "nameErrors": {
+      "empty": "Informe o nome do segmento.",
+      "tooLong": "Use no máximo {{max}} caracteres.",
+      "duplicate": "Já existe um segmento com este nome."
+    },
+    "departments": {
+      "title": "Setores",
+      "search": "Buscar setor",
+      "filterSegment": "Filtrar por segmento",
+      "filterHospital": "Filtrar por hospital",
+      "allSegments": "Todos os segmentos",
+      "allHospitals": "Todos os hospitais",
+      "showing": "Mostrando {{shown}} de {{total}} setores",
+      "segmentOf": "Segmento de {{name}}",
+      "empty": "Nenhum setor encontrado com estes filtros.",
+      "noDepartments": "Nenhum setor deste hospital está cadastrado na NoHarm.",
+      "columns": {
+        "name": "Setor",
+        "hospital": "Hospital",
+        "segment": "Segmento"
+      }
+    },
+    "bulk": {
+      "label": "Ações para os setores selecionados",
+      "selected_one": "{{count}} selecionado",
+      "selected_other": "{{count}} selecionados",
+      "choose": "Atribuir a...",
+      "noSegments": "Crie um segmento primeiro",
+      "assign": "Atribuir",
+      "unassign": "Remover do segmento",
+      "clear": "Limpar seleção"
+    },
+    "note": {
+      "label": "Observações para a equipe NoHarm",
+      "hint": "Opcional. Conte dúvidas, setores que você não soube onde colocar ou qualquer coisa que ajude na revisão.",
+      "placeholder": "Ex.: o setor Hemodiálise atende adultos e crianças."
+    },
+    "save": {
+      "button": "Salvar rascunho",
+      "saving": "Salvando...",
+      "unsaved": "Alterações não salvas",
+      "savedAt": "Rascunho salvo em {{date}}",
+      "justSaved": "Rascunho salvo em {{date}}. A equipe NoHarm vai revisá-lo.",
+      "never": "Nenhum rascunho salvo ainda",
+      "remaining_one": "Este link permite mais {{count}} salvamento.",
+      "remaining_other": "Este link permite mais {{count}} salvamentos.",
+      "spent": "Este link atingiu o limite de salvamentos. Peça um novo link à equipe NoHarm para continuar: o último rascunho salvo não se perde."
+    },
+    "saveError": {
+      "invalid": "O rascunho não foi aceito",
+      "local": "Confira os nomes dos segmentos: cada um precisa de um nome diferente, com até 250 caracteres.",
+      "generic": "Não foi possível salvar o rascunho. Verifique a conexão com a internet e tente novamente.",
+      "conflict": {
+        "title": "Há um rascunho mais recente",
+        "description": "Outra pessoa salvou um rascunho deste hospital depois que você abriu esta página. Recarregue a página para continuar a partir da versão mais recente. As alterações que você fez aqui e ainda não salvou serão perdidas.",
+        "reload": "Recarregar página"
+      }
+    },
+    "invalid": {
+      "title": "Link de configuração inválido",
+      "unknown": "Este link não é válido. Confira se o endereço foi copiado por inteiro ou peça um novo link à equipe NoHarm.",
+      "expired": "Este link expirou. Peça um novo link à equipe NoHarm: o último rascunho salvo não se perde.",
+      "exhausted": "Este link atingiu o limite de salvamentos. Peça um novo link à equipe NoHarm: o último rascunho salvo não se perde.",
+      "lostChanges": "As alterações que ainda não tinham sido salvas não puderam ser registradas."
+    },
+    "loadError": {
+      "title": "Não foi possível carregar o link",
+      "description": "Ocorreu um erro ao consultar a NoHarm. Verifique a conexão com a internet e recarregue a página."
+    }
+  },
   "trainingPlayer": {
     "previous": "Anterior",
     "next": "Próximo",

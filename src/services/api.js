@@ -1016,6 +1016,25 @@ api.getnameValidation.saveResult = (token, params) =>
   );
 
 /**
+ * Segment draft namespace (public page /configurar-segmentos/:token).
+ * Public endpoints, as getnameValidation above: the link token in the path is
+ * the credential. Saving stores a draft that the NoHarm team reviews in the
+ * admin; nothing in the schema's segments changes here.
+ */
+api.segmentDraft = {};
+api.segmentDraft.get = (token) =>
+  instance.get(
+    `/public/segment-draft/${encodeURIComponent(token)}`,
+    publicHeaders(),
+  );
+api.segmentDraft.save = (token, params) =>
+  instance.post(
+    `/public/segment-draft/${encodeURIComponent(token)}`,
+    params,
+    publicHeaders(),
+  );
+
+/**
  * Summary namespace
  */
 api.summary = {};
