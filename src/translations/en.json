@@ -1885,6 +1885,7 @@
       "unknown": "This link is not valid. Check that the whole address was copied or ask the NoHarm team for a new link.",
       "expired": "This link has expired. Ask the NoHarm team for a new link: the last saved draft is not lost.",
       "exhausted": "This link reached its save limit. Ask the NoHarm team for a new link: the last saved draft is not lost.",
+      "revoked": "This link was replaced by a newer one or cancelled by the NoHarm team. Use the latest link you received or ask for a new one: the last saved draft is not lost.",
       "lostChanges": "The changes that had not been saved yet could not be recorded."
     },
     "loadError": {

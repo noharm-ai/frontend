@@ -111,7 +111,16 @@ const routes = [
     ),
   },
   // public: the link generated in the admin (Integration Config > Getname)
-  // points here, so this path is a contract with noharm-ai/admin
+  // points here (/validar-getname#<token>), so this path is a contract with
+  // noharm-ai/admin. The token is in the fragment: see hooks/useLinkToken
+  {
+    exact: true,
+    path: "/validar-getname",
+    element: (
+      <WithAuth component={GetnameValidationPage} isPublicPage={true} />
+    ),
+  },
+  // links handed out before the token moved to the fragment
   {
     exact: true,
     path: "/validar-getname/:token",
@@ -120,10 +129,11 @@ const routes = [
     ),
   },
   // public: the link generated in the admin (Segmentos > Link para o hospital)
-  // points here, so this path is a contract with noharm-ai/admin
+  // points here (/configurar-segmentos#<token>), so this path is a contract
+  // with noharm-ai/admin
   {
     exact: true,
-    path: "/configurar-segmentos/:token",
+    path: "/configurar-segmentos",
     element: <WithAuth component={SegmentDraftPage} isPublicPage={true} />,
   },
   {

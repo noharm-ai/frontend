@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
 import { Alert, Tag } from "antd";
 import {
   CheckCircleFilled,
@@ -16,6 +15,7 @@ import {
 } from "@ant-design/icons";
 
 import api from "services/api";
+import { useLinkToken } from "hooks/useLinkToken";
 import Button from "components/Button";
 
 import {
@@ -101,9 +101,10 @@ const STATUS_ICONS: Record<string, React.ReactNode> = {
 
 export function GetnameValidation() {
   const { t, i18n } = useTranslation();
-  const { token } = useParams();
+  const token = useLinkToken();
 
-  const [phase, setPhase] = useState<Phase>("loading");
+  // an address with no token is a link copied by half: nothing to load
+  const [phase, setPhase] = useState<Phase>(token ? "loading" : "invalid");
   const [plan, setPlan] = useState<IValidationPlan | null>(null);
   const [checks, setChecks] = useState<ICheck[]>([]);
   const [running, setRunning] = useState<CheckId | null>(null);

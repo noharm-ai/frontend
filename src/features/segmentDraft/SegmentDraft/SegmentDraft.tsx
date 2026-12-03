@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
 import { Alert, Input, Progress } from "antd";
 import {
   LoadingOutlined,
@@ -9,6 +8,7 @@ import {
 } from "@ant-design/icons";
 
 import api from "services/api";
+import { useLinkToken } from "hooks/useLinkToken";
 import Button from "components/Button";
 
 import {
@@ -59,9 +59,10 @@ const REMAINING_SAVES_WARNING = 20;
 /** The public page where a hospital groups its departments into segments and saves a draft for the NoHarm team. */
 export function SegmentDraft() {
   const { t, i18n } = useTranslation();
-  const { token } = useParams();
+  const token = useLinkToken();
 
-  const [phase, setPhase] = useState<Phase>("loading");
+  // an address with no token is a link copied by half: nothing to load
+  const [phase, setPhase] = useState<Phase>(token ? "loading" : "invalid");
   const [link, setLink] = useState<ISegmentDraftLink | null>(null);
   const [draft, setDraft] = useState<IDraftState | null>(null);
   // signature of the draft as last saved (or as loaded): the unsaved changes

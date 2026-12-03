@@ -1895,6 +1895,7 @@
       "unknown": "Este link não é válido. Confira se o endereço foi copiado por inteiro ou peça um novo link à equipe NoHarm.",
       "expired": "Este link expirou. Peça um novo link à equipe NoHarm: o último rascunho salvo não se perde.",
       "exhausted": "Este link atingiu o limite de salvamentos. Peça um novo link à equipe NoHarm: o último rascunho salvo não se perde.",
+      "revoked": "Este link foi substituído por um mais novo ou cancelado pela equipe NoHarm. Use o link mais recente que recebeu ou peça um novo: o último rascunho salvo não se perde.",
       "lostChanges": "As alterações que ainda não tinham sido salvas não puderam ser registradas."
     },
     "loadError": {

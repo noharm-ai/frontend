@@ -28,7 +28,13 @@ export class MockApi {
   private handlers = new Map<string, Handler>();
   readonly unmatched: string[] = [];
   /** Requests answered by the mock, e.g. "POST /prescriptions/status". */
-  readonly requests: { method: string; path: string; postData?: string }[] = [];
+  readonly requests: {
+    method: string;
+    path: string;
+    postData?: string;
+    /** The X-Link-Token header of a public page's call. */
+    linkToken?: string;
+  }[] = [];
 
   constructor(private page: Page) {}
 
@@ -55,6 +61,7 @@ export class MockApi {
         method: request.method(),
         path,
         postData: request.postData() ?? undefined,
+        linkToken: request.headers()["x-link-token"],
       });
 
       const handler = this.handlers.get(key)!;
