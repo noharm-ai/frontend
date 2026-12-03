@@ -1,24 +1,29 @@
-import React from "react";
 import { EditOutlined, EyeOutlined } from "@ant-design/icons";
+import type { TableColumnsType } from "antd";
+import type { SortOrder } from "antd/es/table/interface";
 
 import Tag from "components/Tag";
 import Tooltip from "components/Tooltip";
 import Button from "components/Button";
 import { formatDateTime } from "utils/date";
 import { canWriteExamConfig } from "../examPermissions";
+import type { IAdminExam } from "../ExamSlice";
 
-const sortDirections = ["descend", "ascend"];
+/** An exam row after toDataSource added the modal opener. */
+export interface IExamRow extends IAdminExam {
+  showModal: (record: IExamRow) => void;
+}
 
-const columns = () => {
-  const columns = [];
+const sortDirections: SortOrder[] = ["descend", "ascend"];
+
+export const examColumns = (): TableColumnsType<IExamRow> => {
   const canWrite = canWriteExamConfig();
 
   return [
-    ...columns,
     {
       title: "Segmento",
       ellipsis: true,
-      render: (entry, record) => {
+      render: (_entry: unknown, record: IExamRow) => {
         return record.segment;
       },
     },
@@ -59,13 +64,13 @@ const columns = () => {
     {
       title: "Atualizado em",
       sorter: (a, b) => (a.updatedAt ?? "").localeCompare(b.updatedAt ?? ""),
-      render: (entry, record) =>
+      render: (_entry: unknown, record: IExamRow) =>
         record.updatedAt ? formatDateTime(record.updatedAt) : "--",
     },
     {
       title: "Situação",
-      render: (entry, record) => (
-        <Tag color={record.active ? "green" : null}>
+      render: (_entry: unknown, record: IExamRow) => (
+        <Tag color={record.active ? "green" : undefined}>
           {record.active ? "Ativo" : "Inativo"}
         </Tag>
       ),
@@ -75,7 +80,7 @@ const columns = () => {
       key: "operations",
       width: 70,
       align: "center",
-      render: (text, record) => {
+      render: (_text: unknown, record: IExamRow) => {
         return (
           <Tooltip title={canWrite ? "Alterar exame" : "Visualizar exame"}>
             <Button
@@ -90,5 +95,3 @@ const columns = () => {
     },
   ];
 };
-
-export default columns;

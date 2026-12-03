@@ -1,16 +1,25 @@
-import React, { useContext } from "react";
-import { useSelector } from "react-redux";
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useAppSelector } from "src/store";
 import { Select } from "components/Inputs";
 import Heading from "components/Heading";
 import { Col } from "components/Grid";
 import { AdvancedFilterContext } from "components/AdvancedFilter";
+import type { IListExamsParams } from "../ExamSlice";
 
-export default function MainFilters() {
+// what components/AdvancedFilter (still JS) hands its filters through context
+interface FilterContextValue {
+  values: IListExamsParams;
+  setFieldValue: (values: Partial<IListExamsParams>) => void;
+}
+
+export function MainFilters() {
   const { t } = useTranslation();
-  const segments = useSelector((state) => state.segments.list);
-  const { values, setFieldValue } = useContext(AdvancedFilterContext);
+  const segments = useAppSelector((state) => state.segments.list);
+  const { values, setFieldValue } = useContext(
+    AdvancedFilterContext,
+  ) as FilterContextValue;
 
   return (
     <>
@@ -20,11 +29,12 @@ export default function MainFilters() {
         </Heading>
         <Select
           id="idSegment"
-          name="idSegment"
           style={{ width: "100%" }}
           placeholder="Selecione um segmento..."
           value={values.idSegment}
-          onChange={(val) => setFieldValue({ idSegment: val })}
+          onChange={(val) =>
+            setFieldValue({ idSegment: val as number | string })
+          }
           showSearch
         >
           {segments.map(({ id, description: text }) => (
