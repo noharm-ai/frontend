@@ -19,6 +19,7 @@ import {
 import { fetchPendingActionTickets } from "src/features/support/SupportSlice";
 import { setNotifications } from "features/notifications/NotificationsSlice";
 import { setStorageItem, removeStorageItem } from "utils/storage";
+import * as patientCache from "utils/patientCache";
 
 const { userLogout, userSetLoginStart, userSetCurrentUser } = UserCreators;
 const { authSetErrorIdentify, authDelIdentify } = AuthCreators;
@@ -73,6 +74,8 @@ export const logoutThunk = () => {
     return new Promise(async (resolve) => {
       removeStorageItem("ac1");
       removeStorageItem("ac2");
+      // names and key leave the memory; the encrypted cache stays on disk
+      patientCache.lock();
 
       dispatch(userLogout());
       dispatch(authDelIdentify());
@@ -127,6 +130,9 @@ export const setUser = (userData, keepMeLogged, dispatch) => {
     // published news from the last days, for the menu badge (login only)
     recentNews: recentNews ?? 0,
   };
+
+  // another user or schema: the names in memory are not this session's
+  patientCache.lock();
 
   setStorageItem("schema", schema);
   if (userData.oauth) {

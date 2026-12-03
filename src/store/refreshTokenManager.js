@@ -5,6 +5,7 @@ import { tokenDecode } from "utils";
 import notification from "components/notification";
 import { getStorageItem, setStorageItem, removeStorageItem } from "utils/storage";
 import { checkForNewVersion } from "features/appVersion/appVersionCheck";
+import * as patientCache from "utils/patientCache";
 
 import { store } from "store/index";
 import { Creators as AuthCreators } from "./ducks/auth";
@@ -83,6 +84,7 @@ export const ensureFreshToken = async () => {
   } catch (e) {
     removeStorageItem("ac1");
     removeStorageItem("ac2");
+    patientCache.lock();
 
     notification.warning({
       message: "Sessão expirada.",

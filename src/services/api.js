@@ -166,6 +166,13 @@ const getGetnameToken = () =>
   instance.get(`names/auth-token`, { ...setHeaders() });
 
 /**
+ * Key of the encrypted patient names cache (utils/patientCache). The names
+ * wait for it, so it has the timeout of a name lookup.
+ */
+const getPatientNamesCacheKey = () =>
+  instance.get(`names/cache-key`, { ...setHeaders(), timeout: 8000 });
+
+/**
  * Segments.
  *
  */
@@ -1258,6 +1265,7 @@ const methods = {
   refreshToken,
   getAuthProvider,
   getGetnameToken,
+  getPatientNamesCacheKey,
   searchNames,
   getSegments,
   getPrescriptions,

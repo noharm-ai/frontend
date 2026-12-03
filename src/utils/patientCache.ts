@@ -1,4 +1,16 @@
-import { getStorageItem, setStorageItem, removeStorageItem } from "./storage";
+import { getStorageItem, getStorageKeys, removeStorageItem } from "./storage";
+import { openVault } from "./patientCacheVault";
+import type { CacheEntries, CacheKey, Vault } from "./patientCacheVault";
+
+/**
+ * Cache of the patient names resolved by the hospital's getname, so a list of
+ * patients is not one request per row at every page load.
+ *
+ * Reads and writes are synchronous, on a Map in memory. On disk the cache is
+ * encrypted (see patientCacheVault): it is only read and written once the
+ * session's key arrived (`unlock`), and until then, or when the key cannot be
+ * had, the names live in memory only. Nothing is ever stored in plain text.
+ */
 
 export type PatientData = {
   idPatient: number | string;
@@ -11,10 +23,17 @@ export type Cache = Record<string, PatientData>;
 
 type Listener = () => void;
 
+/** Fetches the key of the logged-in user's cache. */
+export type KeyLoader = () => Promise<CacheKey>;
+
 // Upper bound of cached patients per schema. Least recently used entries are
-// evicted first, keeping memory usage and the localStorage payload bounded.
+// evicted first, keeping memory usage and the stored payload bounded.
 const MAX_ENTRIES = 5000;
 const PERSIST_DELAY = 500;
+// After the key could not be had, how long until it is asked for again.
+const UNLOCK_RETRY_DELAY = 60000;
+// localStorage keys of the plain-text cache older versions wrote, per schema.
+const LEGACY_PREFIX = "patientNamesCache_";
 
 const listeners = new Set<Listener>();
 
@@ -22,36 +41,41 @@ function getSchema(): string {
   return getStorageItem("schema") ?? "default";
 }
 
-function getStorageKey(schema: string): string {
-  return `patientNamesCache_${schema}`;
-}
-
-// Stored as an array of [id, data] ordered from least to most recently used.
-// A plain object would not keep that order, since numeric-like keys are
-// always iterated in ascending order.
-function load(schema: string): Map<string, PatientData> {
-  const raw = getStorageItem(getStorageKey(schema));
-  let entries: [string, PatientData][] = [];
-  try {
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (Array.isArray(parsed)) {
-      entries = parsed.filter(
-        (entry): entry is [string, PatientData] =>
-          Array.isArray(entry) && isValidEntry(entry[0], entry[1]),
-      );
-    } else if (parsed && typeof parsed === "object") {
-      // legacy format: plain object without usage order
-      entries = Object.entries(parsed as Cache).filter(([key, data]) =>
-        isValidEntry(key, data),
-      );
-    }
-  } catch {
-    // corrupted cache — start over
+// Entries are kept as an array of [id, data] ordered from least to most
+// recently used. A plain object would not keep that order, since numeric-like
+// keys are always iterated in ascending order.
+function validEntries(parsed: unknown): CacheEntries {
+  if (Array.isArray(parsed)) {
+    return parsed.filter(
+      (entry): entry is [string, PatientData] =>
+        Array.isArray(entry) && isValidEntry(entry[0], entry[1]),
+    );
   }
 
-  const cache = new Map(entries);
-  trim(cache);
-  return cache;
+  if (parsed && typeof parsed === "object") {
+    // oldest format: plain object without usage order
+    return Object.entries(parsed as Cache).filter(([key, data]) =>
+      isValidEntry(key, data),
+    );
+  }
+
+  return [];
+}
+
+// The plain-text cache an older version left in localStorage for a schema.
+function readLegacy(schema: string): CacheEntries {
+  const raw = getStorageItem(LEGACY_PREFIX + schema);
+  try {
+    return raw ? validEntries(JSON.parse(raw)) : [];
+  } catch {
+    return [];
+  }
+}
+
+// Drops every plain-text cache, of this schema and of the others: the ones of
+// other schemas cannot be moved (each has its own key) and must not stay.
+function removeLegacy(): void {
+  getStorageKeys(LEGACY_PREFIX).forEach(removeStorageItem);
 }
 
 // Discards malformed entries, e.g. leftovers written by an older app version
@@ -77,43 +101,39 @@ function trim(cache: Map<string, PatientData>): void {
   }
 }
 
-function persist(schema: string, cache: Map<string, PatientData>): void {
-  let entries = Array.from(cache.entries());
-
-  // localStorage is shared with the rest of the app: when the quota is
-  // exceeded, keep dropping the oldest half until it fits.
-  while (entries.length > 0) {
-    if (setStorageItem(getStorageKey(schema), JSON.stringify(entries))) {
-      return;
-    }
-    entries = entries.slice(Math.ceil(entries.length / 2));
-  }
-
-  removeStorageItem(getStorageKey(schema));
-}
-
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
+// Writes run one after the other, so an older snapshot never lands on a newer.
+let writing: Promise<void> = Promise.resolve();
 
 // Writes are batched: many names usually arrive at once (one request per
-// patient), and serializing the whole cache for each one is expensive.
+// patient), and encrypting the whole cache for each one is expensive.
 function schedulePersist(): void {
-  if (persistTimer) return;
+  if (persistTimer || !vault) return;
   persistTimer = setTimeout(flush, PERSIST_DELAY);
 }
 
+// Takes the snapshot now and writes it in the background. The write may not
+// finish when the page is going away: what is lost is fetched again.
 function flush(): void {
   if (persistTimer) {
     clearTimeout(persistTimer);
     persistTimer = null;
   }
-  if (currentSchema !== null) {
-    persist(currentSchema, mem);
-  }
+  if (!vault) return;
+
+  const target = vault;
+  const entries = Array.from(mem.entries());
+  writing = writing.then(() => target.write(entries)).catch(() => {});
 }
 
 if (typeof window !== "undefined") {
-  window.addEventListener("pagehide", () => {
+  const flushPending = () => {
     if (persistTimer) flush();
+  };
+  window.addEventListener("pagehide", flushPending);
+  // fires earlier than pagehide, while the page can still finish the write
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushPending();
   });
 }
 
@@ -124,15 +144,112 @@ function notify(): void {
 let currentSchema: string | null = null;
 let mem = new Map<string, PatientData>();
 let loadingIds = new Set<string>();
+// The stored cache of this session, once its key arrived.
+let vault: Vault | null = null;
+// Set from the moment the key is asked for; never rejects.
+let unlocking: Promise<void> | null = null;
+let unlockFailedAt = 0;
+// Bumped whenever the session changes, so the answer of an unlock started in
+// the previous one is dropped.
+let generation = 0;
+// The cache was cleared before the stored one could be read.
+let discardStored = false;
 
+// Forgets everything in memory. What is stored stays, for the next unlock.
+function reset(): void {
+  if (persistTimer) flush();
+  generation++;
+  mem = new Map();
+  loadingIds = new Set();
+  vault = null;
+  unlocking = null;
+  unlockFailedAt = 0;
+  discardStored = false;
+}
+
+// The schema is shared by every tab: a switch made in another one is noticed
+// here, on the next access.
 function ensureSchemaLoaded(): void {
   const schema = getSchema();
   if (schema !== currentSchema) {
-    if (persistTimer) flush();
+    if (currentSchema !== null) reset();
     currentSchema = schema;
-    mem = load(schema);
-    loadingIds = new Set<string>();
   }
+}
+
+// Merges the stored cache under what was resolved while the key was on its
+// way, and moves an older version's plain-text cache into the encrypted one.
+function hydrate(stored: CacheEntries | null): void {
+  const legacy = discardStored ? [] : readLegacy(getSchema());
+  const older = discardStored ? [] : [...legacy, ...validEntries(stored)];
+  const newer = Array.from(mem.entries());
+  const changed = discardStored || legacy.length > 0 || newer.length > 0;
+
+  mem = new Map();
+  [...older, ...newer].forEach(([key, data]) => {
+    mem.delete(key);
+    mem.set(key, data);
+  });
+  trim(mem);
+  discardStored = false;
+
+  if (changed) flush();
+  removeLegacy();
+  notify();
+}
+
+/**
+ * Opens the stored cache of the logged-in user, fetching its key with
+ * `loadKey`. Safe to call at will: the key is asked for once per page load,
+ * and every caller shares that request. Never rejects: when the key or the
+ * storage cannot be had the names stay in memory only, and the key is asked
+ * for again after a while.
+ *
+ * Await it before checking the cache to decide what to request, otherwise the
+ * names stored by a previous page load are requested again.
+ */
+export function unlock(loadKey: KeyLoader): Promise<void> {
+  ensureSchemaLoaded();
+
+  if (unlocking) return unlocking;
+  if (Date.now() - unlockFailedAt < UNLOCK_RETRY_DELAY) {
+    return Promise.resolve();
+  }
+
+  const started = generation;
+  unlocking = (async () => {
+    try {
+      const opened = await openVault(await loadKey());
+      const stored = await opened.read();
+      if (started !== generation) return;
+
+      vault = opened;
+      hydrate(stored);
+    } catch {
+      if (started !== generation) return;
+
+      unlocking = null;
+      unlockFailedAt = Date.now();
+    }
+  })();
+
+  return unlocking;
+}
+
+/** Whether the stored cache of this session has been read into memory. */
+export function isOpen(): boolean {
+  ensureSchemaLoaded();
+  return vault !== null;
+}
+
+/**
+ * Forgets the names and the key held in memory: call it when the session ends
+ * or changes (logout, login, schema switch). The stored cache is kept, and is
+ * read again by the next `unlock` of the same user.
+ */
+export function lock(): void {
+  reset();
+  notify();
 }
 
 function put(data: PatientData): void {
@@ -208,7 +325,16 @@ export function clearCache(): void {
     persistTimer = null;
   }
   mem = new Map();
-  removeStorageItem(getStorageKey(getSchema()));
+  removeStorageItem(LEGACY_PREFIX + getSchema());
+
+  if (vault) {
+    const target = vault;
+    writing = writing.then(() => target.clear()).catch(() => {});
+  } else {
+    // not open yet: the stored cache is dropped as soon as it is
+    discardStored = true;
+  }
+
   notify();
 }
 

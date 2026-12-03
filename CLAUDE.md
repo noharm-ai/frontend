@@ -40,6 +40,8 @@ src/
 
 **API calls:** Single Axios instance in `services/api.js` with `VITE_APP_API_URL` as base URL and `x-api-key` header auth. Admin, reports, and regulation have separate service files under `services/`.
 
+**Patient names cache:** Names come from the hospital's getname and are cached by `utils/patientCache.ts` (sync reads on a `Map`). On disk the cache is encrypted (`utils/patientCacheVault.ts`: AES-GCM in IndexedDB, one record per user and schema) with a key the backend derives for the session (`GET /names/cache-key`) and the app holds in memory only, so it survives logout but cannot be read without a session. Never write a patient name, or that key, to `localStorage`/`sessionStorage`. Before checking the cache to decide what to request, `await hospital.unlockPatientCache()`; when a session starts, ends or changes schema, call `patientCache.lock()`.
+
 **Permissions:** `models/Permission.js` and `PermissionService.js` control feature access. `models/Feature.js` drives feature flags.
 
 **Styling:** Prefer Styled Components; Ant Design v6 for structure/layout. Theme tokens are in `styles/theme.js` and `styles/colors.js`.
@@ -145,6 +147,7 @@ tests/
     regulation/  culture/  password/  switchSchema/  scenarios/
     memory/  supportCenter/  knowledgeBase/  news/
     summary/  drugs/  search/  admin/  helpText/  getnameValidation/
+    patientCache/
 ```
 
 Tests run in Chromium only. Firefox/WebKit are commented out in `playwright.config.ts`.

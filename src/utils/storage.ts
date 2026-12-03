@@ -34,3 +34,12 @@ export function removeStorageItem(key: string): void {
     // ignore
   }
 }
+
+/** Keys currently in localStorage starting with the given prefix. */
+export function getStorageKeys(prefix: string): string[] {
+  try {
+    return Object.keys(localStorage).filter((key) => key.startsWith(prefix));
+  } catch {
+    return [];
+  }
+}

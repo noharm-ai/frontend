@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { connect } from "react-redux";
 import { bindActionCreators } from "redux";
 import { Navigate } from "react-router-dom";
 
 import { logoutThunk } from "store/ducks/auth/thunk";
+import hospital from "services/hospital";
 import appInfo from "utils/appInfo";
 import { getStorageItem } from "utils/storage";
 
@@ -19,6 +20,16 @@ const AuthHandler = ({
   ...props
 }) => {
   const isLogged = getStorageItem("ac1") != null;
+
+  // Opens the stored patient names cache as soon as there is a session, so
+  // the names are there by the time a screen reads them. After every render,
+  // not once: a login or a schema switch may keep this component mounted, and
+  // the call is a no-op while the cache of the session is open.
+  useEffect(() => {
+    if (isLogged && !isLoginPage && !isLogoutPage && !isPublicPage) {
+      hospital.unlockPatientCache();
+    }
+  });
 
   if (!isLoginPage && !isLogoutPage && !isPublicPage && !isLogged) {
     const schema = getStorageItem("schema");

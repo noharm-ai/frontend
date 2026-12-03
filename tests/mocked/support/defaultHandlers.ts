@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { Handler } from "./mockApi";
+import { cacheKey } from "./patientCache";
 import { fakeJwt } from "./token";
 
 const FIXTURES_DIR = fileURLToPath(new URL("../fixtures", import.meta.url));
@@ -53,6 +54,8 @@ export function defaultHandlers(): Record<string, Handler> {
     // getname service (proxy mode, see src/services/hospital.js)
     "POST /names": json("names/multiple.json"),
     "GET /names/:idPatient": json("names/single.json"),
+    // key of the encrypted names cache (support/patientCache.ts reads it back)
+    "GET /names/cache-key": { json: { status: "success", data: cacheKey() } },
 
     // password recovery (public endpoints: api key only, no bearer token)
     "GET /user/forget": { json: { status: "success" } },

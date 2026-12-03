@@ -35,6 +35,28 @@ const resolveNameHeaders = async ({ nameHeaders, proxy }) => {
   return nameHeaders;
 };
 
+const loadCacheKey = async () => {
+  if (!getStorageItem("ac1")) {
+    throw new Error("not logged in");
+  }
+
+  const { data } = await api.getPatientNamesCacheKey();
+  return data.data;
+};
+
+/**
+ * Opens the stored (encrypted) names cache of the logged-in user, asking the
+ * backend for its key. One request per page load however often it is called;
+ * never rejects. Await it before deciding which names to request.
+ */
+const unlockPatientCache = () => {
+  if (FeatureService.has("DISABLE_GETNAME")) {
+    return Promise.resolve();
+  }
+
+  return patientCache.unlock(loadCacheKey);
+};
+
 /**
  * Fetches patient names and stores results in patientCache.
  * Absence from cache means the patient name was not found.
@@ -54,6 +76,16 @@ const getPatients = async (requestConfig) => {
   if (FeatureService.has("DISABLE_GETNAME")) {
     console.log("bypass name resolution");
     return;
+  }
+
+  // The names stored by a previous page load are only known once the cache is
+  // open: until then the patients show as loading, not as unnamed.
+  if (!patientCache.isOpen()) {
+    const waitingIds = listToRequest.map((p) => p.idPatient);
+
+    patientCache.markLoading(waitingIds);
+    await unlockPatientCache();
+    patientCache.clearLoading(waitingIds);
   }
 
   const nameHeaders = await resolveNameHeaders(requestConfig);
@@ -270,6 +302,7 @@ const hospital = {
   getSinglePatient,
   getPatientNames,
   resolveNameHeaders,
+  unlockPatientCache,
 };
 
 export default hospital;
