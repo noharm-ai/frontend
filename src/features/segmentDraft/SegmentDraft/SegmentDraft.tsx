@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Input, Progress } from "antd";
+import { Alert, Input, Progress, Steps } from "antd";
 import {
   LoadingOutlined,
   ReloadOutlined,
@@ -42,10 +42,37 @@ import {
   ProgressRow,
   SaveBar,
   SaveFeedback,
+  StepsRow,
   Workspace,
 } from "./SegmentDraft.style";
 
 type Phase = "loading" | "invalid" | "error" | "ready";
+
+// first what a segment is, then the segments themselves
+const STEP_EXPLANATION = 0;
+const STEP_SEGMENTS = 1;
+
+// in this tab, the explanation was read: a reload (as after a conflict)
+// goes back to the segments instead of making the person read it again
+const EXPLANATION_READ_KEY = "segmentDraft.explanationRead";
+
+/** Whether the explanation was already read in this tab. */
+const explanationRead = () => {
+  try {
+    return sessionStorage.getItem(EXPLANATION_READ_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+/** Remembers, for this tab, that the explanation was read. */
+const markExplanationRead = () => {
+  try {
+    sessionStorage.setItem(EXPLANATION_READ_KEY, "1");
+  } catch {
+    // storage blocked: the explanation simply shows again on a reload
+  }
+};
 
 type SaveError =
   | { kind: "invalid"; message?: string }
@@ -74,6 +101,11 @@ export function SegmentDraft() {
   // the link stopped working on a save: what was not saved is lost
   const [lostChanges, setLostChanges] = useState(false);
   const [segmentFilter, setSegmentFilter] = useState<SegmentFilter>(FILTER_ALL);
+  // every visit starts with the explanation; the segments come after it
+  const [step, setStep] = useState(() =>
+    explanationRead() ? STEP_SEGMENTS : STEP_EXPLANATION,
+  );
+  const stepsRef = useRef<HTMLDivElement>(null);
 
   // a reload the page asked for itself must not warn about leaving
   const leaving = useRef(false);
@@ -105,6 +137,12 @@ export function SegmentDraft() {
         setPhase("error");
       });
   }, [token]);
+
+  /** Moves to a step and brings its top into view. */
+  const goToStep = (next: number) => {
+    setStep(next);
+    stepsRef.current?.scrollIntoView?.({ block: "start" });
+  };
 
   const departments = useMemo(() => link?.departments ?? [], [link]);
   const hospitals = useMemo(() => link?.hospitals ?? [], [link]);
@@ -288,12 +326,6 @@ export function SegmentDraft() {
   const renderReady = () => {
     if (!link || !draft) return null;
 
-    const { assigned, total } = progress(draft);
-    const optionalInUse = optionalSegmentsInUse(draft, catalog);
-    const percent = total ? Math.round((assigned / total) * 100) : 0;
-    // nothing new to save once a draft exists and matches the page
-    const nothingToSave = !dirty && draft.baseDraftId !== null;
-
     return (
       <>
         <p className="subtitle">{t("segmentDraft.subtitle")}</p>
@@ -328,8 +360,49 @@ export function SegmentDraft() {
           }
         />
 
-        <SegmentExplanation defaultOpen={!link.draft} />
+        <StepsRow ref={stepsRef} data-kb="segmentDraft.steps">
+          <Steps
+            size="small"
+            current={step}
+            onChange={(next) => {
+              // forward only through the explanation's button
+              if (next < step) goToStep(next);
+            }}
+            items={[
+              { title: t("segmentDraft.steps.explanation") },
+              {
+                title: t("segmentDraft.steps.segments"),
+                disabled: step === STEP_EXPLANATION,
+              },
+            ]}
+          />
+        </StepsRow>
 
+        {step === STEP_EXPLANATION ? (
+          <SegmentExplanation
+            onContinue={() => {
+              markExplanationRead();
+              goToStep(STEP_SEGMENTS);
+            }}
+          />
+        ) : (
+          renderSegments()
+        )}
+      </>
+    );
+  };
+
+  const renderSegments = () => {
+    if (!link || !draft) return null;
+
+    const { assigned, total } = progress(draft);
+    const optionalInUse = optionalSegmentsInUse(draft, catalog);
+    const percent = total ? Math.round((assigned / total) * 100) : 0;
+    // nothing new to save once a draft exists and matches the page
+    const nothingToSave = !dirty && draft.baseDraftId !== null;
+
+    return (
+      <>
         <ProgressRow>
           <span className="progress-label" data-progress={`${assigned}/${total}`}>
             {t("segmentDraft.progress", { assigned, total })}

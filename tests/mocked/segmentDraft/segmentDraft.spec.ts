@@ -118,6 +118,15 @@ const pickRowSegment = async (page: Page, scope: Locator, name: string) => {
 const saveButton = (page: Page) =>
   page.getByRole("button", { name: "Salvar rascunho" });
 
+const continueButton = (page: Page) =>
+  page.getByRole("button", { name: "Entendi, ir para os segmentos" });
+
+/** Opens the link and goes past the explanation, to the segments. */
+const openSegments = async (page: Page) => {
+  await page.goto(`/configurar-segmentos#${LINK}`);
+  await continueButton(page).click();
+};
+
 const addButton = (page: Page, name: string) =>
   page.getByRole("button", {
     name: `Adicionar o segmento ${name}`,
@@ -139,10 +148,18 @@ test("an anonymous visitor starts from the current configuration", async ({
   await expect(page).toHaveURL(new RegExp(`/configurar-segmentos#${LINK}$`));
   await expect(page.getByText("hospital_exemplo")).toBeVisible();
   await expect(page.getByText("Isto é um rascunho")).toBeVisible();
-  // first visit: what a segment is shows open
+  // the first step is what a segment is; the segments come after it
   await expect(
     page.getByText("um segmento agrupa setores que atendem pacientes"),
   ).toBeVisible();
+  await expect(page.locator("[data-segment]")).toHaveCount(0);
+  await expect(page.locator("[data-department]")).toHaveCount(0);
+  await expect(saveButton(page)).toHaveCount(0);
+
+  await continueButton(page).click();
+  await expect(
+    page.getByText("um segmento agrupa setores que atendem pacientes"),
+  ).toHaveCount(0);
 
   await expect(page.getByText("3 de 7 setores com segmento")).toBeVisible();
   await expect(segmentItem(page, "s1")).toContainText("Adulto");
@@ -153,8 +170,20 @@ test("an anonymous visitor starts from the current configuration", async ({
   await expect(row(page, 10)).toContainText("Adulto");
   await expect(row(page, 12)).toContainText("Pediatria");
   await expect(row(page, 15)).toContainText("Sem segmento");
-  // a single hospital: no hospital column or filter
+  // each department shows its code (fksetor) and its hospital
+  await expect(row(page, 10).locator(".department-code")).toHaveText("10");
+  await expect(row(page, 10).locator(".hospital-name")).toHaveText(
+    "Hospital Exemplo",
+  );
+  // a single hospital: nothing to filter by
   await expect(page.locator("#segment-draft-filter-hospital")).toHaveCount(0);
+
+  // the search finds a department by its code too
+  const search = page.getByRole("textbox", { name: "Buscar setor" });
+  await search.fill("16");
+  await expect(page.getByText("Mostrando 1 de 7 setores")).toBeVisible();
+  await expect(row(page, 16)).toBeVisible();
+  await search.fill("");
 
   // clicking a segment filters the table to its departments
   await segmentItem(page, "s1").locator(".filter").click();
@@ -183,6 +212,29 @@ test("an anonymous visitor starts from the current configuration", async ({
   await expect(saveButton(page)).toBeEnabled();
 });
 
+test("going back to the explanation keeps what was changed", async ({
+  page,
+  mockApi,
+}) => {
+  mockApi.override("POST /public/segment-draft/load", { json: link() });
+
+  await openSegments(page);
+  await pickRowSegment(page, row(page, 15), "Adulto");
+  await expect(page.getByText("4 de 7 setores com segmento")).toBeVisible();
+
+  // the steps go back, not forward: forward is the explanation's button
+  await page.getByText("O que é um segmento", { exact: true }).click();
+  await expect(continueButton(page)).toBeVisible();
+  await expect(page.locator("[data-department]")).toHaveCount(0);
+  await page.getByText("Organize os setores", { exact: true }).click();
+  await expect(continueButton(page)).toBeVisible();
+
+  await continueButton(page).click();
+  await expect(page.getByText("4 de 7 setores com segmento")).toBeVisible();
+  await expect(row(page, 15)).toContainText("Adulto");
+  await expect(page.getByText("Alterações não salvas")).toBeVisible();
+});
+
 test("a hospital without segments starts with Adulto and Pediátrico", async ({
   page,
   mockApi,
@@ -192,7 +244,7 @@ test("a hospital without segments starts with Adulto and Pediátrico", async ({
   });
   mockApi.override("POST /public/segment-draft/save", { json: saved() });
 
-  await page.goto(`/configurar-segmentos#${LINK}`);
+  await openSegments(page);
 
   await expect(segmentItem(page, "n1")).toContainText("Adulto");
   await expect(segmentItem(page, "n2")).toContainText("Pediátrico");
@@ -221,7 +273,7 @@ test("an optional segment comes with a recommendation", async ({
 }) => {
   mockApi.override("POST /public/segment-draft/load", { json: link() });
 
-  await page.goto(`/configurar-segmentos#${LINK}`);
+  await openSegments(page);
   await expect(optionalWarning(page)).toHaveCount(0);
 
   await addButton(page, "Neonatologia").click();
@@ -284,7 +336,7 @@ test("a pending draft is where the page starts", async ({ page, mockApi }) => {
   });
   mockApi.override("POST /public/segment-draft/save", { json: saved(322, 4) });
 
-  await page.goto(`/configurar-segmentos#${LINK}`);
+  await openSegments(page);
 
   await expect(
     page.getByText("Você está continuando o rascunho salvo em 04/01/2030"),
@@ -329,7 +381,7 @@ test("a new segment gets the filtered departments in bulk and the save sends the
   mockApi.override("POST /public/segment-draft/load", { json: link() });
   mockApi.override("POST /public/segment-draft/save", { json: saved(501, 1) });
 
-  await page.goto(`/configurar-segmentos#${LINK}`);
+  await openSegments(page);
   await expect(page.getByText("3 de 7 setores com segmento")).toBeVisible();
 
   await addButton(page, "Ambulatorial").click();
@@ -399,7 +451,7 @@ test("removing a segment leaves its departments without one", async ({
   mockApi.override("POST /public/segment-draft/load", { json: link() });
   mockApi.override("POST /public/segment-draft/save", { json: saved() });
 
-  await page.goto(`/configurar-segmentos#${LINK}`);
+  await openSegments(page);
 
   await page.getByRole("button", { name: "Remover o segmento Adulto" }).click();
   await expect(page.getByText("2 setores ficarão sem segmento.")).toBeVisible();
@@ -438,7 +490,7 @@ test("a newer draft saved by someone else asks for a reload", async ({
     },
   });
 
-  await page.goto(`/configurar-segmentos#${LINK}`);
+  await openSegments(page);
   await pickRowSegment(page, row(page, 15), "Adulto");
   await saveButton(page).click();
 
@@ -456,7 +508,9 @@ test("a newer draft saved by someone else asks for a reload", async ({
   const before = gets();
   await page.getByRole("button", { name: "Recarregar página" }).click();
   await expect.poll(gets).toBeGreaterThan(before);
+  // the explanation was read in this tab: the reload goes to the segments
   await expect(page.getByText("3 de 7 setores com segmento")).toBeVisible();
+  await expect(continueButton(page)).toHaveCount(0);
 });
 
 test("a draft the backend refuses shows why", async ({ page, mockApi }) => {
@@ -470,7 +524,7 @@ test("a draft the backend refuses shows why", async ({ page, mockApi }) => {
     },
   });
 
-  await page.goto(`/configurar-segmentos#${LINK}`);
+  await openSegments(page);
   await pickRowSegment(page, row(page, 15), "Adulto");
   await saveButton(page).click();
 
@@ -494,7 +548,7 @@ test("a link that stops working on save says the changes were not saved", async 
     },
   });
 
-  await page.goto(`/configurar-segmentos#${LINK}`);
+  await openSegments(page);
   await pickRowSegment(page, row(page, 15), "Adulto");
   await saveButton(page).click();
 
@@ -508,7 +562,7 @@ test("a link that stops working on save says the changes were not saved", async 
 test("leaving with unsaved changes asks first", async ({ page, mockApi }) => {
   mockApi.override("POST /public/segment-draft/load", { json: link() });
 
-  await page.goto(`/configurar-segmentos#${LINK}`);
+  await openSegments(page);
   await pickRowSegment(page, row(page, 15), "Adulto");
 
   const dialog = page.waitForEvent("dialog");
@@ -518,7 +572,7 @@ test("leaving with unsaved changes asks first", async ({ page, mockApi }) => {
   await prompt.accept();
 });
 
-test("several hospitals add a hospital column and filter", async ({
+test("several hospitals add a hospital filter", async ({
   page,
   mockApi,
 }) => {
@@ -535,7 +589,7 @@ test("several hospitals add a hospital column and filter", async ({
     }),
   });
 
-  await page.goto(`/configurar-segmentos#${LINK}`);
+  await openSegments(page);
   await expect(page.getByText("3 de 8 setores com segmento")).toBeVisible();
   await expect(page.locator('[data-department="2:10"]')).toContainText(
     "Hospital Exemplo Norte",
@@ -588,7 +642,7 @@ test("the token goes in the body, never in a path", async ({
   mockApi.override("POST /public/segment-draft/load", { json: link() });
   mockApi.override("POST /public/segment-draft/save", { json: saved(601, 1) });
 
-  await page.goto(`/configurar-segmentos#${LINK}`);
+  await openSegments(page);
   await pickRowSegment(page, row(page, 15), "Adulto");
   await saveButton(page).click();
   await expect(page.getByText(/Rascunho salvo/).first()).toBeVisible();

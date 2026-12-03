@@ -1792,6 +1792,10 @@
     "pageTitle": "Configuração de segmentos",
     "subtitle": "Organize os setores do hospital em segmentos. O que você fizer aqui é salvo como rascunho para a equipe NoHarm revisar.",
     "loading": "Carregando o link de configuração...",
+    "steps": {
+      "explanation": "O que é um segmento",
+      "segments": "Organize os setores"
+    },
     "hospital": "Hospital",
     "expiresAt": "Link válido até",
     "draftNotice": {
@@ -1803,7 +1807,8 @@
       "title": "O que é um segmento?",
       "what": "Na NoHarm, um segmento agrupa setores que atendem pacientes com perfil clínico parecido. Todo hospital começa com dois: Adulto e Pediátrico. Se fizer sentido para o seu hospital, você pode adicionar Quimioterápico, Ambulatorial, Adulto Crítico ou Neonatologia.",
       "references": "Cada segmento tem as suas próprias referências: as doses e frequências habituais de cada medicamento (aprendidas com o histórico de prescrições dos setores do segmento), as doses máximas, os atributos dos medicamentos e as faixas de referência dos exames. Os farmacêuticos também filtram as listas de prescrições por segmento.",
-      "howTo": "Como organizar:",
+      "howTo": "Como organizar os setores",
+      "continue": "Entendi, ir para os segmentos",
       "rules": [
         "Junte no mesmo segmento os setores em que os medicamentos são usados da mesma forma, e separe os que não são.",
         "Adultos e crianças nunca ficam no mesmo segmento.",
@@ -1836,7 +1841,7 @@
     },
     "departments": {
       "title": "Setores",
-      "search": "Buscar setor",
+      "search": "Buscar setor por nome ou código",
       "filterSegment": "Filtrar por segmento",
       "filterHospital": "Filtrar por hospital",
       "allSegments": "Todos os segmentos",
@@ -1845,7 +1850,9 @@
       "segmentOf": "Segmento de {{name}}",
       "empty": "Nenhum setor encontrado com estes filtros.",
       "noDepartments": "Nenhum setor deste hospital está cadastrado na NoHarm.",
+      "details": "Código {{code}} · {{hospital}}",
       "columns": {
+        "code": "Código",
         "name": "Setor",
         "hospital": "Hospital",
         "segment": "Segmento"

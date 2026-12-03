@@ -1782,6 +1782,10 @@
     "pageTitle": "Segment configuration",
     "subtitle": "Organize the hospital's departments into segments. What you do here is saved as a draft for the NoHarm team to review.",
     "loading": "Loading the configuration link...",
+    "steps": {
+      "explanation": "What a segment is",
+      "segments": "Organize the departments"
+    },
     "hospital": "Hospital",
     "expiresAt": "Link valid until",
     "draftNotice": {
@@ -1793,7 +1797,8 @@
       "title": "What is a segment?",
       "what": "In NoHarm, a segment groups departments that care for patients with a similar clinical profile. Every hospital starts with two: Adulto (adult) and Pediátrico (pediatric). If it makes sense for your hospital, you can add Quimioterápico (chemotherapy), Ambulatorial (outpatient), Adulto Crítico (adult critical care) or Neonatologia (neonatology).",
       "references": "Each segment has its own references: the usual doses and frequencies of each drug (learned from the prescription history of the segment's departments), maximum doses, drug attributes and exam reference ranges. Pharmacists also filter the prescription lists by segment.",
-      "howTo": "How to organize:",
+      "howTo": "How to organize the departments",
+      "continue": "Got it, go to the segments",
       "rules": [
         "Put together in one segment the departments where drugs are used the same way, and keep apart those where they are not.",
         "Adults and children are never in the same segment.",
@@ -1826,7 +1831,7 @@
     },
     "departments": {
       "title": "Departments",
-      "search": "Search department",
+      "search": "Search department by name or code",
       "filterSegment": "Filter by segment",
       "filterHospital": "Filter by hospital",
       "allSegments": "All segments",
@@ -1835,7 +1840,9 @@
       "segmentOf": "Segment of {{name}}",
       "empty": "No department matches these filters.",
       "noDepartments": "No department of this hospital is registered in NoHarm.",
+      "details": "Code {{code}} · {{hospital}}",
       "columns": {
+        "code": "Code",
         "name": "Department",
         "hospital": "Hospital",
         "segment": "Segment"

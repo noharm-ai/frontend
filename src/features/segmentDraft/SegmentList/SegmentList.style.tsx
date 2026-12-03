@@ -23,43 +23,52 @@ export const Panel = styled.section`
   }
 
   .empty {
-    margin: 0 0 8px;
+    margin: 8px 0 0;
     color: ${colors.text};
     font-size: 0.85rem;
   }
 
+  /* one chip per segment, side by side, wrapping */
   ul {
     list-style: none;
-    margin: 0 0 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
     padding: 0;
-    max-height: 520px;
-    overflow-y: auto;
   }
 
   li {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 2px;
-    border-radius: 6px;
+    max-width: 100%;
+    border: 1px solid ${colors.detail};
+    border-radius: 8px;
+    background: #fff;
+  }
+
+  li:has(.filter[aria-pressed="true"]) {
+    border-color: ${colors.accentSecondary};
+    box-shadow: 0 0 0 1px ${colors.accentSecondary};
+  }
+
+  li .ant-btn {
+    margin-right: 4px;
   }
 
   li.separated {
-    margin-top: 6px;
-    padding-top: 6px;
-    border-top: 1px dashed ${colors.detail};
-    border-radius: 0;
+    border-style: dashed;
+    background: none;
   }
 
   .filter {
-    flex: 1;
     min-width: 0;
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
-    padding: 6px 8px;
-    border: 1px solid transparent;
-    border-radius: 6px;
+    padding: 6px 10px;
+    border: none;
+    border-radius: 8px;
     background: none;
     font: inherit;
     text-align: left;
@@ -68,19 +77,17 @@ export const Panel = styled.section`
 
     &:hover,
     &:focus-visible {
-      background: #fff;
-      border-color: ${colors.detail};
+      background: #f0f4f7;
       outline: none;
     }
 
     &[aria-pressed="true"] {
-      background: #fff;
-      border-color: ${colors.accentSecondary};
       font-weight: 600;
     }
   }
 
   .filter-name {
+    max-width: 260px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

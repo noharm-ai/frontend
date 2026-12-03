@@ -1,15 +1,17 @@
 import { useTranslation } from "react-i18next";
-import { Collapse } from "antd";
+import { ArrowRightOutlined } from "@ant-design/icons";
+
+import Button from "components/Button";
 
 import { Explanation } from "./SegmentExplanation.style";
 
 interface SegmentExplanationProps {
-  // open on a first visit, closed when the person comes back to a draft
-  defaultOpen: boolean;
+  // takes the person to the segments, once they have read this
+  onContinue: () => void;
 }
 
-/** What a segment is in NoHarm and how to group departments into one. */
-export function SegmentExplanation({ defaultOpen }: SegmentExplanationProps) {
+/** The first step of the page: what a segment is in NoHarm and how to group departments into one. */
+export function SegmentExplanation({ onContinue }: SegmentExplanationProps) {
   const { t } = useTranslation();
   const rules = t("segmentDraft.explanation.rules", {
     returnObjects: true,
@@ -17,30 +19,29 @@ export function SegmentExplanation({ defaultOpen }: SegmentExplanationProps) {
   }) as string[];
 
   return (
-    <Explanation data-kb="segmentDraft.explanation">
-      <Collapse
-        defaultActiveKey={defaultOpen ? ["explanation"] : []}
-        items={[
-          {
-            key: "explanation",
-            label: t("segmentDraft.explanation.title"),
-            children: (
-              <>
-                <p>{t("segmentDraft.explanation.what")}</p>
-                <p>{t("segmentDraft.explanation.references")}</p>
-                <p>{t("segmentDraft.explanation.howTo")}</p>
-                {Array.isArray(rules) && (
-                  <ul>
-                    {rules.map((rule) => (
-                      <li key={rule}>{rule}</li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            ),
-          },
-        ]}
-      />
+    <Explanation
+      data-kb="segmentDraft.explanation"
+      aria-labelledby="segment-draft-explanation"
+    >
+      <h2 id="segment-draft-explanation">
+        {t("segmentDraft.explanation.title")}
+      </h2>
+      <p>{t("segmentDraft.explanation.what")}</p>
+      <p>{t("segmentDraft.explanation.references")}</p>
+      <h3>{t("segmentDraft.explanation.howTo")}</h3>
+      {Array.isArray(rules) && (
+        <ul>
+          {rules.map((rule) => (
+            <li key={rule}>{rule}</li>
+          ))}
+        </ul>
+      )}
+
+      <div className="continue">
+        <Button type="primary" size="large" onClick={onContinue}>
+          {t("segmentDraft.explanation.continue")} <ArrowRightOutlined />
+        </Button>
+      </div>
     </Explanation>
   );
 }

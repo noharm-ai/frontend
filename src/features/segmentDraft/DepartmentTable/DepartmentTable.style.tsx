@@ -60,7 +60,18 @@ export const TablePanel = styled.section`
 
   .hospital-name {
     color: ${colors.text};
-    font-size: 0.85rem;
+    word-break: break-word;
+  }
+
+  .department-code {
+    color: ${colors.text};
+    font-variant-numeric: tabular-nums;
+  }
+
+  .department-details {
+    display: block;
+    color: ${colors.text};
+    font-size: 0.8rem;
   }
 
   .unassigned .ant-select-content {

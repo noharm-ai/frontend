@@ -2,13 +2,28 @@ import styled from "styled-components";
 
 import colors from "styles/colors";
 
-export const Explanation = styled.div`
-  margin-bottom: 20px;
-  line-height: 1.55;
+export const Explanation = styled.section`
+  max-width: 860px;
+  line-height: 1.6;
   color: ${colors.textSecondary};
+  font-size: 0.95rem;
+
+  h2 {
+    margin: 0 0 12px;
+    color: ${colors.primary};
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+
+  h3 {
+    margin: 16px 0 8px;
+    color: ${colors.primary};
+    font-size: 1rem;
+    font-weight: 600;
+  }
 
   p {
-    margin: 0 0 8px;
+    margin: 0 0 10px;
   }
 
   ul {
@@ -17,6 +32,10 @@ export const Explanation = styled.div`
   }
 
   li {
-    margin-bottom: 4px;
+    margin-bottom: 6px;
+  }
+
+  .continue {
+    margin-top: 24px;
   }
 `;

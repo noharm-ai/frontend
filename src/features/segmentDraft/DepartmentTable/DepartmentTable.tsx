@@ -25,9 +25,11 @@ const TABLE_HEIGHT = 440;
 interface IRow {
   key: string;
   name: string;
+  // fksetor: the department's code in the hospital's system
+  idDepartment: number;
   hospitalId: number;
   hospitalName: string;
-  // name without accents, in lower case, for the search
+  // name without accents, in lower case, and the code, for the search
   search: string;
 }
 
@@ -68,11 +70,10 @@ export function DepartmentTable({
   const [bulkTarget, setBulkTarget] = useState<string | undefined>(undefined);
 
   const multipleHospitals = hospitals.length > 1;
-  // on a phone the segment select is what matters: the hospital column (its
-  // filter stays) and the table's own width would push it off screen
+  // on a phone the segment select is what matters: the code and the hospital
+  // go under the department's name instead of in columns of their own
   const screens = Grid.useBreakpoint();
   const narrow = !screens.md;
-  const showHospital = multipleHospitals && !narrow;
 
   const rows = useMemo<IRow[]>(() => {
     const hospitalNames = new Map(hospitals.map((h) => [h.id, h.name]));
@@ -85,11 +86,12 @@ export function DepartmentTable({
       .map((department) => ({
         key: departmentKey(department),
         name: department.name,
+        idDepartment: department.idDepartment,
         hospitalId: department.idHospital,
         hospitalName:
           hospitalNames.get(department.idHospital) ??
           String(department.idHospital),
-        search: normalize(department.name),
+        search: `${normalize(department.name)} ${department.idDepartment}`,
       }))
       .sort(
         (a, b) =>
@@ -142,28 +144,42 @@ export function DepartmentTable({
 
   const columns: TableColumnsType<IRow> = [
     {
+      key: "code",
+      title: t("segmentDraft.departments.columns.code"),
+      dataIndex: "idDepartment",
+      width: 110,
+      hidden: narrow,
+      render: (code: number) => <span className="department-code">{code}</span>,
+    },
+    {
       key: "name",
       title: t("segmentDraft.departments.columns.name"),
       dataIndex: "name",
-      render: (name: string) => <span className="department-name">{name}</span>,
+      render: (name: string, row: IRow) => (
+        <>
+          <span className="department-name">{name}</span>
+          {narrow && (
+            <span className="department-details">
+              {t("segmentDraft.departments.details", {
+                code: row.idDepartment,
+                hospital: row.hospitalName,
+              })}
+            </span>
+          )}
+        </>
+      ),
     },
-    ...(showHospital
-      ? [
-          {
-            key: "hospital",
-            title: t("segmentDraft.departments.columns.hospital"),
-            dataIndex: "hospitalName",
-            width: 170,
-            render: (name: string) => (
-              <span className="hospital-name">{name}</span>
-            ),
-          },
-        ]
-      : []),
+    {
+      key: "hospital",
+      title: t("segmentDraft.departments.columns.hospital"),
+      dataIndex: "hospitalName",
+      hidden: narrow,
+      render: (name: string) => <span className="hospital-name">{name}</span>,
+    },
     {
       key: "segment",
       title: t("segmentDraft.departments.columns.segment"),
-      width: narrow ? 150 : 230,
+      width: narrow ? 150 : 240,
       render: (_: unknown, row: IRow) => {
         const segment = assignments[row.key];
 
@@ -281,7 +297,7 @@ export function DepartmentTable({
         rowKey="key"
         dataSource={filtered}
         columns={columns}
-        scroll={{ x: narrow ? undefined : showHospital ? 620 : 460, y: TABLE_HEIGHT }}
+        scroll={{ x: narrow ? undefined : 820, y: TABLE_HEIGHT }}
         rowSelection={{
           columnWidth: 44,
           selectedRowKeys: visibleSelected,

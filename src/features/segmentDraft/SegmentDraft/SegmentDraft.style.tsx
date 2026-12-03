@@ -42,7 +42,7 @@ export const BrandEN = styled(LoginBrandEN)`
 /* wider than the getname card: the departments table needs the room */
 export const DraftCard = styled.div`
   width: 100%;
-  max-width: 1200px;
+  max-width: 1440px;
   min-width: 0;
   padding: 32px;
   box-sizing: border-box;
@@ -117,15 +117,22 @@ export const ProgressRow = styled.div`
   }
 `;
 
-/* segments to the left, departments to the right; stacked on a narrow screen */
+/* the segments above, the departments below: the table gets the whole width */
 export const Workspace = styled.div`
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
-  align-items: start;
+`;
 
-  @media (max-width: ${get("breakpoints.md")}) {
-    grid-template-columns: minmax(0, 1fr);
+/* the steps of the page: what a segment is, then the segments */
+export const StepsRow = styled.div`
+  margin: 4px 0 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid ${colors.detail};
+  scroll-margin-top: 16px;
+
+  .ant-steps {
+    max-width: 560px;
   }
 `;
 
