@@ -1,6 +1,7 @@
 import React from "react";
 import { useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
+import { Alert } from "antd";
 
 import Heading from "components/Heading";
 import Progress from "components/Progress";
@@ -9,6 +10,9 @@ export function ProcessingStep() {
   const { t } = useTranslation();
   const progress = useSelector(
     (state) => state.multipleInterventionOutcome.progress,
+  );
+  const waitSeconds = useSelector(
+    (state) => state.multipleInterventionOutcome.waitSeconds,
   );
 
   return (
@@ -39,6 +43,16 @@ export function ProcessingStep() {
         }}
       >
         <Heading $size="16px">{t("multipleIntervention.applying")}</Heading>
+        {waitSeconds !== null && (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginTop: "15px" }}
+            title={t("messages.rateLimitWaiting", {
+              seconds: Math.ceil(waitSeconds),
+            })}
+          />
+        )}
       </div>
     </>
   );

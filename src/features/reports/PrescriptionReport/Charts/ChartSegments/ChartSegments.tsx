@@ -1,13 +1,17 @@
-import React from "react";
+import type { EChartsOption } from "echarts";
+import type { PrescriptionChartProps } from "../../prescriptionReportTypes";
 
 import { EChartBase } from "components/EChartBase";
 import { maskedName } from "utils/report";
 import { FeatureService } from "services/FeatureService";
 import Feature from "models/Feature";
 
-export default function ChartSegments({ reportData, isLoading }) {
+export function ChartSegments({
+  reportData,
+  isLoading,
+}: PrescriptionChartProps) {
   const hideNames = FeatureService.has(Feature.HIDE_NAMES);
-  const chartOptions = {
+  const chartOptions: EChartsOption = {
     tooltip: {
       trigger: "item",
     },
@@ -51,6 +55,9 @@ export default function ChartSegments({ reportData, isLoading }) {
       option={chartOptions}
       style={{ height: "40vh", minHeight: "600px" }}
       loading={isLoading}
+      settings={undefined}
+      theme={undefined}
+      onClick={undefined}
     />
   );
 }

@@ -1,6 +1,7 @@
-import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import { createSlice, createAsyncThunk, isAnyOf } from "@reduxjs/toolkit";
 
 import api from "services/api";
+import { isRequestCancelled } from "services/rateLimit";
 import { getErrorMessage } from "utils/errorHandler";
 import { updateInterventionStatusThunk } from "store/ducks/prescriptions/thunk";
 import { updateInterventionListStatusThunk } from "store/ducks/intervention/thunk";
@@ -20,6 +21,8 @@ const initialState = {
   progress: 0,
   running: false,
   cancelRequested: false,
+  // seconds of the wait on the request limit in course, null when not waiting
+  waitSeconds: null,
   results: [], // { idIntervention, drugName, status: applied | skipped | error, reason }
   reviewQueue: [], // { idIntervention, outcomeData }
   reviewIndex: 0,
@@ -30,15 +33,50 @@ const initialState = {
   },
 };
 
+// ends the wait on the request limit of the run in course
+let runWaitAbort = null;
+
+/**
+ * Request config of the two thunks below. While the run is in course they are
+ * sent once per intervention, so on a 429 they wait and are resent
+ * (services/rateLimit.ts). In the review step, one click sends one request:
+ * it fails at once, like the single outcome.
+ */
+const getRequestConfig = (thunkAPI) => {
+  if (!thunkAPI.getState().multipleInterventionOutcome.running) {
+    return {};
+  }
+
+  return {
+    waitOnRateLimit: true,
+    rateLimitSignal: runWaitAbort?.signal,
+    onRateLimitWait: (seconds) => thunkAPI.dispatch(setWaitSeconds(seconds)),
+  };
+};
+
+/**
+ * What a failed request rejects with: the API's error (or the network
+ * error), its HTTP status (0 without a response) and whether it was cancelled
+ * during a wait on the request limit.
+ */
+const getRejectValue = (err) => ({
+  ...(err.response?.data ?? { status: "error", message: err.message }),
+  httpStatus: err.response?.status ?? 0,
+  cancelled: isRequestCancelled(err),
+});
+
 export const fetchOutcomeDataMultiple = createAsyncThunk(
   "multiple-intervention-outcome/get-data",
   async (params, thunkAPI) => {
     try {
-      const response = await api.intervention.getOutcomeData(params);
+      const response = await api.intervention.getOutcomeData(
+        params,
+        getRequestConfig(thunkAPI),
+      );
 
       return response.data;
     } catch (err) {
-      return thunkAPI.rejectWithValue(err.response.data);
+      return thunkAPI.rejectWithValue(getRejectValue(err));
     }
   },
 );
@@ -47,11 +85,14 @@ export const applyOutcomeMultiple = createAsyncThunk(
   "multiple-intervention-outcome/set-outcome",
   async (params, thunkAPI) => {
     try {
-      const response = await api.intervention.setOutcome(params);
+      const response = await api.intervention.setOutcome(
+        params,
+        getRequestConfig(thunkAPI),
+      );
 
       return response.data;
     } catch (err) {
-      return thunkAPI.rejectWithValue(err.response.data);
+      return thunkAPI.rejectWithValue(getRejectValue(err));
     }
   },
 );
@@ -86,6 +127,9 @@ const multipleOutcomeSlice = createSlice({
     },
     requestCancel(state) {
       state.cancelRequested = true;
+    },
+    setWaitSeconds(state, action) {
+      state.waitSeconds = action.payload;
     },
     addResult(state, action) {
       state.results.push(action.payload);
@@ -135,7 +179,19 @@ const multipleOutcomeSlice = createSlice({
       })
       .addCase(applyOutcomeMultiple.rejected, (state) => {
         state.saveStatus = "failed";
-      });
+      })
+      // a request that ended is no longer waiting on the request limit
+      .addMatcher(
+        isAnyOf(
+          fetchOutcomeDataMultiple.fulfilled,
+          fetchOutcomeDataMultiple.rejected,
+          applyOutcomeMultiple.fulfilled,
+          applyOutcomeMultiple.rejected,
+        ),
+        (state) => {
+          state.waitSeconds = null;
+        },
+      );
   },
 });
 
@@ -146,6 +202,7 @@ export const {
   setProgress,
   setRunning,
   requestCancel,
+  setWaitSeconds,
   addResult,
   pushReviewItem,
   nextReviewItem,
@@ -153,6 +210,28 @@ export const {
   setSelectedRows,
   toggleSelectedRows,
 } = multipleOutcomeSlice.actions;
+
+/**
+ * Cancel the run: no other intervention is sent, and a wait on the request
+ * limit ends now instead of holding the modal until the resend.
+ */
+export const cancelMultipleOutcomeThunk = () => (dispatch) => {
+  dispatch(requestCancel());
+  runWaitAbort?.abort();
+};
+
+/**
+ * Why a failed request leaves its intervention untouched instead of being an
+ * error of it: the wait on the request limit was cancelled ("canceled"), or
+ * the API still refused after the waits ("rateLimit"). Null for a real error.
+ */
+const getSkipReason = (response) => {
+  if (response.payload?.cancelled) {
+    return "canceled";
+  }
+
+  return response.payload?.httpStatus === 429 ? "rateLimit" : null;
+};
 
 export const runMultipleOutcomeThunk = (t) => async (dispatch, getState) => {
   const initial = getState().multipleInterventionOutcome;
@@ -162,23 +241,47 @@ export const runMultipleOutcomeThunk = (t) => async (dispatch, getState) => {
   }
 
   dispatch(setRunning(true));
+  runWaitAbort = new AbortController();
 
   const { idInterventionList, outcome } = initial;
   const progressStep = 100 / idInterventionList.length;
   let progressTotal = 0;
+  // still over the request limit after the waits: the next ones would be
+  // refused too, each after its own waits, so the rest is skipped
+  let rateLimited = false;
+
+  // an item whose request failed: skipped when nothing was tried on it
+  const addFailure = (response, idIntervention, drugName) => {
+    const skipReason = getSkipReason(response);
+
+    rateLimited = rateLimited || skipReason === "rateLimit";
+    // cancelled without the user asking: the session changed during the
+    // wait, so nothing else of this run may be sent
+    if (skipReason === "canceled") {
+      dispatch(requestCancel());
+    }
+    dispatch(
+      addResult({
+        idIntervention,
+        drugName,
+        status: skipReason ? "skipped" : "error",
+        reason: skipReason ?? getErrorMessage(response, t),
+      }),
+    );
+  };
 
   for (let i = 0; i < idInterventionList.length; i++) {
     const idIntervention = idInterventionList[i];
     const canceled =
       getState().multipleInterventionOutcome.cancelRequested;
 
-    if (canceled) {
+    if (canceled || rateLimited) {
       dispatch(
         addResult({
           idIntervention,
           drugName: null,
           status: "skipped",
-          reason: "canceled",
+          reason: canceled ? "canceled" : "rateLimit",
         }),
       );
     } else {
@@ -187,14 +290,7 @@ export const runMultipleOutcomeThunk = (t) => async (dispatch, getState) => {
       );
 
       if (fetchResponse.payload?.status !== "success") {
-        dispatch(
-          addResult({
-            idIntervention,
-            drugName: null,
-            status: "error",
-            reason: getErrorMessage(fetchResponse, t),
-          }),
-        );
+        addFailure(fetchResponse, idIntervention, null);
       } else {
         const outcomeData = fetchResponse.payload.data;
         const drugName = outcomeData.header?.originDrug;
@@ -225,14 +321,7 @@ export const runMultipleOutcomeThunk = (t) => async (dispatch, getState) => {
           const saveResponse = await dispatch(applyOutcomeMultiple(payload));
 
           if (saveResponse.payload?.status !== "success") {
-            dispatch(
-              addResult({
-                idIntervention,
-                drugName,
-                status: "error",
-                reason: getErrorMessage(saveResponse, t),
-              }),
-            );
+            addFailure(saveResponse, idIntervention, drugName);
           } else {
             dispatch(
               addResult({
@@ -283,6 +372,7 @@ export const runMultipleOutcomeThunk = (t) => async (dispatch, getState) => {
   dispatch(setSelectedRows([]));
   dispatch(setSelectedRowsActive(false));
   dispatch(setRunning(false));
+  runWaitAbort = null;
 };
 
 export default multipleOutcomeSlice.reducer;

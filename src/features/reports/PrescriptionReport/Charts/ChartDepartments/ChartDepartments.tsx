@@ -1,22 +1,21 @@
-import React from "react";
+import type { EChartsOption } from "echarts";
+import type { PrescriptionChartProps } from "../../prescriptionReportTypes";
 
 import { EChartBase } from "components/EChartBase";
 import { HIDDEN_NAME } from "utils/report";
 import { FeatureService } from "services/FeatureService";
 import Feature from "models/Feature";
 
-export default function ChartResponsibles({ reportData, isLoading }) {
+export function ChartDepartments({
+  reportData,
+  isLoading,
+}: PrescriptionChartProps) {
   const hideNames = FeatureService.has(Feature.HIDE_NAMES);
-  const chartOptions = {
+  const chartOptions: EChartsOption = {
     tooltip: {
       trigger: "axis",
       axisPointer: {
         type: "shadow",
-      },
-      formatter: function (params) {
-        const sData = params[0];
-        return `${sData.seriesName}<br />
-                <strong>${sData.name}:</strong> ${sData.data.value} (${sData.data.percentage}%)`;
       },
     },
     legend: {},
@@ -32,10 +31,8 @@ export default function ChartResponsibles({ reportData, isLoading }) {
     },
     yAxis: {
       type: "category",
-      data: reportData?.responsibles
-        ? reportData?.responsibles.map((i) =>
-            hideNames ? HIDDEN_NAME : i.name,
-          )
+      data: reportData?.departments
+        ? reportData?.departments.map((i) => (hideNames ? HIDDEN_NAME : i.name))
         : [],
     },
     toolbox: {
@@ -45,13 +42,12 @@ export default function ChartResponsibles({ reportData, isLoading }) {
     },
     series: [
       {
-        name: "Prescrições Checadas por Responsável",
+        name: "Prescrições Checadas por Setor",
         type: "bar",
         color: "#90BF71",
-        data: reportData?.responsibles
-          ? reportData?.responsibles.map((i) => ({
+        data: reportData?.departments
+          ? reportData?.departments.map((i) => ({
               value: i.total,
-              percentage: i.percentage,
             }))
           : [],
         label: {
@@ -68,6 +64,9 @@ export default function ChartResponsibles({ reportData, isLoading }) {
       option={chartOptions}
       style={{ height: "40vh", minHeight: "600px" }}
       loading={isLoading}
+      settings={undefined}
+      theme={undefined}
+      onClick={undefined}
     />
   );
 }
