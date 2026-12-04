@@ -1883,12 +1883,18 @@
     "sent": {
       "title": "Draft sent",
       "description": "We received the draft on {{date}}. The NoHarm team will review the proposal before applying it: nothing changes in NoHarm until then.",
+      "descriptionNoDate": "We received the draft. The NoHarm team will review the proposal before applying it: nothing changes in NoHarm until then.",
       "linkSpent": "This link no longer works. To change anything, ask the NoHarm team for a new link: it opens the draft you sent."
     },
     "saveError": {
       "invalid": "The draft was not accepted",
       "local": "Check the draft's segments: each one can appear only once.",
+      "localNamed": "Check the segment(s) {{names}}: each name can appear only once in the draft.",
       "generic": "The draft could not be sent. Check the internet connection and try again.",
+      "uncertain": {
+        "title": "We don't know whether the draft arrived",
+        "description": "The send got no answer and the link could not be checked. Check the connection and reload the page before sending again: if the draft arrived, the page will say the link was already used."
+      },
       "conflict": {
         "title": "There is a newer draft",
         "description": "This hospital's draft changed after you opened this page (another send, or the NoHarm team already reviewed it). Reload the page to continue from the newest version. The changes you made here will be lost.",

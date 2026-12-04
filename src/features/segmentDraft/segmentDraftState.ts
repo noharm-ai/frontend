@@ -87,6 +87,9 @@ export interface IDraftState {
   // department key -> segment key (null: no segment)
   assignments: Record<string, string | null>;
   note: string;
+  // keys of segments removed in this page: never handed out again, so
+  // anything still holding one (a bulk target) cannot land in a new segment
+  retiredKeys?: string[];
 }
 
 export interface ISavePayload {
@@ -205,6 +208,11 @@ export function assign(
   departmentKeys: string[],
   segment: string | null,
 ): IDraftState {
+  // a key the draft does not have (a segment removed meanwhile) assigns nothing
+  if (segment !== null && !state.segments.some((item) => item.key === segment)) {
+    return state;
+  }
+
   const assignments = { ...state.assignments };
   departmentKeys.forEach((key) => {
     if (key in assignments) assignments[key] = segment;
@@ -236,7 +244,10 @@ export function validateSegmentName(
 
 /** The next free key for a new segment: n1, n2, ... */
 export function nextSegmentKey(state: IDraftState): string {
-  const used = new Set(state.segments.map((segment) => segment.key));
+  const used = new Set([
+    ...state.segments.map((segment) => segment.key),
+    ...(state.retiredKeys ?? []),
+  ]);
   let n = 1;
   state.segments.forEach((segment) => {
     const match = /^n(\d+)$/.exec(segment.key);
@@ -306,6 +317,7 @@ export function removeSegment(state: IDraftState, key: string): IDraftState {
     ...state,
     segments: state.segments.filter((segment) => segment.key !== key),
     assignments,
+    retiredKeys: [...(state.retiredKeys ?? []), key],
   };
 }
 
@@ -353,6 +365,22 @@ export function validateDraft(state: IDraftState): string[] {
   });
 
   return [...new Set(errors)];
+}
+
+/**
+ * The names of the segments that stop the draft from being saved (a name
+ * empty, too long or repeated ignoring case, or a malformed key), so the
+ * message can say which ones. The backend refuses the same, existing
+ * segments included.
+ */
+export function invalidSegmentNames(state: IDraftState): string[] {
+  return state.segments
+    .filter(
+      (segment) =>
+        !KEY_PATTERN.test(segment.key) ||
+        validateSegmentName(state, segment.name, segment.key) !== null,
+    )
+    .map((segment) => segment.name.trim() || "—");
 }
 
 /**

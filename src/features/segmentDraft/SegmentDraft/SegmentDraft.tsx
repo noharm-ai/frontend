@@ -24,6 +24,7 @@ import {
   countBySegment,
   draftSignature,
   initialState,
+  invalidSegmentNames,
   optionalSegmentsInUse,
   progress,
   removeSegment,
@@ -78,12 +79,21 @@ const markExplanationRead = () => {
 type SaveError =
   | { kind: "invalid"; message?: string }
   | { kind: "conflict" }
-  | { kind: "generic" };
+  | { kind: "generic" }
+  // the send got no answer and the link could not be checked either: it may
+  // have been received
+  | { kind: "uncertain" };
+
+// the reasons the page has a message for; any other is shown as unknown
+const INVALID_REASONS = new Set(["expired", "exhausted", "revoked"]);
 
 /** The public page where a hospital groups its departments into segments and saves a draft for the NoHarm team. */
 export function SegmentDraft() {
   const { t, i18n } = useTranslation();
-  const token = useLinkToken();
+  const addressToken = useLinkToken();
+  // the page belongs to the link it was opened with: everything it loads and
+  // sends goes with that token, whatever the address says later
+  const [token] = useState(addressToken);
 
   // an address with no token is a link copied by half: nothing to load
   const [phase, setPhase] = useState<Phase>(token ? "loading" : "invalid");
@@ -105,13 +115,26 @@ export function SegmentDraft() {
 
   // a reload the page asked for itself must not warn about leaving
   const leaving = useRef(false);
+  // a send got no answer: it may have been received, and spent the link
+  const sendUncertain = useRef(false);
+
+  // another link pasted in this tab changes only the fragment: open it as a
+  // page of its own (the browser asks first when there are unsent changes;
+  // if the person stays, this page keeps sending with its own token)
+  useEffect(() => {
+    if (addressToken && addressToken !== token) window.location.reload();
+  }, [addressToken, token]);
 
   useEffect(() => {
     if (!token) return;
 
+    // an answer that arrives after the page moved on is ignored
+    let current = true;
+
     api.segmentDraft
       .get(token)
       .then((response: any) => {
+        if (!current) return;
         const data: ISegmentDraftLink = response.data.data;
 
         setLink(data);
@@ -129,8 +152,12 @@ export function SegmentDraft() {
       .catch(() => {
         // an unknown link comes back as valid:false; only a transport or
         // server fault lands here
-        setPhase("error");
+        if (current) setPhase("error");
       });
+
+    return () => {
+      current = false;
+    };
   }, [token]);
 
   /** Moves to a step and brings its top into view. */
@@ -182,13 +209,64 @@ export function SegmentDraft() {
 
   const conflict = saveError?.kind === "conflict";
 
-  const save = () => {
+  /** The link sent its draft and is spent: nothing left to edit or to warn about. */
+  const showSent = (sentAt: string | null, signature: string) => {
+    setSavedSignature(signature);
+    setSavedAt(sentAt);
+    setPhase("sent");
+    window.scrollTo?.({ top: 0 });
+  };
+
+  /** The link stopped working before this page's changes were sent. */
+  const showLinkLost = (reason: ISegmentDraftLink["reason"]) => {
+    leaving.current = true;
+    setLink((current) => ({ ...(current ?? {}), valid: false, reason }));
+    setLostChanges(true);
+    setPhase("invalid");
+  };
+
+  /**
+   * After a send that failed with a 401 or with no answer at all, asks the
+   * link what happened: a link spent by a send of this page that lost its
+   * answer received the draft; a valid link did not; a dead one (expired,
+   * revoked, or spent by someone else) shows why.
+   */
+  const settleFailedSend = async (unauthorized: boolean, signature: string) => {
+    let data: ISegmentDraftLink | undefined;
+    try {
+      const response: any = await api.segmentDraft.get(token);
+      data = response?.data?.data;
+    } catch {
+      data = undefined;
+    }
+
+    if (!data) {
+      if (unauthorized) showLinkLost(null);
+      else setSaveError({ kind: "uncertain" });
+      return;
+    }
+    if (data.valid) {
+      // the send never reached the draft: it can be sent again
+      setSaveError({ kind: "generic" });
+      return;
+    }
+    if (data.reason === "exhausted" && sendUncertain.current) {
+      showSent(null, signature);
+      return;
+    }
+    showLinkLost(data.reason ?? null);
+  };
+
+  const save = async () => {
     if (!token || !draft || saving) return;
 
-    if (validateDraft(draft).length > 0) {
+    const invalid = invalidSegmentNames(draft);
+    if (invalid.length > 0 || validateDraft(draft).length > 0) {
       setSaveError({
         kind: "invalid",
-        message: t("segmentDraft.saveError.local"),
+        message: invalid.length
+          ? t("segmentDraft.saveError.localNamed", { names: invalid.join(", ") })
+          : t("segmentDraft.saveError.local"),
       });
       return;
     }
@@ -199,39 +277,34 @@ export function SegmentDraft() {
     setSaving(true);
     setSaveError(null);
 
-    api.segmentDraft
-      .save(token, payload)
-      .then((response: any) => {
-        const data = response.data.data;
+    let response: any;
+    try {
+      response = await api.segmentDraft.save(token, payload);
+    } catch (error: any) {
+      const status = error?.response?.status;
 
-        // the link sent its draft and is spent: the page has nothing left
-        // to edit, and nothing unsent to warn about on leaving
-        setSavedSignature(signature);
-        setSavedAt(data.savedAt ?? new Date().toISOString());
-        setPhase("sent");
-        window.scrollTo?.({ top: 0 });
-      })
-      .catch((error: any) => {
-        const status = error?.response?.status;
+      if (status === 409) {
+        setSaveError({ kind: "conflict" });
+      } else if (status === 400) {
+        setSaveError({
+          kind: "invalid",
+          message: error?.response?.data?.message,
+        });
+      } else if (status === 401 || !error?.response) {
+        // no answer: the send may have arrived and spent the link
+        if (!error?.response) sendUncertain.current = true;
+        await settleFailedSend(status === 401, signature);
+      } else {
+        setSaveError({ kind: "generic" });
+      }
+      setSaving(false);
+      return;
+    }
 
-        if (status === 401) {
-          // the link expired or was spent while the page was open
-          leaving.current = true;
-          setLink((current) => ({ ...(current ?? {}), valid: false, reason: null }));
-          setLostChanges(true);
-          setPhase("invalid");
-        } else if (status === 409) {
-          setSaveError({ kind: "conflict" });
-        } else if (status === 400) {
-          setSaveError({
-            kind: "invalid",
-            message: error?.response?.data?.message,
-          });
-        } else {
-          setSaveError({ kind: "generic" });
-        }
-      })
-      .finally(() => setSaving(false));
+    // the answer is out of the reach of the send's error handling: a reply
+    // the page does not expect still means the draft was received
+    setSaving(false);
+    showSent(response?.data?.data?.savedAt ?? new Date().toISOString(), signature);
   };
 
   const reload = () => {
@@ -256,6 +329,23 @@ export function SegmentDraft() {
           data-save-error="conflict"
           title={t("segmentDraft.saveError.conflict.title")}
           description={t("segmentDraft.saveError.conflict.description")}
+          action={
+            <Button size="small" icon={<ReloadOutlined />} onClick={reload}>
+              {t("segmentDraft.saveError.conflict.reload")}
+            </Button>
+          }
+        />
+      );
+    }
+
+    if (saveError.kind === "uncertain") {
+      return (
+        <Alert
+          type="warning"
+          showIcon
+          data-save-error="uncertain"
+          title={t("segmentDraft.saveError.uncertain.title")}
+          description={t("segmentDraft.saveError.uncertain.description")}
           action={
             <Button size="small" icon={<ReloadOutlined />} onClick={reload}>
               {t("segmentDraft.saveError.conflict.reload")}
@@ -474,7 +564,11 @@ export function SegmentDraft() {
             okText={t("segmentDraft.save.confirm.ok")}
             cancelText={t("segmentDraft.save.confirm.cancel")}
             disabled={saving || conflict || nothingToSave}
-            onConfirm={save}
+            // not awaited: the confirmation closes at once and the button
+            // below shows the send (a promise would hold it open, loading)
+            onConfirm={() => {
+              void save();
+            }}
           >
             <Button
               type="primary"
@@ -515,7 +609,13 @@ export function SegmentDraft() {
             description={
               <>
                 <div>
-                  {t(`segmentDraft.invalid.${link?.reason ?? "unknown"}`)}
+                  {t(
+                    `segmentDraft.invalid.${
+                      link?.reason && INVALID_REASONS.has(link.reason)
+                        ? link.reason
+                        : "unknown"
+                    }`,
+                  )}
                 </div>
                 {lostChanges && <div>{t("segmentDraft.invalid.lostChanges")}</div>}
               </>
@@ -542,9 +642,11 @@ export function SegmentDraft() {
             subTitle={
               <>
                 <p>
-                  {t("segmentDraft.sent.description", {
-                    date: savedAt ? formatDate(savedAt) : "",
-                  })}
+                  {savedAt
+                    ? t("segmentDraft.sent.description", {
+                        date: formatDate(savedAt),
+                      })
+                    : t("segmentDraft.sent.descriptionNoDate")}
                 </p>
                 <p>{t("segmentDraft.sent.linkSpent")}</p>
               </>

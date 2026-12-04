@@ -998,9 +998,10 @@ api.training.validateCertificate = (code) =>
   });
 
 /**
- * Getname validation namespace (public page /validar-getname/:token).
- * Public endpoints, as validateCertificate above: the api key comes from the
- * env var and the link token in the path is the credential.
+ * Getname validation namespace (public page /validar-getname#<token>; links
+ * handed out before still open /validar-getname/<token>). Public endpoints, as
+ * validateCertificate above: the api key comes from the env var and the link
+ * token, posted in the body, is the credential.
  */
 api.getnameValidation = {};
 // The link token goes in the JSON body of a POST: never in the path or the

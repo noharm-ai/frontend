@@ -280,9 +280,13 @@ test("an anonymous visitor tests a healthy getname and the receipt becomes a tic
   // the token travels in the body, never in a path (access logs, telemetry)
   expect(result!.path).toBe(`/public/getname-validation/result`);
   expect(result!.linkToken).toBe(LINK);
-  expect(
-    mockApi.requests.every((r) => !r.path.includes(LINK) && r.linkToken === LINK),
-  ).toBe(true);
+  // no request names the token in its path; the page's own calls carry it
+  expect(mockApi.requests.every((r) => !r.path.includes(LINK))).toBe(true);
+  const pageCalls = mockApi.requests.filter((r) =>
+    r.path.startsWith("/public/getname-validation"),
+  );
+  expect(pageCalls.length).toBeGreaterThan(0);
+  expect(pageCalls.every((r) => r.linkToken === LINK)).toBe(true);
   expect(receipt.status).toBe("passed");
   expect(receipt.diagnosis).toBe("ok");
   expect(receipt.checks.map((c: any) => c.id)).toEqual([

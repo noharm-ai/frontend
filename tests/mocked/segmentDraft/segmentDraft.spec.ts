@@ -81,6 +81,40 @@ const saved = (id = 501, saves = 1) => ({
   data: { id, savedAt: "2030-01-05T13:30:00+00:00", saves, maxSaves: 1 },
 });
 
+/**
+ * The load answers the link until a send was tried, then `after` (a reply,
+ * or "abort" for no answer at all): what the page finds when it asks the link
+ * what became of a send. Counting loads would not do, since the dev server's
+ * StrictMode may load twice on the way in.
+ */
+const loadAfterSend = (
+  mockApi: { override: (key: string, handler: any) => void },
+  after: object | "abort",
+  save: (route: any) => Promise<void>,
+) => {
+  let sent = false;
+  mockApi.override("POST /public/segment-draft/load", async (route: any) => {
+    if (sent && after === "abort") return route.abort("failed");
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(sent ? after : link()),
+    });
+  });
+  mockApi.override("POST /public/segment-draft/save", async (route: any) => {
+    sent = true;
+    await save(route);
+  });
+};
+
+/** A save that never answers (connection dropped, timeout). */
+const noAnswer = (route: any) => route.abort("failed");
+
+const deadLink = (reason: string) => ({
+  status: "success",
+  data: { valid: false, reason },
+});
+
 // anonymous: no stored session at all
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -552,7 +586,8 @@ test("a newer draft saved by someone else asks for a reload", async ({
     mockApi.requests.filter((r) => r.path === LOAD_PATH).length;
   const before = gets();
   await page.getByRole("button", { name: "Recarregar página" }).click();
-  await expect.poll(gets).toBeGreaterThan(before);
+  // a page reload: on the dev server that reloads every module
+  await expect.poll(gets, { timeout: 20_000 }).toBeGreaterThan(before);
   // the explanation was read in this tab: the reload goes to the segments
   await expect(page.getByText("3 de 7 setores com segmento")).toBeVisible();
   await expect(continueButton(page)).toHaveCount(0);
@@ -579,29 +614,177 @@ test("a draft the backend refuses shows why", async ({ page, mockApi }) => {
   await expect(saveButton(page)).toBeEnabled();
 });
 
-test("a link that stops working on save says the changes were not saved", async ({
+test("a link that stops working on save says why and that the changes were not sent", async ({
   page,
   mockApi,
 }) => {
-  mockApi.override("POST /public/segment-draft/load", { json: link() });
-  mockApi.override("POST /public/segment-draft/save", {
-    status: 401,
-    json: {
-      status: "error",
-      message: "Link inválido",
-      code: "errors.unauthorized",
-    },
-  });
+  loadAfterSend(mockApi, deadLink("expired"), (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: "application/json",
+      body: JSON.stringify({
+        status: "error",
+        message: "Link inválido",
+        code: "errors.unauthorized",
+      }),
+    }),
+  );
 
   await openSegments(page);
   await pickRowSegment(page, row(page, 15), "Adulto");
   await send(page);
 
   await expect(page.getByText("Link de configuração inválido")).toBeVisible();
+  // the reason comes from the link, not "copied by half"
+  await expect(page.getByText("Este link expirou")).toBeVisible();
+  await expect(page.getByText("Este link não é válido")).toHaveCount(0);
   await expect(
     page.getByText("As alterações desta página não foram enviadas"),
   ).toBeVisible();
   await expect(saveButton(page)).toHaveCount(0);
+});
+
+test("a send whose answer is lost but spent the link shows it was sent", async ({
+  page,
+  mockApi,
+}) => {
+  loadAfterSend(mockApi, deadLink("exhausted"), noAnswer);
+
+  await openSegments(page);
+  await pickRowSegment(page, row(page, 15), "Adulto");
+  await send(page);
+
+  await expect(
+    page.getByText("Rascunho enviado", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Recebemos o rascunho.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Este link já foi usado")).toHaveCount(0);
+  await expect(
+    page.getByText("As alterações desta página não foram enviadas"),
+  ).toHaveCount(0);
+  await expect(saveButton(page)).toHaveCount(0);
+});
+
+test("a send whose answer is lost on a link still valid can be sent again", async ({
+  page,
+  mockApi,
+}) => {
+  let attempts = 0;
+  loadAfterSend(mockApi, link(), async (route) => {
+    attempts += 1;
+    if (attempts === 1) return route.abort("failed");
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(saved()),
+    });
+  });
+
+  await openSegments(page);
+  await pickRowSegment(page, row(page, 15), "Adulto");
+  await send(page);
+
+  await expect(
+    page.getByText("Não foi possível enviar o rascunho"),
+  ).toBeVisible();
+  await expect(saveButton(page)).toBeEnabled();
+
+  await send(page);
+  await expectSent(page);
+  expect(posted(mockApi)).toHaveLength(2);
+});
+
+test("a send with no answer on a link that cannot be checked says so", async ({
+  page,
+  mockApi,
+}) => {
+  loadAfterSend(mockApi, "abort", noAnswer);
+
+  await openSegments(page);
+  await pickRowSegment(page, row(page, 15), "Adulto");
+  await send(page);
+
+  await expect(
+    page.getByText("Não sabemos se o rascunho chegou"),
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-save-error="uncertain"]'),
+  ).toContainText("recarregue a página antes de enviar de novo");
+});
+
+test("a bulk target removed meanwhile assigns nothing", async ({
+  page,
+  mockApi,
+}) => {
+  mockApi.override("POST /public/segment-draft/load", { json: link() });
+
+  await openSegments(page);
+  await addButton(page, "Pediátrico").click();
+  await expect(segmentItem(page, "n1")).toContainText("Pediátrico");
+
+  await row(page, 15).locator("input[type=checkbox]").check();
+  await openSelectById(page, "segment-draft-bulk-target");
+  await pickOption(page, "Pediátrico");
+
+  await page.getByRole("button", { name: "Remover o segmento Pediátrico" }).click();
+  await page.getByRole("button", { name: "Remover", exact: true }).click();
+  // the next segment added never takes the removed one's key
+  await addButton(page, "Neonatologia").click();
+  await expect(segmentItem(page, "n2")).toContainText("Neonatologia");
+  await expect(segmentItem(page, "n1")).toHaveCount(0);
+
+  await expect(
+    page.getByRole("button", { name: "Atribuir", exact: true }),
+  ).toBeDisabled();
+  await expect(row(page, 15)).toContainText("Sem segmento");
+  await expect(segmentItem(page, "n2").locator(".count")).toHaveText("0");
+});
+
+test("segments whose names clash are named in the message", async ({
+  page,
+  mockApi,
+}) => {
+  mockApi.override("POST /public/segment-draft/load", {
+    json: link({
+      segments: [
+        ...SEGMENTS,
+        { id: 3, name: "adulto", departments: [] },
+      ],
+    }),
+  });
+
+  await openSegments(page);
+  await send(page);
+
+  await expect(
+    page.getByText("Confira o(s) segmento(s) Adulto, adulto"),
+  ).toBeVisible();
+  expect(posted(mockApi)).toHaveLength(0);
+});
+
+test("another link pasted in the same tab opens as a page of its own", async ({
+  page,
+  mockApi,
+}) => {
+  const OTHER = `8-${"fedcba9876543210".repeat(3)}`;
+  mockApi.override("POST /public/segment-draft/load", { json: link() });
+
+  await openSegments(page);
+  await expect(page.getByText("3 de 7 setores com segmento")).toBeVisible();
+
+  await page.evaluate((other) => {
+    window.location.hash = other;
+  }, OTHER);
+
+  const loadsOf = (token: string) =>
+    mockApi.requests.filter(
+      (r) => r.path === LOAD_PATH && r.linkToken === token,
+    ).length;
+  // the page reloads itself: on the dev server that reloads every module
+  await expect
+    .poll(() => loadsOf(OTHER), { timeout: 20_000 })
+    .toBeGreaterThan(0);
+  await expect(page.getByText("3 de 7 setores com segmento")).toBeVisible();
 });
 
 test("leaving with unsaved changes asks first", async ({ page, mockApi }) => {
@@ -647,6 +830,8 @@ for (const [reason, message] of [
   ["expired", "Este link expirou"],
   ["exhausted", "Este link já foi usado"],
   ["revoked", "Este link foi substituído por um mais novo ou cancelado"],
+  // a reason the page has no message for
+  ["superseded", "Este link não é válido"],
 ] as const) {
   test(`a link that opens nothing says why (${reason ?? "unknown"})`, async ({
     page,

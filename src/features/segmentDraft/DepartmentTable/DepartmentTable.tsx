@@ -136,6 +136,13 @@ export function DepartmentTable({
     [segmentOptions, t],
   );
 
+  // a segment removed after it was chosen is no target: its key may come back
+  // as the key of the next segment added (n1, n2, ...)
+  const target =
+    bulkTarget !== undefined && segments.some((segment) => segment.key === bulkTarget)
+      ? bulkTarget
+      : undefined;
+
   const bulkAssign = (segment: string | null) => {
     onAssign(visibleSelected, segment);
     setSelected([]);
@@ -259,7 +266,7 @@ export function DepartmentTable({
           <Select
             id="segment-draft-bulk-target"
             className="bulk-target"
-            value={bulkTarget}
+            value={target}
             placeholder={t("segmentDraft.bulk.choose")}
             aria-label={t("segmentDraft.bulk.choose")}
             showSearch={{ optionFilterProp: "label" }}
@@ -269,8 +276,8 @@ export function DepartmentTable({
           />
           <Button
             type="primary"
-            disabled={!bulkTarget}
-            onClick={() => bulkTarget && bulkAssign(bulkTarget)}
+            disabled={!target}
+            onClick={() => target && bulkAssign(target)}
           >
             {t("segmentDraft.bulk.assign")}
           </Button>
