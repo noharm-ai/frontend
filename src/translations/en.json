@@ -819,6 +819,8 @@
     "multipleCheckSessionExpired": "Session expired. {{count}} prescription(s) were not checked.",
     "multipleCheckNetwork": "Connection failed. {{count}} prescription(s) were not checked.",
     "multipleCheckCancelled": "Check interrupted: {{checked}} prescription(s) checked, {{count}} not checked.",
+    "multipleCheckRateLimit": "Request limit reached. {{count}} prescription(s) were not checked. Wait a minute and try again.",
+    "tooManyRequests": "Too many requests in a short time. Wait a few seconds and try again.",
     "invalidUser": "Non-existent user",
     "unauthorizedUser": "Unauthorized user",
     "serviceUnavailable": "AI service unavailable. Please try again shortly.",

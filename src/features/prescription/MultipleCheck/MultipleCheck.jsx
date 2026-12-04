@@ -137,7 +137,7 @@ export default function MultipleCheck({ open, setOpen }) {
     let progressTotal = 0;
     const errors = [];
     const checkedPrescriptions = [];
-    let stopReason = null; // "session" | "network"
+    let stopReason = null; // "session" | "network" | "rateLimit"
     let processed = 0;
 
     for (let i = 0; i < list.length; i++) {
@@ -176,6 +176,13 @@ export default function MultipleCheck({ open, setOpen }) {
       // may still be valid, but every next request would fail the same way
       if (response.payload?.httpStatus === 0) {
         stopReason = "network";
+        break;
+      }
+
+      // still over the request limit after waiting (the api client waits and
+      // resends on 429): the next ones would be refused too
+      if (response.payload?.httpStatus === 429) {
+        stopReason = "rateLimit";
         break;
       }
 
@@ -221,13 +228,14 @@ export default function MultipleCheck({ open, setOpen }) {
     }
 
     if (stopReason) {
+      const stopMessages = {
+        session: "errors.multipleCheckSessionExpired",
+        network: "errors.multipleCheckNetwork",
+        rateLimit: "errors.multipleCheckRateLimit",
+      };
+
       errors.push(
-        t(
-          stopReason === "session"
-            ? "errors.multipleCheckSessionExpired"
-            : "errors.multipleCheckNetwork",
-          { count: list.length - processed },
-        ),
+        t(stopMessages[stopReason], { count: list.length - processed }),
       );
     }
 

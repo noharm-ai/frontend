@@ -823,6 +823,8 @@
     "multipleCheckSessionExpired": "Sessão expirada. {{count}} prescrição(ões) não foram checadas.",
     "multipleCheckNetwork": "Falha de conexão. {{count}} prescrição(ões) não foram checadas.",
     "multipleCheckCancelled": "Checagem interrompida: {{checked}} prescrição(ões) checadas, {{count}} não checadas.",
+    "multipleCheckRateLimit": "Limite de requisições atingido. {{count}} prescrição(ões) não foram checadas. Aguarde um minuto e tente novamente.",
+    "tooManyRequests": "Muitas requisições em pouco tempo. Aguarde alguns segundos e tente novamente.",
     "invalidUser": "Usuário inválido",
     "unauthorizedUser": "Usuário não autorizado",
     "serviceUnavailable": "Serviço de IA indisponível. Tente novamente em instantes.",

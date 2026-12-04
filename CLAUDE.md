@@ -40,6 +40,8 @@ src/
 
 **API calls:** Single Axios instance in `services/api.js` with `VITE_APP_API_URL` as base URL and `x-api-key` header auth. Admin, reports, and regulation have separate service files under `services/`.
 
+**Rate limit (HTTP 429):** The backend limits the requests per user per minute and answers `429` with `code: "errors.tooManyRequests"` and `retryAfter` (seconds). An action that sends one request per item of a list (multiple check, multiple outcome) marks its API call with `waitOnRateLimit: true`: `services/rateLimit.ts` then waits and resends, so the run resumes by itself. Every other call fails with the translated message. A new per-item loop needs the flag, and its route needs the bulk budget on the backend (`docs/agents/rate-limit.md` there); prefer one batched request over a loop.
+
 **Permissions:** `models/Permission.js` and `PermissionService.js` control feature access. `models/Feature.js` drives feature flags.
 
 **Styling:** Prefer Styled Components; Ant Design v6 for structure/layout. Theme tokens are in `styles/theme.js` and `styles/colors.js`.

@@ -3,6 +3,7 @@ import axios from "axios";
 import { store } from "store/index";
 import { getStorageItem } from "utils/storage";
 import { ensureFreshToken } from "store/refreshTokenManager";
+import { installRateLimitRetry } from "services/rateLimit";
 
 /**
  * AXIOS instance.
@@ -110,6 +111,13 @@ instance.interceptors.request.use(async (config) => {
 
   return config;
 });
+
+/**
+ * Rate limit (HTTP 429): the API limits the requests per user per minute.
+ * Requests marked with `waitOnRateLimit` wait and are resent; the others fail
+ * with the API's message.
+ */
+installRateLimitRetry(instance);
 
 /**
  * Authentication.
@@ -616,9 +624,11 @@ api.prescription.startEvaluation = (params) =>
     ...setHeaders(),
   });
 
+// sent once per prescription by the multiple check: waits on the rate limit
 api.prescription.setStatus = (params) =>
   instance.post(`/prescriptions/status`, params, {
     ...setHeaders(),
+    waitOnRateLimit: true,
   });
 
 api.prescription.review = (params) =>
@@ -1053,15 +1063,18 @@ api.navigation.createDischargeSummary = (params = {}) => {
  * Intervention
  */
 api.intervention = {};
+// both sent once per intervention by the multiple outcome: wait on the rate limit
 api.intervention.getOutcomeData = (params) =>
   instance.get(`/intervention/outcome-data`, {
     params,
     ...setHeaders(),
+    waitOnRateLimit: true,
   });
 
 api.intervention.setOutcome = (params = {}) => {
   return instance.post(`/intervention/set-outcome`, params, {
     ...setHeaders(),
+    waitOnRateLimit: true,
   });
 };
 
