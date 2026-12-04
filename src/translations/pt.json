@@ -815,7 +815,8 @@
 
   "messages": {
     "protocolDescriptionUnavailable": "A descrição deste protocolo não está disponível.",
-    "draftApplied": "Rascunho aplicado"
+    "draftApplied": "Rascunho aplicado",
+    "rateLimitWaiting": "Limite de requisições atingido. A operação continua sozinha em cerca de {{seconds}} segundo(s)."
   },
 
   "errors": {
@@ -887,7 +888,8 @@
     "reasonClosed": "Já possui desfecho",
     "reasonArchived": "Arquivada",
     "reasonUser": "Pulada pelo usuário",
-    "reasonCanceled": "Cancelada"
+    "reasonCanceled": "Cancelada",
+    "reasonRateLimit": "Limite de requisições atingido"
   },
 
   "roles": {

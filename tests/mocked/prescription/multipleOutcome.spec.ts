@@ -591,3 +591,126 @@ test("opens the origin prescription from a custom-economy review", async ({
   const popup = await popupPromise;
   await expect(popup).toHaveURL(/\/prescricao\/199$/);
 });
+
+/**
+ * The API's per-user rate limit (HTTP 429). The run sends two requests per
+ * intervention: the api client (src/services/rateLimit.ts) waits and resends
+ * them, and the modal tells the user it is waiting.
+ */
+const rateLimited = (retryAfter: number) => ({
+  status: 429,
+  json: {
+    status: "error",
+    message: "Muitas requisições em pouco tempo.",
+    code: "errors.tooManyRequests",
+    retryAfter,
+  },
+});
+
+/** Three pending interventions; outcome-data of 302 answers `refusal`. */
+const mockRefusedIntervention = (
+  mockApi: MockApi,
+  refusal: ReturnType<typeof rateLimited>,
+) => {
+  const requested: string[] = [];
+  const ok = outcomeDataHandler(
+    {
+      "301": "interventions/outcome-data-null.json",
+      "303": "interventions/outcome-data-null.json",
+    },
+    [],
+  );
+
+  mockApi.override(
+    "GET /prescriptions/:id",
+    prescriptionWithInterventions([
+      interventionRow(301, "Dipirona 500mg"),
+      interventionRow(302, "Omeprazol 20mg"),
+      interventionRow(303, "BISACODIL 10 mg CP"),
+    ]),
+  );
+  mockApi.override("GET /intervention/outcome-data", (route) => {
+    const id = new URL(route.request().url()).searchParams.get(
+      "idIntervention",
+    )!;
+    requested.push(id);
+    return id === "302" ? route.fulfill(refusal) : ok(route);
+  });
+  mockApi.override("POST /intervention/set-outcome", {
+    json: { status: "success", data: true },
+  });
+
+  return requested;
+};
+
+const WAITING = /Limite de requisições atingido\. A operação continua sozinha/;
+
+test("stops the bulk outcome when the API keeps refusing after the waits", async ({
+  page,
+  mockApi,
+}) => {
+  const requested = mockRefusedIntervention(mockApi, rateLimited(1));
+
+  await openInterventionsTab(page);
+  await selectAllPending(page);
+  const modal = await applyOutcome(page, "Não aceita");
+
+  await expect(modal.getByText(WAITING)).toBeVisible();
+
+  // the refused one and the ones after it are skipped, not errors
+  await expect(
+    modal.getByText("Aplicados: 1 | Ignorados: 2 | Erros: 0"),
+  ).toBeVisible();
+  await modal.getByText("Ignorados (2)").click();
+  await expect(modal.getByText("Limite de requisições atingido")).toHaveCount(
+    2,
+  );
+
+  // 302 was sent three times (two waits) and 303 was never sent
+  expect(requested).toEqual(["301", "302", "302", "302"]);
+  expect(setOutcomeCalls(mockApi).map((c) => c.idIntervention)).toEqual([301]);
+});
+
+test("cancelling the bulk outcome ends the wait on the request limit", async ({
+  page,
+  mockApi,
+}) => {
+  const requested = mockRefusedIntervention(mockApi, rateLimited(60));
+
+  await openInterventionsTab(page);
+  await selectAllPending(page);
+  const modal = await applyOutcome(page, "Não aceita");
+
+  await expect(modal.getByText(WAITING)).toBeVisible();
+  await modal.getByRole("button", { name: "Cancelar" }).click();
+
+  // the report comes now, not a minute later, and nothing is resent
+  await expect(
+    modal.getByText("Aplicados: 1 | Ignorados: 2 | Erros: 0"),
+  ).toBeVisible();
+  await modal.getByText("Ignorados (2)").click();
+  await expect(modal.getByText("Cancelada")).toHaveCount(2);
+  expect(requested).toEqual(["301", "302"]);
+});
+
+test("the single outcome fails at once on the request limit", async ({
+  page,
+  mockApi,
+}) => {
+  const requested = mockRefusedIntervention(mockApi, rateLimited(60));
+
+  await openInterventionsTab(page);
+  await page
+    .locator(".ant-table-row", { hasText: "Omeprazol 20mg" })
+    .locator(".gtm-bt-tab-interv-status")
+    .click();
+  await page.getByRole("menuitem", { name: "Não aceita", exact: true }).click();
+
+  // one click, one request: the user gets the message instead of a wait
+  await expect(
+    page.getByText(
+      "Muitas requisições em pouco tempo. Aguarde alguns segundos e tente novamente.",
+    ),
+  ).toBeVisible();
+  expect(requested).toEqual(["302"]);
+});

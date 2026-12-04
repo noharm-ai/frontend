@@ -114,8 +114,8 @@ instance.interceptors.request.use(async (config) => {
 
 /**
  * Rate limit (HTTP 429): the API limits the requests per user per minute.
- * Requests marked with `waitOnRateLimit` wait and are resent; the others fail
- * with the API's message.
+ * Requests whose caller asks for `waitOnRateLimit` wait and are resent; the
+ * others fail with the API's message.
  */
 installRateLimitRetry(instance);
 
@@ -624,11 +624,12 @@ api.prescription.startEvaluation = (params) =>
     ...setHeaders(),
   });
 
-// sent once per prescription by the multiple check: waits on the rate limit
-api.prescription.setStatus = (params) =>
+// `config`: the multiple check sends it once per prescription and asks to
+// wait on the rate limit (waitOnRateLimit, see services/rateLimit.ts)
+api.prescription.setStatus = (params, config = {}) =>
   instance.post(`/prescriptions/status`, params, {
     ...setHeaders(),
-    waitOnRateLimit: true,
+    ...config,
   });
 
 api.prescription.review = (params) =>
@@ -1063,18 +1064,19 @@ api.navigation.createDischargeSummary = (params = {}) => {
  * Intervention
  */
 api.intervention = {};
-// both sent once per intervention by the multiple outcome: wait on the rate limit
-api.intervention.getOutcomeData = (params) =>
+// `config`: the multiple outcome sends both once per intervention and asks to
+// wait on the rate limit (waitOnRateLimit); the single outcome fails at once
+api.intervention.getOutcomeData = (params, config = {}) =>
   instance.get(`/intervention/outcome-data`, {
     params,
     ...setHeaders(),
-    waitOnRateLimit: true,
+    ...config,
   });
 
-api.intervention.setOutcome = (params = {}) => {
+api.intervention.setOutcome = (params = {}, config = {}) => {
   return instance.post(`/intervention/set-outcome`, params, {
     ...setHeaders(),
-    waitOnRateLimit: true,
+    ...config,
   });
 };
 

@@ -30,18 +30,26 @@ export default function MultipleCheck({ open, setOpen }) {
   const [checkStatus, setCheckStatus] = useState("idle");
   const [checkErrorMessage, setCheckErrorMessage] = useState([]);
   const [progressPercentage, setProgressPercentage] = useState(0);
+  // seconds of the wait on the request limit in course, null when not waiting
+  const [waitSeconds, setWaitSeconds] = useState(null);
 
   // each run owns a token; closing the modal or unmounting bumps it, so a
   // run that no longer holds the current token is cancelled for good and can
   // never be revived by a newer run
   const runRef = useRef(0);
+  // ends the run's wait on the request limit (never a request already sent)
+  const waitAbortRef = useRef(null);
 
   useEffect(() => {
-    if (!open) runRef.current += 1;
+    if (!open) {
+      runRef.current += 1;
+      waitAbortRef.current?.abort();
+    }
   }, [open]);
   useEffect(
     () => () => {
       runRef.current += 1;
+      waitAbortRef.current?.abort();
     },
     [],
   );
@@ -50,6 +58,7 @@ export default function MultipleCheck({ open, setOpen }) {
     setCheckStatus("idle");
     setProgressPercentage(0);
     setCheckErrorMessage([]);
+    setWaitSeconds(null);
   };
 
   const columns = [
@@ -139,6 +148,8 @@ export default function MultipleCheck({ open, setOpen }) {
     const checkedPrescriptions = [];
     let stopReason = null; // "session" | "network" | "rateLimit"
     let processed = 0;
+    const waitAbort = new AbortController();
+    waitAbortRef.current = waitAbort;
 
     for (let i = 0; i < list.length; i++) {
       // stop when the modal was closed or the session is gone
@@ -153,8 +164,16 @@ export default function MultipleCheck({ open, setOpen }) {
       const response = await dispatch(
         fastCheckPrescription({
           idPrescription,
+          rateLimit: {
+            rateLimitSignal: waitAbort.signal,
+            onRateLimitWait: (seconds) => {
+              if (!isCancelled()) setWaitSeconds(seconds);
+            },
+          },
         }),
       );
+
+      if (!isCancelled()) setWaitSeconds(null);
 
       // the request in flight when the modal closed still counts if it worked
       if (response.payload?.status === "success") {
@@ -168,6 +187,13 @@ export default function MultipleCheck({ open, setOpen }) {
       // 401 or a failed refresh: the autoRefreshToken middleware then answers
       // with a non-thunk result (no `meta`) instead of the thunk's own
       if (!response.meta || response.payload?.httpStatus === 401) {
+        stopReason = "session";
+        break;
+      }
+
+      // the user left during a wait on the request limit: the api client
+      // does not resend for a session that is gone
+      if (response.payload?.cancelled) {
         stopReason = "session";
         break;
       }
@@ -272,9 +298,11 @@ export default function MultipleCheck({ open, setOpen }) {
           ? t("actions.close")
           : t("actions.cancel")
       }
-      confirmLoading={checkStatus === "loading"}
       okButtonProps={{
         disabled: checkStatus === "succeeded" || checkStatus === "error",
+        // not `confirmLoading`: the modal then ignores the cancel button, and
+        // a run (above all one waiting on the request limit) must be stoppable
+        loading: checkStatus === "loading",
         icon: <CheckOutlined />,
       }}
       maskClosable={false}
@@ -351,6 +379,16 @@ export default function MultipleCheck({ open, setOpen }) {
                 ? "Efetuando checagem..."
                 : "Checagem finalizada com sucesso"}
             </Heading>
+            {checkStatus === "loading" && waitSeconds !== null && (
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginTop: "15px" }}
+                title={t("messages.rateLimitWaiting", {
+                  seconds: Math.ceil(waitSeconds),
+                })}
+              />
+            )}
           </div>
         </>
       )}

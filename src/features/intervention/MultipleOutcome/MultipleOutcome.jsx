@@ -10,7 +10,7 @@ import { ModalFooter } from "styles/Utils.style";
 import {
   reset,
   setStage,
-  requestCancel,
+  cancelMultipleOutcomeThunk,
   runMultipleOutcomeThunk,
 } from "./MultipleOutcomeSlice";
 import { ConfirmStep } from "./ConfirmStep";
@@ -59,7 +59,7 @@ export function MultipleOutcome() {
 
   const onCancel = () => {
     if (stage === "processing") {
-      dispatch(requestCancel());
+      dispatch(cancelMultipleOutcomeThunk());
       return;
     }
 
@@ -91,7 +91,7 @@ export function MultipleOutcome() {
             danger
             disabled={cancelRequested}
             loading={cancelRequested}
-            onClick={() => dispatch(requestCancel())}
+            onClick={() => dispatch(cancelMultipleOutcomeThunk())}
           >
             {t("actions.cancel")}
           </Button>

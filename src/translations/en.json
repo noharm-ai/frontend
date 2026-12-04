@@ -794,7 +794,8 @@
 
   "messages": {
     "protocolDescriptionUnavailable": "The description of this protocol is not available.",
-    "draftApplied": "Draft applied"
+    "draftApplied": "Draft applied",
+    "rateLimitWaiting": "Request limit reached. The operation resumes by itself in about {{seconds}} second(s)."
   },
 
   "actions": {
@@ -883,7 +884,8 @@
     "reasonClosed": "Already has an outcome",
     "reasonArchived": "Archived",
     "reasonUser": "Skipped by user",
-    "reasonCanceled": "Canceled"
+    "reasonCanceled": "Canceled",
+    "reasonRateLimit": "Request limit reached"
   },
 
   "roles": {
