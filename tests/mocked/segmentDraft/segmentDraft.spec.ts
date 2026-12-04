@@ -555,6 +555,45 @@ test("removing a segment leaves its departments without one", async ({
   expect(body.note).toBeNull();
 });
 
+test("adding back a removed segment brings that segment back, not a new one", async ({
+  page,
+  mockApi,
+}) => {
+  // a current segment named like the catalog, with the spaces and case a
+  // name typed in the admin may have
+  mockApi.override("POST /public/segment-draft/load", {
+    json: link({
+      segments: [{ ...SEGMENTS[0], name: " adulto " }, SEGMENTS[1]],
+    }),
+  });
+  mockApi.override("POST /public/segment-draft/save", { json: saved() });
+
+  await openSegments(page);
+
+  await page.getByRole("button", { name: "Remover o segmento adulto" }).click();
+  await page.getByRole("button", { name: "Remover", exact: true }).click();
+  await expect(segmentItem(page, "s1")).toHaveCount(0);
+
+  // the catalog offers it again: a removed segment is never deleted, so a
+  // new "Adulto" would leave the hospital with two
+  await addButton(page, "Adulto").click();
+  await expect(segmentItem(page, "s1")).toContainText("adulto");
+  await expect(addButton(page, "Adulto")).toHaveCount(0);
+  await pickRowSegment(page, row(page, 10), "adulto");
+
+  await send(page);
+  await expectSent(page);
+
+  const [body] = posted(mockApi);
+  expect(body.segments).toEqual([
+    { key: "s2", id: 2, name: "Pediatria" },
+    // trimmed, as every name the page sends: the backend keeps the
+    // segment's own name when only spaces differ
+    { key: "s1", id: 1, name: "adulto" },
+  ]);
+  expect(body.assignments).toEqual(assignments({ 10: "s1", 12: "s2" }));
+});
+
 test("a newer draft saved by someone else asks for a reload", async ({
   page,
   mockApi,

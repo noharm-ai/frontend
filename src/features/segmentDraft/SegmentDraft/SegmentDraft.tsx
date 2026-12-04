@@ -504,7 +504,11 @@ export function SegmentDraft() {
             filter={segmentFilter}
             available={availableSegments(draft, catalog)}
             onFilter={setSegmentFilter}
-            onAdd={(name) => update((state) => addSegment(state, name).state)}
+            onAdd={(name) =>
+              update(
+                (state) => addSegment(state, name, link?.segments ?? []).state,
+              )
+            }
             onRemove={(key) => {
               update((state) => removeSegment(state, key));
               if (segmentFilter === key) setSegmentFilter(FILTER_ALL);

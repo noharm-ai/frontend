@@ -87,8 +87,9 @@ export interface IDraftState {
   // department key -> segment key (null: no segment)
   assignments: Record<string, string | null>;
   note: string;
-  // keys of segments removed in this page: never handed out again, so
-  // anything still holding one (a bulk target) cannot land in a new segment
+  // keys of segments removed in this page: never handed out to a new
+  // segment, so anything still holding one (a bulk target) cannot land in
+  // it; only the same segment, brought back (addSegment), takes its key again
   retiredKeys?: string[];
 }
 
@@ -113,6 +114,10 @@ export const departmentKey = (department: IDepartmentRef) =>
 
 /** The key that stands for an existing segment of the current configuration. */
 const existingKey = (id: number) => `s${id}`;
+
+/** A segment name as the backend compares names: no extra spaces, any case. */
+const folded = (name: string) =>
+  name.trim().split(/\s+/).join(" ").toLocaleLowerCase();
 
 /**
  * Where the page starts: the pending draft when there is one, else the
@@ -232,11 +237,9 @@ export function validateSegmentName(
   if (!trimmed) return "empty";
   if (trimmed.length > MAX_NAME_LENGTH) return "tooLong";
 
-  const lower = trimmed.toLocaleLowerCase();
   const taken = state.segments.some(
     (segment) =>
-      segment.key !== exceptKey &&
-      segment.name.trim().toLocaleLowerCase() === lower,
+      segment.key !== exceptKey && folded(segment.name) === folded(trimmed),
   );
 
   return taken ? "duplicate" : null;
@@ -258,8 +261,7 @@ export function nextSegmentKey(state: IDraftState): string {
   return `n${n}`;
 }
 
-const sameName = (a: string, b: string) =>
-  a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+const sameName = (a: string, b: string) => folded(a) === folded(b);
 
 /** The segments of the catalog the draft does not have yet, in its order. */
 export function availableSegments(
@@ -290,11 +292,40 @@ export function optionalSegmentsInUse(
     .map((entry) => entry.name);
 }
 
-/** Adds a segment of the catalog (one of availableSegments). */
+/**
+ * Adds a segment of the catalog (one of availableSegments). When the schema
+ * has a segment of that name the draft left out (`current`: the segments of
+ * the link), that segment comes back, under its own name, instead of a new
+ * one: a removed segment is never deleted, so a new one would leave the
+ * schema with two of that name, and the backend refuses it.
+ */
 export function addSegment(
   state: IDraftState,
   name: string,
+  current: ICurrentSegment[] = [],
 ): { state: IDraftState; key: string } {
+  const inDraft = new Set(state.segments.map((segment) => segment.id));
+  const removed = current.find(
+    (segment) => !inDraft.has(segment.id) && sameName(segment.name, name),
+  );
+
+  if (removed) {
+    const own = existingKey(removed.id);
+    const taken = state.segments.some((segment) => segment.key === own);
+    const key = taken ? nextSegmentKey(state) : own;
+
+    return {
+      key,
+      state: {
+        ...state,
+        segments: [
+          ...state.segments,
+          { key, id: removed.id, name: removed.name },
+        ],
+      },
+    };
+  }
+
   const key = nextSegmentKey(state);
 
   return {
