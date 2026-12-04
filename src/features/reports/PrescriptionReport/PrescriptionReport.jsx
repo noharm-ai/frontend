@@ -16,12 +16,12 @@ import {
   InfoStatsRow,
 } from "styles/Report.style";
 import Filter from "./Filter/Filter";
-import ChartPrescriptionDay from "./Charts/ChartPrescriptionDay";
-import ChartResponsibles from "./Charts/ChartResponsibles";
-import ChartDepartments from "./Charts/ChartDepartments";
-import ChartSegments from "./Charts/ChartSegments";
-import ChartScores from "./Charts/ChartScores";
-import ChartAgeRange from "./Charts/ChartAgeRange";
+import { ChartPrescriptionDay } from "./Charts/ChartPrescriptionDay/ChartPrescriptionDay";
+import { ChartResponsibles } from "./Charts/ChartResponsibles/ChartResponsibles";
+import { ChartDepartments } from "./Charts/ChartDepartments/ChartDepartments";
+import { ChartSegments } from "./Charts/ChartSegments/ChartSegments";
+import { ChartScores } from "./Charts/ChartScores/ChartScores";
+import { ChartAgeRange } from "./Charts/ChartAgeRange/ChartAgeRange";
 import { NoHarmLogoHorizontal as Brand } from "assets/NoHarmLogoHorizontal";
 import { filtersToDescription } from "utils/report";
 import { ReportHelpModal } from "../ReportHelpModal/ReportHelpModal";
@@ -85,7 +85,10 @@ export default function PrescriptionReport() {
     <>
       <PageHeader>
         <div>
-          <h1 className="page-header-title" data-kb="reports.prescription.title">
+          <h1
+            className="page-header-title"
+            data-kb="reports.prescription.title"
+          >
             Relatório: Prescrições{" "}
             <Tooltip title="Informações sobre este relatório">
               <Button

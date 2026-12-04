@@ -1,9 +1,13 @@
-import React from "react";
+import type { EChartsOption } from "echarts";
+import type { PrescriptionChartProps } from "../../prescriptionReportTypes";
 
 import { EChartBase } from "components/EChartBase";
 
-export default function ChartPrescriptionDay({ reportData, isLoading }) {
-  const chartOptions = {
+export function ChartPrescriptionDay({
+  reportData,
+  isLoading,
+}: PrescriptionChartProps) {
+  const chartOptions: EChartsOption = {
     tooltip: {
       trigger: "axis",
       axisPointer: {
@@ -78,6 +82,9 @@ export default function ChartPrescriptionDay({ reportData, isLoading }) {
       option={chartOptions}
       style={{ height: "40vh", minHeight: "500px" }}
       loading={isLoading}
+      settings={undefined}
+      theme={undefined}
+      onClick={undefined}
     />
   );
 }
