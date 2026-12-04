@@ -1,8 +1,5 @@
-import type { Page } from "@playwright/test";
-
 import { test, expect } from "../support/mockApi";
-import type { MockApi } from "../support/mockApi";
-import { loadFixture } from "../support/defaultHandlers";
+import { openBulkCheck, statusCalls, STATUS } from "../support/multipleCheck";
 
 /**
  * Bulk check ("Checar paciente" on the multiple selection menu,
@@ -15,37 +12,6 @@ import { loadFixture } from "../support/defaultHandlers";
  */
 const ROWS = 8;
 const OK_BEFORE_EXPIRY = 2;
-const STATUS = "POST /prescriptions/status";
-const STATUS_PATH = "/prescriptions/status";
-
-async function openBulkCheck(page: Page, mockApi: MockApi) {
-  const fixture = loadFixture<{ data: Record<string, unknown>[] }>(
-    "prescriptions/list.json",
-  );
-  const [base] = fixture.data;
-  fixture.data = Array.from({ length: ROWS }, (_, i) => ({
-    ...base,
-    idPrescription: 1000 + i,
-    admissionNumber: 9000 + i,
-    idPatient: 900 + i,
-    namePatient: `Paciente Teste ${i}`,
-  }));
-  mockApi.override("POST /prescriptions", { json: fixture });
-
-  await page.goto("/priorizacao/pacientes");
-  await expect(
-    page.getByRole("button", { name: `Pacientes pendentes ${ROWS}` }),
-  ).toBeVisible();
-
-  await page.getByRole("button", { name: "Ativar seleção múltipla" }).click();
-  await page.locator("thead").getByRole("button", { name: "border" }).click();
-  await page.getByRole("button", { name: "ellipsis" }).click();
-  await page.getByRole("menuitem", { name: "Checar paciente" }).click();
-  await page.getByRole("button", { name: "Checar selecionados" }).click();
-}
-
-const statusCalls = (mockApi: MockApi) =>
-  mockApi.requests.filter((r) => r.path === STATUS_PATH).length;
 
 test("stops the bulk check when the session expires", async ({
   page,
@@ -69,7 +35,7 @@ test("stops the bulk check when the session expires", async ({
     json: { status: "error", message: "Token has expired" },
   });
 
-  await openBulkCheck(page, mockApi);
+  await openBulkCheck(page, mockApi, ROWS);
 
   await expect(
     page.getByText("Sessão expirada. 6 prescrição(ões) não foram checadas."),
@@ -96,7 +62,7 @@ test("a network error stops the run without claiming the session expired", async
     return route.abort("failed");
   });
 
-  await openBulkCheck(page, mockApi);
+  await openBulkCheck(page, mockApi, ROWS);
 
   await expect(
     page.getByText("Falha de conexão. 6 prescrição(ões) não foram checadas."),
