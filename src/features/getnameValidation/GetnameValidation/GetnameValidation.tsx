@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
 import { Alert, Tag } from "antd";
 import {
   CheckCircleFilled,
@@ -16,6 +15,7 @@ import {
 } from "@ant-design/icons";
 
 import api from "services/api";
+import { useLinkToken } from "hooks/useLinkToken";
 import Button from "components/Button";
 
 import {
@@ -101,9 +101,13 @@ const STATUS_ICONS: Record<string, React.ReactNode> = {
 
 export function GetnameValidation() {
   const { t, i18n } = useTranslation();
-  const { token } = useParams();
+  const addressToken = useLinkToken();
+  // the page belongs to the link it was opened with: the plan it shows and
+  // the receipt it saves go with that token, whatever the address says later
+  const [token] = useState(addressToken);
 
-  const [phase, setPhase] = useState<Phase>("loading");
+  // an address with no token is a link copied by half: nothing to load
+  const [phase, setPhase] = useState<Phase>(token ? "loading" : "invalid");
   const [plan, setPlan] = useState<IValidationPlan | null>(null);
   const [checks, setChecks] = useState<ICheck[]>([]);
   const [running, setRunning] = useState<CheckId | null>(null);
@@ -116,12 +120,22 @@ export function GetnameValidation() {
   // the getname was opened in a tab of its own (guided step of "unreachable")
   const [opened, setOpened] = useState(false);
 
+  // another link pasted in this tab changes only the fragment: open it as a
+  // page of its own
+  useEffect(() => {
+    if (addressToken && addressToken !== token) window.location.reload();
+  }, [addressToken, token]);
+
   useEffect(() => {
     if (!token) return;
+
+    // an answer that arrives after the page moved on is ignored
+    let current = true;
 
     api.getnameValidation
       .getPlan(token)
       .then((response: any) => {
+        if (!current) return;
         const data: IValidationPlan = response.data.data;
 
         setPlan(data);
@@ -131,8 +145,12 @@ export function GetnameValidation() {
       .catch(() => {
         // an unknown link comes back as valid:false; only a transport or
         // server fault lands here
-        setPhase("error");
+        if (current) setPhase("error");
       });
+
+    return () => {
+      current = false;
+    };
   }, [token]);
 
   const save = useCallback(

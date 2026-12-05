@@ -147,6 +147,7 @@ tests/
     regulation/  culture/  password/  switchSchema/  scenarios/
     memory/  supportCenter/  knowledgeBase/  news/
     summary/  drugs/  search/  admin/  helpText/  getnameValidation/
+    segmentDraft/
 ```
 
 Tests run in Chromium only. Firefox/WebKit are commented out in `playwright.config.ts`.

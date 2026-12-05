@@ -1792,6 +1792,138 @@
       }
     }
   },
+  "segmentDraft": {
+    "pageTitle": "Configuração de segmentos",
+    "subtitle": "Organize os setores do hospital em segmentos e envie para a equipe NoHarm revisar. O link vale para um único envio.",
+    "loading": "Carregando o link de configuração...",
+    "steps": {
+      "explanation": "O que é um segmento",
+      "segments": "Organize os setores"
+    },
+    "hospital": "Hospital",
+    "expiresAt": "Link válido até",
+    "draftNotice": {
+      "resumed": "Você está continuando o rascunho enviado em {{date}}."
+    },
+    "explanation": {
+      "title": "O que é um segmento?",
+      "what": "Na NoHarm, um segmento agrupa setores que atendem pacientes com perfil clínico parecido. Todo hospital começa com dois: Adulto e Pediátrico. Se fizer sentido para o seu hospital, você pode adicionar Quimioterápico, Ambulatorial, Adulto Crítico ou Neonatologia.",
+      "references": "Cada segmento tem as suas próprias referências: as doses e frequências habituais de cada medicamento (aprendidas com o histórico de prescrições dos setores do segmento), as doses máximas, os atributos dos medicamentos e as faixas de referência dos exames. Os farmacêuticos também filtram as listas de prescrições por segmento.",
+      "howTo": "Como organizar os setores",
+      "continue": "Entendi, ir para os segmentos",
+      "rules": [
+        "Junte no mesmo segmento os setores em que os medicamentos são usados da mesma forma, e separe os que não são.",
+        "Adultos e crianças não ficam no mesmo segmento. Se um setor atende adultos e crianças, coloque-o no segmento Pediátrico: é mais seguro para os alertas de dose.",
+        "Cada setor fica em um único segmento.",
+        "Deixe sem segmento apenas os setores que não prescrevem (por exemplo, os administrativos)."
+      ]
+    },
+    "progress": "{{assigned}} de {{total}} setores com segmento",
+    "segments": {
+      "title": "Segmentos",
+      "hint": "Clique em um segmento para ver apenas os setores dele.",
+      "all": "Todos os setores",
+      "none": "Sem segmento",
+      "empty": "Nenhum segmento no rascunho. Adicione um abaixo.",
+      "addTitle": "Adicionar segmento",
+      "addLabel": "Adicionar o segmento {{name}}",
+      "optional": "opcional",
+      "removeLabel": "Remover o segmento {{name}}",
+      "cancel": "Cancelar",
+      "remove": "Remover",
+      "removeConfirm": "Remover o segmento {{name}}?",
+      "removeConfirmDepartments_one": "{{count}} setor ficará sem segmento.",
+      "removeConfirmDepartments_other": "{{count}} setores ficarão sem segmento.",
+      "removeConfirmEmpty": "Nenhum setor está neste segmento.",
+      "optionalWarning": {
+        "title_one": "Você incluiu o segmento {{names}}",
+        "title_other": "Você incluiu os segmentos {{names}}",
+        "description": "Segmentos específicos ajudam a separar perfis de pacientes diferentes. Recomendamos, porém, que esses segmentos reúnam setores com um bom volume de pacientes e histórico de prescrições, para que a ferramenta tenha dados suficientes para gerar escores mais confiáveis."
+      }
+    },
+    "departments": {
+      "title": "Setores",
+      "search": "Buscar setor por nome ou código",
+      "filterSegment": "Filtrar por segmento",
+      "filterHospital": "Filtrar por hospital",
+      "allSegments": "Todos os segmentos",
+      "allHospitals": "Todos os hospitais",
+      "showing": "Mostrando {{shown}} de {{total}} setores",
+      "segmentOf": "Segmento de {{name}}",
+      "empty": "Nenhum setor encontrado com estes filtros.",
+      "noDepartments": "Nenhum setor deste hospital está cadastrado na NoHarm.",
+      "details": "Código {{code}} · {{hospital}}",
+      "columns": {
+        "code": "Código",
+        "name": "Setor",
+        "hospital": "Hospital",
+        "segment": "Segmento"
+      }
+    },
+    "bulk": {
+      "label": "Ações para os setores selecionados",
+      "selected_one": "{{count}} selecionado",
+      "selected_other": "{{count}} selecionados",
+      "choose": "Atribuir a...",
+      "noSegments": "Crie um segmento primeiro",
+      "assign": "Atribuir",
+      "unassign": "Remover do segmento",
+      "clear": "Limpar seleção"
+    },
+    "note": {
+      "label": "Observações para a equipe NoHarm",
+      "hint": "Opcional. Conte dúvidas, setores que você não soube onde colocar ou qualquer coisa que ajude na revisão.",
+      "placeholder": "Ex.: o setor Hemodiálise atende adultos e crianças."
+    },
+    "save": {
+      "button": "Enviar para a NoHarm",
+      "saving": "Enviando...",
+      "unsaved": "Alterações ainda não enviadas",
+      "savedAt": "Rascunho enviado em {{date}}",
+      "never": "Ainda não enviado",
+      "confirm": {
+        "title": "Enviar o rascunho para a equipe NoHarm?",
+        "description": "O link vale para um único envio: depois dele, para mudar algo, peça um novo link à equipe NoHarm.",
+        "unassigned_one": "{{count}} setor está sem segmento.",
+        "unassigned_other": "{{count}} setores estão sem segmento.",
+        "ok": "Enviar",
+        "cancel": "Continuar editando"
+      }
+    },
+    "sent": {
+      "title": "Rascunho enviado",
+      "description": "Recebemos o rascunho em {{date}}. A equipe NoHarm vai revisar a proposta antes de aplicá-la: nada muda na NoHarm até lá.",
+      "descriptionNoDate": "Recebemos o rascunho. A equipe NoHarm vai revisar a proposta antes de aplicá-la: nada muda na NoHarm até lá.",
+      "linkSpent": "Este link não funciona mais. Para mudar algo, peça um novo link à equipe NoHarm: ele abre o rascunho enviado."
+    },
+    "saveError": {
+      "invalid": "O rascunho não foi aceito",
+      "local": "Confira os segmentos do rascunho: cada um pode aparecer uma vez só.",
+      "localNamed": "Confira o(s) segmento(s) {{names}}: cada nome pode aparecer uma vez só no rascunho.",
+      "generic": "Não foi possível enviar o rascunho. Verifique a conexão com a internet e tente novamente.",
+      "uncertain": {
+        "title": "Não sabemos se o rascunho chegou",
+        "description": "O envio ficou sem resposta e não foi possível consultar o link. Verifique a conexão e recarregue a página antes de enviar de novo: se o rascunho chegou, a página vai dizer que o link já foi usado."
+      },
+      "conflict": {
+        "title": "Há um rascunho mais recente",
+        "description": "O rascunho deste hospital mudou depois que você abriu esta página (outro envio, ou a equipe NoHarm já o revisou). Recarregue a página para continuar a partir da versão mais recente. As alterações que você fez aqui serão perdidas.",
+        "reload": "Recarregar página"
+      }
+    },
+    "invalid": {
+      "title": "Link de configuração inválido",
+      "unknown": "Este link não é válido. Confira se o endereço foi copiado por inteiro ou peça um novo link à equipe NoHarm.",
+      "expired": "Este link expirou. Peça um novo link à equipe NoHarm: o último rascunho enviado não se perde.",
+      "exhausted": "Este link já foi usado: o rascunho foi enviado para a equipe NoHarm. Para mudar algo, peça um novo link à equipe NoHarm: ele abre o rascunho enviado.",
+      "revoked": "Este link foi substituído por um mais novo ou cancelado pela equipe NoHarm. Use o link mais recente que recebeu ou peça um novo: o último rascunho enviado não se perde.",
+      "lostChanges": "As alterações desta página não foram enviadas."
+    },
+    "loadError": {
+      "title": "Não foi possível carregar o link",
+      "description": "Ocorreu um erro ao consultar a NoHarm. Verifique a conexão com a internet e recarregue a página."
+    }
+  },
   "trainingPlayer": {
     "previous": "Anterior",
     "next": "Próximo",

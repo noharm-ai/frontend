@@ -1,5 +1,5 @@
 /**
- * The getname test of the public validation page (/validar-getname/:token).
+ * The getname test of the public validation page (/validar-getname#<token>).
  *
  * The getname usually lives inside the hospital's network, so the only place
  * that can tell whether the names will show up is the browser of someone
