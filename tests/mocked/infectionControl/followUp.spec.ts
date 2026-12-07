@@ -4303,6 +4303,7 @@ test.describe("worklist", () => {
     await expect(page.locator("#awareLevels")).toBeDisabled();
     await expect(page.locator("#pendingTypes")).toBeDisabled();
     await expect(page.locator("#nonConforming")).toBeDisabled();
+    await expect(page.locator("#activeCourse")).toBeDisabled();
     // a review date can still be overdue
     await expect(page.locator("#overdueReview")).toBeEnabled();
   });
@@ -4320,6 +4321,7 @@ test.describe("worklist", () => {
     await openMoreFilters(page);
     await pickOption(page, "#pendingTypes", "Antimicrobiano sem avaliação");
     await page.locator("#nonConforming").click();
+    await page.locator("#activeCourse").click();
 
     // then only the closed ones: the reason is disabled, and not sent
     await toggleStatus(page, "Encerrado");
@@ -4332,6 +4334,7 @@ test.describe("worklist", () => {
         status: [3],
         pendingTypes: [],
         nonConforming: false,
+        activeCourse: false,
         antimicrobials: [],
         awareLevels: [],
       });
@@ -4449,8 +4452,9 @@ test.describe("worklist", () => {
       page.getByRole("radio", { name: "Qualquer linha (OU)" }),
     ).toBeChecked();
 
-    // AWaRe and non-conformity
+    // AWaRe, an antimicrobial in active use and non-conformity
     await pickOption(page, "#awareLevels", "Reserva");
+    await page.locator("#activeCourse").click();
     await page.locator("#nonConforming").click();
 
     await page.locator(".gtm-btn-search").click();
@@ -4476,6 +4480,7 @@ test.describe("worklist", () => {
         ],
         antimicrobialsMatchAll: false,
         awareLevels: [3],
+        activeCourse: true,
         nonConforming: true,
       });
     // the chosen antimicrobial keeps its name
@@ -4519,6 +4524,7 @@ test.describe("worklist", () => {
       .toMatchObject({
         antimicrobials: [],
         awareLevels: [],
+        activeCourse: false,
         nonConforming: false,
       });
   });
@@ -5085,7 +5091,8 @@ test.describe("next pending", () => {
     const search =
       "idSegment=1&idDepartment=10,20&pendingTypes=2&awareLevels=3" +
       `&antimicrobials=${encodeURIComponent(JSON.stringify(antimicrobials))}` +
-      "&antimicrobialsMatchAll=1&overdueReview=1&nonConforming=1";
+      "&antimicrobialsMatchAll=1&overdueReview=1&nonConforming=1" +
+      "&activeCourse=1";
 
     await page.goto(`${PAGE_URL}?${search}`);
     await pickMoreAction(page, NEXT);
@@ -5101,6 +5108,7 @@ test.describe("next pending", () => {
       antimicrobialsMatchAll: true,
       awareLevels: [3],
       nonConforming: true,
+      activeCourse: true,
     });
     // and takes them along to the next one
     await expect(page).toHaveURL(

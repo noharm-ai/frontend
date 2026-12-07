@@ -2702,6 +2702,8 @@
         "treatmentDayTo": "até",
         "treatmentDayHint": "Dia de tratamento do antimicrobiano desta linha (D1 são as primeiras 24 horas): amoxicilina em D1 traz quem começou amoxicilina nas últimas 24 horas",
         "nonConforming": "Somente com avaliação não conforme vigente",
+        "activeCourse": "Somente com antimicrobiano em uso ativo",
+        "activeCourseHint": "Deixa de fora os pacientes cujo antimicrobiano já terminou e que seguem pendentes apenas pela tolerância de 36 horas para uma nova prescrição. Considera qualquer antimicrobiano que exija revisão.",
         "includeNotRequired": "Incluir pacientes sem revisão obrigatória",
         "groups": {
           "antimicrobials": "Antimicrobianos",

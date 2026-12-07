@@ -111,6 +111,10 @@ export interface IInfectionControlListFilters {
   awareLevels: number[];
   // admissions with an evaluation in force judged non conforming
   nonConforming: boolean;
+  // admissions with an antimicrobial still prescribed, whichever it is, that
+  // needs review: leaves out the ones whose last order ended and are only kept
+  // for the 36h gap tolerance
+  activeCourse: boolean;
   // also the admissions running only antimicrobials that need no review
   // (the review exceptions), hidden otherwise
   includeNotRequired: boolean;
@@ -133,6 +137,7 @@ export const DEFAULT_FILTERS: IInfectionControlListFilters = {
   antimicrobialsMatchAll: false,
   awareLevels: [],
   nonConforming: false,
+  activeCourse: false,
   includeNotRequired: false,
   closedDays: 30,
 };
@@ -160,6 +165,7 @@ export const filtersToRequest = (filters: IInfectionControlListFilters) => {
     awareLevels: closedOnly ? [] : filters.awareLevels,
     pendingTypes: closedOnly ? [] : filters.pendingTypes,
     nonConforming: closedOnly ? false : filters.nonConforming,
+    activeCourse: closedOnly ? false : filters.activeCourse,
     antimicrobials: (closedOnly ? [] : filters.antimicrobials)
       .filter((criterion) => !isEmptyCriterion(criterion))
       .map(({ type, drugs, substances, treatmentDays }) => ({
@@ -200,6 +206,7 @@ export const filtersToSearch = (filters: IInfectionControlListFilters) => {
   }
   if (filters.overdueReview) params.set("overdueReview", "1");
   if (filters.nonConforming) params.set("nonConforming", "1");
+  if (request.activeCourse) params.set("activeCourse", "1");
   if (filters.includeNotRequired) params.set("includeNotRequired", "1");
 
   return params.toString();
@@ -267,6 +274,7 @@ export const filtersFromSearch = (
     antimicrobialsMatchAll: params.get("antimicrobialsMatchAll") === "1",
     awareLevels: numbers("awareLevels"),
     nonConforming: params.get("nonConforming") === "1",
+    activeCourse: params.get("activeCourse") === "1",
     includeNotRequired: params.get("includeNotRequired") === "1",
   };
 };
