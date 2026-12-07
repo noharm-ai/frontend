@@ -173,11 +173,13 @@ const forgotPassword = (email) => {
 const getGetnameToken = () =>
   instance.get(`names/auth-token`, { ...setHeaders() });
 
+api.names = {};
+
 /**
  * Key of the encrypted patient names cache (utils/patientCache). The names
  * wait for it, so it has the timeout of a name lookup.
  */
-const getPatientNamesCacheKey = () =>
+api.names.getCacheKey = () =>
   instance.get(`names/cache-key`, { ...setHeaders(), timeout: 8000 });
 
 /**
@@ -1297,7 +1299,6 @@ const methods = {
   refreshToken,
   getAuthProvider,
   getGetnameToken,
-  getPatientNamesCacheKey,
   searchNames,
   getSegments,
   getPrescriptions,

@@ -140,7 +140,7 @@ function askSiblings(session: string): Promise<CacheKey | null> {
 }
 
 async function askBackend(): Promise<CacheKey> {
-  const { data } = await api.getPatientNamesCacheKey();
+  const { data } = await api.names.getCacheKey();
 
   if (!isCacheKey(data?.data)) {
     throw new Error("invalid patient cache key");
