@@ -1,8 +1,7 @@
 import api from "services/api";
-import { tokenDecode } from "utils/index";
 import * as patientCache from "utils/patientCache";
 import type { CacheKey } from "utils/patientCacheVault";
-import { getStorageItem } from "utils/storage";
+import { currentSession } from "utils/session";
 
 /**
  * The key of the encrypted patient names cache (utils/patientCache), as this
@@ -13,6 +12,10 @@ import { getStorageItem } from "utils/storage";
  * so it reaches them without touching the disk and without a request. Only a
  * session with no tab holding the key (the browser was reopened, the only tab
  * was reloaded) asks the backend.
+ *
+ * The tabs also tell each other when the session ends (`lock`: names and key
+ * leave every tab's memory) and when one starts (`session`: the tabs of
+ * another session drop theirs, and all of them open the cache again).
  */
 
 type Held = {
@@ -24,14 +27,22 @@ type Held = {
 type Message =
   | { type: "key-request"; id: string; session: string }
   | { type: "key-response"; id: string; session: string; key: CacheKey }
-  | { type: "lock" };
+  | { type: "lock" }
+  | { type: "session"; session: string };
 
 const CHANNEL_NAME = "noharm-patient-cache";
 // How long the open tabs have to answer before the backend is asked. A tab
 // that has the key answers within a few milliseconds.
 const SIBLINGS_TIMEOUT = 150;
+// A tab told of a login waits for the new tokens to show in its storage.
+const SESSION_WAIT = 50;
+const SESSION_TRIES = 20;
 
 let held: Held | null = null;
+// The session the names this tab has in memory belong to.
+let known: string | null = null;
+// Opens the cache of the session, as the app does it (services/hospital).
+let reopen: (() => void) | null = null;
 const waiting = new Map<string, (key: CacheKey) => void>();
 
 const channel =
@@ -39,18 +50,20 @@ const channel =
     ? new BroadcastChannel(CHANNEL_NAME)
     : null;
 
-// The user and schema of the token in use. Every tab shares the tokens, so a
-// login or a schema switch made in one tab changes the session of them all.
-function currentSession(): string | null {
-  const ac1 = getStorageItem("ac1");
-  const ac2 = getStorageItem("ac2");
-  if (!ac1 || !ac2) return null;
+// Forgets, in this tab, the key and the names of the session it was in.
+function forget(): void {
+  held = null;
+  known = null;
+  patientCache.lock();
+}
 
-  try {
-    const { sub, schema } = tokenDecode(ac1 + ac2);
-    return sub != null && schema ? `${sub}:${schema}` : null;
-  } catch {
-    return null;
+// Opens the cache once the tokens of `session` are the ones in storage: the
+// message telling of a login may arrive before the storage shows them.
+function reopenFor(session: string, tries = SESSION_TRIES): void {
+  if (currentSession() === session) {
+    reopen?.();
+  } else if (tries > 0) {
+    setTimeout(() => reopenFor(session, tries - 1), SESSION_WAIT);
   }
 }
 
@@ -66,8 +79,15 @@ function isCacheKey(value: unknown): value is CacheKey {
 if (channel) {
   channel.onmessage = ({ data }: MessageEvent<Message>) => {
     if (data?.type === "lock") {
-      held = null;
-      patientCache.lock();
+      forget();
+      return;
+    }
+
+    if (data?.type === "session") {
+      // the same user and schema logged in again: the names stay. Another
+      // one: they are not this session's any more
+      if (data.session !== known) forget();
+      reopenFor(data.session);
       return;
     }
 
@@ -139,6 +159,7 @@ export async function loadCacheKey(): Promise<CacheKey> {
     throw new Error("not logged in");
   }
 
+  known = session;
   if (held?.session === session) {
     return held.key;
   }
@@ -155,12 +176,34 @@ export async function loadCacheKey(): Promise<CacheKey> {
 }
 
 /**
- * Keeps the key that came with a login (`namesCacheKey`), for the session the
- * tokens in storage now are for. Call it after they were stored.
+ * Starts the session of a login, with the key that came with it
+ * (`namesCacheKey`). Call it once the tokens are in storage. The names in
+ * memory are dropped unless they are this session's (the same user logging in
+ * again), and the other tabs are told, so they follow.
  */
-export function rememberCacheKey(key: unknown): void {
+export function startSession(key: unknown): void {
   const session = currentSession();
-  held = session && isCacheKey(key) ? { session, key } : null;
+
+  // another user or schema: the names in memory are not this session's
+  if (!session || session !== known) forget();
+  known = session;
+
+  if (session && isCacheKey(key)) {
+    held = { session, key };
+  } else if (held?.session !== session) {
+    held = null;
+  }
+
+  if (session) {
+    channel?.postMessage({ type: "session", session } satisfies Message);
+  }
+}
+
+/**
+ * Sets what opens the cache in a tab that is told another one logged in.
+ */
+export function onSessionStarted(handler: () => void): void {
+  reopen = handler;
 }
 
 /**
@@ -169,7 +212,6 @@ export function rememberCacheKey(key: unknown): void {
  * expired session). The encrypted cache stays on disk.
  */
 export function lockPatientCache(): void {
-  held = null;
-  patientCache.lock();
+  forget();
   channel?.postMessage({ type: "lock" } satisfies Message);
 }

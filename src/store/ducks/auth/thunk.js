@@ -19,7 +19,7 @@ import {
 import { fetchPendingActionTickets } from "src/features/support/SupportSlice";
 import { setNotifications } from "features/notifications/NotificationsSlice";
 import { setStorageItem, removeStorageItem } from "utils/storage";
-import { lockPatientCache, rememberCacheKey } from "services/patientCacheKey";
+import { lockPatientCache, startSession } from "services/patientCacheKey";
 
 const { userLogout, userSetLoginStart, userSetCurrentUser } = UserCreators;
 const { authSetErrorIdentify, authDelIdentify } = AuthCreators;
@@ -132,9 +132,6 @@ export const setUser = (userData, keepMeLogged, dispatch) => {
     recentNews: recentNews ?? 0,
   };
 
-  // another user or schema: the names in memory are not this session's
-  lockPatientCache();
-
   setStorageItem("schema", schema);
   if (userData.oauth) {
     setStorageItem("oauth", "active");
@@ -147,8 +144,9 @@ export const setUser = (userData, keepMeLogged, dispatch) => {
   setStorageItem("ac1", identify.access_token.substring(0, 10));
   setStorageItem("ac2", identify.access_token.substring(10));
   // the key of the names cache comes with the login and stays in memory:
-  // never in the store, which is persisted
-  rememberCacheKey(namesCacheKey);
+  // never in the store, which is persisted. The names of another user or
+  // schema leave the memory here, in this tab and in the others
+  startSession(namesCacheKey);
 
   user.features = [...features, ...userFeatures];
   // the schema's own, for what a user feature must not turn on

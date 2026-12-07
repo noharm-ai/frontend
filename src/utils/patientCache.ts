@@ -1,6 +1,12 @@
-import { getStorageItem, getStorageKeys, removeStorageItem } from "./storage";
-import { openVault } from "./patientCacheVault";
+import {
+  getStorageItem,
+  getStorageKeys,
+  removeStorageItem,
+  setStorageItem,
+} from "./storage";
+import { isVaultSupported, openVault } from "./patientCacheVault";
 import type { CacheEntries, CacheKey, Vault } from "./patientCacheVault";
+import { currentSession } from "./session";
 
 /**
  * Cache of the patient names resolved by the hospital's getname, so a list of
@@ -10,6 +16,10 @@ import type { CacheEntries, CacheKey, Vault } from "./patientCacheVault";
  * encrypted (see patientCacheVault): it is only read and written once the
  * session's key arrived (`unlock`), and until then, or when the key cannot be
  * had, the names live in memory only. Nothing is ever stored in plain text.
+ *
+ * Every tab has its own copy in memory and they share the one on disk: a tab
+ * merges what the others stored before it writes, and a cache cleared in one
+ * tab is cleared in all of them.
  */
 
 export type PatientData = {
@@ -34,6 +44,17 @@ const PERSIST_DELAY = 500;
 const UNLOCK_RETRY_DELAY = 60000;
 // localStorage keys of the plain-text cache older versions wrote, per schema.
 const LEGACY_PREFIX = "patientNamesCache_";
+// localStorage mark of a cache cleared while it could not be opened, per
+// session: it holds no name, only that the stored cache is to be dropped.
+const DISCARD_PREFIX = "patientNamesDiscard_";
+const CHANNEL_NAME = "noharm-patient-names";
+
+type Message = { type: "cleared"; session: string };
+
+const channel =
+  typeof BroadcastChannel !== "undefined"
+    ? new BroadcastChannel(CHANNEL_NAME)
+    : null;
 
 const listeners = new Set<Listener>();
 
@@ -72,9 +93,13 @@ function readLegacy(schema: string): CacheEntries {
   }
 }
 
-// Drops every plain-text cache, of this schema and of the others: the ones of
-// other schemas cannot be moved (each has its own key) and must not stay.
-function removeLegacy(): void {
+/**
+ * Drops every plain-text cache an older version left, of this schema and of
+ * the others: the ones of other schemas cannot be moved (each has its own
+ * key) and must not stay. The cache does it once it is open; call it where it
+ * never will be (a schema without getname).
+ */
+export function removeLegacyCache(): void {
   getStorageKeys(LEGACY_PREFIX).forEach(removeStorageItem);
 }
 
@@ -101,6 +126,34 @@ function trim(cache: Map<string, PatientData>): void {
   }
 }
 
+function sameData(a: PatientData, b: PatientData): boolean {
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
+
+// What is stored, brought up to date by the names of a tab: the ones it
+// resolved (`resolved`) replace the stored ones, the ones it only read do
+// not, since another tab may have resolved them again. Ordered by this tab's
+// use, with what only the other tabs know as the least recently used.
+function mergeStored(
+  stored: CacheEntries,
+  mine: CacheEntries,
+  resolved: Set<string>,
+): Map<string, PatientData> {
+  const merged = new Map(stored);
+
+  mine.forEach(([key, data]) => {
+    const theirs = merged.get(key);
+    const kept =
+      !theirs || resolved.has(key) || sameData(theirs, data) ? data : theirs;
+
+    merged.delete(key);
+    merged.set(key, kept);
+  });
+  trim(merged);
+
+  return merged;
+}
+
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 // Writes run one after the other, so an older snapshot never lands on a newer.
 let writing: Promise<void> = Promise.resolve();
@@ -123,7 +176,44 @@ function flush(): void {
 
   const target = vault;
   const entries = Array.from(mem.entries());
-  writing = writing.then(() => target.write(entries)).catch(() => {});
+  const resolved = fresh;
+  const taken = clears;
+  fresh = new Set();
+
+  writing = writing
+    .then(() =>
+      target.update((stored) => {
+        // cleared meanwhile, here or in another tab: these names are gone
+        if (taken !== clears) return null;
+
+        const merged = mergeStored(validEntries(stored), entries, resolved);
+        if (target === vault) adopt(merged);
+
+        return Array.from(merged.entries());
+      }),
+    )
+    .catch(() => {
+      // not written: these are still to be stored
+      if (target === vault && taken === clears) {
+        resolved.forEach((key) => fresh.add(key));
+      }
+    });
+}
+
+// Takes into memory what the other tabs stored. The names resolved here
+// while the write was on its way stay as they are.
+function adopt(merged: Map<string, PatientData>): void {
+  const next = mergeStored(
+    Array.from(merged.entries()),
+    Array.from(mem.entries()),
+    fresh,
+  );
+  const changed =
+    next.size !== mem.size ||
+    Array.from(next).some(([key, data]) => mem.get(key) !== data);
+
+  mem = next;
+  if (changed) notify();
 }
 
 // Removes what is stored, after the writes already on their way.
@@ -152,6 +242,11 @@ function notify(): void {
 let currentSchema: string | null = null;
 let mem = new Map<string, PatientData>();
 let loadingIds = new Set<string>();
+// Names resolved in this tab since its last write.
+let fresh = new Set<string>();
+// Bumped when the cache is cleared, here or in another tab: a write taken
+// before that is not made.
+let clears = 0;
 // The stored cache of this session, once its key arrived.
 let vault: Vault | null = null;
 // Set from the moment the key is asked for; never rejects.
@@ -160,7 +255,7 @@ let unlockFailedAt = 0;
 // Bumped whenever the session changes, so the answer of an unlock started in
 // the previous one is dropped.
 let generation = 0;
-// The cache was cleared before the stored one could be read.
+// The cache was cleared, in this page load, before the stored one was read.
 let discardStored = false;
 
 // Forgets everything in memory. What is stored stays, for the next unlock.
@@ -169,10 +264,60 @@ function reset(): void {
   generation++;
   mem = new Map();
   loadingIds = new Set();
+  fresh = new Set();
   vault = null;
   unlocking = null;
   unlockFailedAt = 0;
   discardStored = false;
+}
+
+function discardMark(): string | null {
+  const session = currentSession();
+  return session ? DISCARD_PREFIX + session : null;
+}
+
+// Whether the cache was cleared while it could not be opened, in this page
+// load (the flag) or in an earlier one (the mark left in storage): a reload
+// or a logout in between must not bring the cleared names back.
+function takeDiscard(): boolean {
+  const mark = discardMark();
+  const marked = mark !== null && getStorageItem(mark) !== null;
+  if (mark) removeStorageItem(mark);
+
+  const discard = discardStored || marked;
+  discardStored = false;
+
+  return discard;
+}
+
+// Forgets the names, in memory and on disk.
+function dropNames(): void {
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+  }
+  mem = new Map();
+  fresh = new Set();
+  clears++;
+
+  if (vault) {
+    dropStored();
+  } else {
+    // not open yet: what is stored is dropped as soon as it is
+    discardStored = true;
+  }
+}
+
+if (channel) {
+  channel.onmessage = ({ data }: MessageEvent<Message>) => {
+    // cleared in another tab of this session: the names this tab holds would
+    // otherwise be written back by its next write
+    if (data?.type === "cleared" && data.session === currentSession()) {
+      ensureSchemaLoaded();
+      dropNames();
+      notify();
+    }
+  };
 }
 
 // The schema is shared by every tab: a switch made in another one is noticed
@@ -188,8 +333,9 @@ function ensureSchemaLoaded(): void {
 // Merges the stored cache under what was resolved while the key was on its
 // way, and moves an older version's plain-text cache into the encrypted one.
 function hydrate(stored: CacheEntries | null): void {
-  const legacy = discardStored ? [] : readLegacy(getSchema());
-  const older = discardStored ? [] : [...legacy, ...validEntries(stored)];
+  const discard = takeDiscard();
+  const legacy = discard ? [] : readLegacy(getSchema());
+  const older = discard ? [] : [...legacy, ...validEntries(stored)];
   const newer = Array.from(mem.entries());
   const changed = legacy.length > 0 || newer.length > 0;
 
@@ -200,12 +346,11 @@ function hydrate(stored: CacheEntries | null): void {
   });
   trim(mem);
 
-  // the cache was cleared while it was being opened
-  if (discardStored) dropStored();
-  discardStored = false;
+  // the cache was cleared while it could not be opened
+  if (discard) dropStored();
 
   if (changed) flush();
-  removeLegacy();
+  removeLegacyCache();
   notify();
 }
 
@@ -221,6 +366,13 @@ function hydrate(stored: CacheEntries | null): void {
  */
 export function unlock(loadKey: KeyLoader): Promise<void> {
   ensureSchemaLoaded();
+
+  if (!isVaultSupported()) {
+    // nothing can be stored encrypted in this browser (e.g. a page served
+    // without https), and what was left in plain text must not stay either
+    removeLegacyCache();
+    return Promise.resolve();
+  }
 
   if (unlocking) return unlocking;
   if (Date.now() - unlockFailedAt < UNLOCK_RETRY_DELAY) {
@@ -266,6 +418,7 @@ export function lock(): void {
 function put(data: PatientData): void {
   const key = String(data.idPatient);
   loadingIds.delete(key);
+  fresh.add(key);
   mem.delete(key);
   mem.set(key, data);
 }
@@ -329,20 +482,22 @@ export function clearLoading(ids: (number | string)[]): void {
   notify();
 }
 
+/**
+ * Forgets every name of this session's cache: in memory, on disk and in the
+ * other tabs. When the stored cache is not open (its key did not arrive) it
+ * is dropped by whichever page load opens it next.
+ */
 export function clearCache(): void {
   ensureSchemaLoaded();
-  if (persistTimer) {
-    clearTimeout(persistTimer);
-    persistTimer = null;
-  }
-  mem = new Map();
   removeStorageItem(LEGACY_PREFIX + getSchema());
 
-  if (vault) {
-    dropStored();
-  } else {
-    // not open yet: the stored cache is dropped as soon as it is
-    discardStored = true;
+  const mark = discardMark();
+  if (!vault && mark) setStorageItem(mark, "1");
+  dropNames();
+
+  const session = currentSession();
+  if (session) {
+    channel?.postMessage({ type: "cleared", session } satisfies Message);
   }
 
   notify();

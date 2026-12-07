@@ -2,7 +2,8 @@ import type { Page } from "@playwright/test";
 
 import { test, expect } from "../support/mockApi";
 import type { MockApi } from "../support/mockApi";
-import { loginWithAuth } from "../support/featureLogin";
+import { loadFixture } from "../support/defaultHandlers";
+import { loginWithAuth, loginWithFeatures } from "../support/featureLogin";
 import { fakeJwt } from "../support/token";
 import {
   cacheKey,
@@ -30,6 +31,8 @@ const LIST = "/priorizacao/pacientes/cards";
 // for the name to be cacheable
 const ID_PATIENT = 99;
 const NAME = "Fulano Beltrano";
+const OTHER_ID = 98;
+const OTHER_NAME = "Ciclano de Tal";
 const LEGACY_KEY = "patientNamesCache_demo";
 
 test.beforeEach(({ mockApi }) => {
@@ -48,6 +51,46 @@ const keyRequests = (mockApi: MockApi) =>
   mockApi.requests.filter(
     (r) => r.method === "GET" && r.path === "/names/cache-key",
   ).length;
+
+const logout = async (page: Page) => {
+  await page.getByText("E2E Test").first().click();
+  await page.getByRole("menuitem", { name: "Sair" }).click();
+  await expect(page.getByPlaceholder("Email")).toBeVisible();
+};
+
+const clearCache = async (page: Page) => {
+  await page.goto("/configuracoes/usuario");
+  await page
+    .getByRole("button", { name: "Limpar cache de nomes dos pacientes" })
+    .click();
+  await expect(page.getByText("Cache limpo com sucesso!")).toBeVisible();
+};
+
+/** The list of the prioritization, with its one prescription of a patient. */
+const listOf = (idPatient: number) => {
+  const list = loadFixture<{ data: Record<string, unknown>[] }>(
+    "prescriptions/list.json",
+  );
+  list.data[0].idPatient = idPatient;
+  list.data[0].namePatient = `Paciente ${idPatient}`;
+
+  return { json: list };
+};
+
+/** An older version's plain-text cache, seeded once, before the app loads. */
+const seedLegacyCache = (page: Page, name: string) =>
+  page.addInitScript(
+    ([key, name, idPatient]) => {
+      if (sessionStorage.getItem("e2e-legacy-seeded")) return;
+      sessionStorage.setItem("e2e-legacy-seeded", "1");
+
+      const entry = [String(idPatient), { idPatient, name, cache: true }];
+      localStorage.setItem(key as string, JSON.stringify([entry]));
+      // another schema's cache cannot be moved: it is only dropped
+      localStorage.setItem("patientNamesCache_zztest", JSON.stringify([entry]));
+    },
+    [LEGACY_KEY, name, ID_PATIENT] as const,
+  );
 
 const showList = async (page: Page, name = NAME) => {
   await page.getByRole("main").getByRole("button", { name: "search" }).click();
@@ -118,9 +161,7 @@ test.describe("across sessions", () => {
     await expectStored(page, [NAME]);
     const requested = nameRequests(mockApi);
 
-    await page.getByText("E2E Test").first().click();
-    await page.getByRole("menuitem", { name: "Sair" }).click();
-    await expect(page.getByPlaceholder("Email")).toBeVisible();
+    await logout(page);
 
     // logged out: the cache stays on disk, encrypted
     expect(await storedNames(page)).toEqual([NAME]);
@@ -149,6 +190,120 @@ test.describe("across sessions", () => {
     expect(keyRequests(mockApi)).toBe(0);
     expect(nameRequests(mockApi)).toBe(requested);
     expect(await webStorageText(tab)).not.toContain(cacheKey().key);
+  });
+
+  test("logging in again in another tab keeps the names of the open ones", async ({
+    page,
+    mockApi,
+  }) => {
+    await loginWithAuth(page, mockApi, {});
+    await openList(page);
+    await expectStored(page, [NAME]);
+    const requested = nameRequests(mockApi);
+
+    // the same user comes back from the identity provider in another tab:
+    // nothing changed for the first one
+    mockApi.override("GET /auth-provider/:schema", {
+      json: { status: "success", data: { flow: "implicit" } },
+    });
+    mockApi.override("POST /auth-provider", {
+      json: { status: "success", data: loadFixture("auth/authenticate.json") },
+    });
+    const tab = await page.context().newPage();
+    await tab.goto("/login-callback/demo#id_token=e2e");
+    await expect(tab.getByText("E2E Test").first()).toBeVisible();
+    await openList(tab);
+
+    await expect(page.getByText(NAME).first()).toBeVisible();
+    expect(nameRequests(mockApi)).toBe(requested);
+    expect(keyRequests(mockApi)).toBe(0);
+  });
+
+  test("the names come back to the other tabs once logged in again", async ({
+    page,
+    mockApi,
+  }) => {
+    await loginWithAuth(page, mockApi, {});
+    await openList(page);
+    const tab = await page.context().newPage();
+    await openList(tab);
+    await expectStored(page, [NAME]);
+    const requested = nameRequests(mockApi);
+
+    await logout(page);
+    await expect(tab.getByText(NAME)).toHaveCount(0);
+
+    // the other tab opens the cache of the new session by itself
+    await loginWithAuth(page, mockApi, {});
+    await expect(tab.getByText(NAME).first()).toBeVisible();
+    expect(nameRequests(mockApi)).toBe(requested);
+    expect(keyRequests(mockApi)).toBe(0);
+  });
+
+  test("a schema without getname drops the plain-text cache of an older version", async ({
+    page,
+    mockApi,
+  }) => {
+    await seedLegacyCache(page, "Maria Teste");
+    await loginWithFeatures(page, mockApi, ["DISABLE_GETNAME"]);
+
+    // no cache is ever opened there to take it over
+    await expect
+      .poll(() => webStorageText(page))
+      .not.toContain("patientNamesCache");
+    expect(keyRequests(mockApi)).toBe(0);
+  });
+
+  test("a second load keeps the loading state of the names still on their way", async ({
+    page,
+    mockApi,
+  }) => {
+    // no key: the names live in memory only, and nothing waits for the cache
+    mockApi.override("GET /names/cache-key", {
+      status: 500,
+      json: { status: "error" },
+    });
+    // the getname takes a token of its own: the first comes at once, the
+    // next one only when the test lets it
+    let tokens = 0;
+    let releaseToken = () => {};
+    const tokenHeld = new Promise<void>((resolve) => (releaseToken = resolve));
+    mockApi.override("GET /names/auth-token", async (route) => {
+      tokens += 1;
+      if (tokens > 1) await tokenHeld;
+      await route.fulfill({ json: { status: "success", data: "e2e-token" } });
+    });
+    // and the names do not answer until the test lets them
+    let releaseNames = () => {};
+    const namesHeld = new Promise<void>((resolve) => (releaseNames = resolve));
+    mockApi.override("POST /names", async (route) => {
+      await namesHeld;
+      await route.fulfill({
+        json: [{ status: "success", idPatient: ID_PATIENT, name: NAME }],
+      });
+    });
+
+    await loginWithAuth(page, mockApi, {
+      getnameType: "auth",
+      namesCacheKey: undefined,
+    });
+    await page.goto(LIST);
+    // the list loaded and asked for the name, which is on its way
+    await expect.poll(() => nameRequests(mockApi)).toBe(1);
+    const card = page.getByRole("main");
+    await expect(card.locator(".ant-spin").first()).toBeVisible();
+
+    // a second load of the same patients, held at its token
+    await card.getByRole("button", { name: "search" }).click();
+    await expect.poll(() => tokens).toBe(2);
+
+    // the name of the first one is still loading, not given up on
+    await expect(card.locator(".ant-spin").first()).toBeVisible();
+    await expect(card.getByText(`Paciente ${ID_PATIENT}`)).toHaveCount(0);
+
+    releaseToken();
+    releaseNames();
+    await expect(page.getByText(NAME).first()).toBeVisible();
   });
 
   test("a login without the key (older backend) asks for it", async ({
@@ -194,10 +349,13 @@ test("a tab does not hand its key to a tab of another session", async ({
 
   // another user logged in: the tokens, which every tab shares, are theirs
   const tab = await page.context().newPage();
-  await tab.addInitScript((token) => {
-    localStorage.setItem("ac1", token.substring(0, 10));
-    localStorage.setItem("ac2", token.substring(10));
-  }, fakeJwt(undefined, { sub: "2" }));
+  await tab.addInitScript(
+    (token) => {
+      localStorage.setItem("ac1", token.substring(0, 10));
+      localStorage.setItem("ac2", token.substring(10));
+    },
+    fakeJwt(undefined, { sub: "2" }),
+  );
   await openList(tab);
 
   expect(keyRequests(mockApi)).toBe(2);
@@ -210,9 +368,7 @@ test("logging out in one tab takes the names out of the other tabs", async ({
   const tab = await page.context().newPage();
   await openList(tab);
 
-  await page.getByText("E2E Test").first().click();
-  await page.getByRole("menuitem", { name: "Sair" }).click();
-  await expect(page.getByPlaceholder("Email")).toBeVisible();
+  await logout(page);
 
   // the other tab no longer has the name in memory
   await expect(tab.getByText(NAME)).toHaveCount(0);
@@ -305,18 +461,7 @@ test("the plain-text cache of an older version is moved into the encrypted one",
   mockApi,
 }) => {
   const legacyName = "Maria Teste";
-  await page.addInitScript(
-    ([key, name, idPatient]) => {
-      if (sessionStorage.getItem("e2e-legacy-seeded")) return;
-      sessionStorage.setItem("e2e-legacy-seeded", "1");
-
-      const entry = [String(idPatient), { idPatient, name, cache: true }];
-      localStorage.setItem(key as string, JSON.stringify([entry]));
-      // another schema's cache cannot be moved: it is only dropped
-      localStorage.setItem("patientNamesCache_zztest", JSON.stringify([entry]));
-    },
-    [LEGACY_KEY, legacyName, ID_PATIENT] as const,
-  );
+  await seedLegacyCache(page, legacyName);
 
   await openList(page, legacyName);
 
@@ -339,14 +484,136 @@ test("clearing the cache drops the stored one too", async ({
   await expectStored(page, [NAME]);
   const requested = nameRequests(mockApi);
 
-  await page.goto("/configuracoes/usuario");
-  await page
-    .getByRole("button", { name: "Limpar cache de nomes dos pacientes" })
-    .click();
-  await expect(page.getByText("Cache limpo com sucesso!")).toBeVisible();
+  await clearCache(page);
 
   await expect.poll(() => readStoredCache(page)).toBeNull();
 
   await openList(page);
   expect(nameRequests(mockApi)).toBeGreaterThan(requested);
+});
+
+test("a cache cleared while it could not be opened stays cleared", async ({
+  page,
+  mockApi,
+}) => {
+  await openList(page);
+  await expectStored(page, [NAME]);
+
+  // the key cannot be had: the stored cache is out of reach when it is cleared
+  mockApi.override("GET /names/cache-key", {
+    status: 500,
+    json: { status: "error" },
+  });
+  await clearCache(page);
+  expect(await storedNames(page)).toEqual([NAME]);
+
+  // a later page load, with the key again, drops it before reading it
+  mockApi.override("GET /names/cache-key", {
+    json: { status: "success", data: cacheKey() },
+  });
+  const requested = nameRequests(mockApi);
+  await openList(page);
+
+  expect(nameRequests(mockApi)).toBeGreaterThan(requested);
+  // what told it to holds no name, and is gone
+  expect(await webStorageText(page)).not.toContain("patientNamesDiscard");
+});
+
+test.describe("between tabs", () => {
+  test("clearing the cache in one tab clears it in the others", async ({
+    page,
+    mockApi,
+  }) => {
+    await openList(page);
+    await expectStored(page, [NAME]);
+
+    const tab = await page.context().newPage();
+    await clearCache(tab);
+
+    // the name left the memory of the tab that was showing it
+    await expect(page.getByText(NAME)).toHaveCount(0);
+    await expect.poll(() => readStoredCache(page)).toBeNull();
+
+    // so its next write stores what the getname says now, not what it had
+    const renamed = "Maria Teste";
+    mockApi.override("POST /names", {
+      json: [{ status: "success", idPatient: ID_PATIENT, name: renamed }],
+    });
+    await showList(page, renamed);
+    await expectStored(page, [renamed]);
+  });
+
+  test("a tab does not overwrite the names another tab stored", async ({
+    page,
+    mockApi,
+  }) => {
+    // this tab opens the cache while the getname is failing: it has no name
+    mockApi.override("POST /names", { status: 500, json: [] });
+    await page.goto(LIST);
+    await page
+      .getByRole("main")
+      .getByRole("button", { name: "search" })
+      .click();
+    await expect.poll(() => nameRequests(mockApi)).toBeGreaterThan(0);
+
+    // another tab resolves a patient and stores it
+    mockApi.override("POST /prescriptions", listOf(OTHER_ID));
+    mockApi.override("POST /names", {
+      json: [{ status: "success", idPatient: OTHER_ID, name: OTHER_NAME }],
+    });
+    const tab = await page.context().newPage();
+    await openList(tab, OTHER_NAME);
+    await expectStored(tab, [OTHER_NAME]);
+
+    // the first one resolves its own and writes: both are stored
+    mockApi.override("POST /prescriptions", listOf(ID_PATIENT));
+    mockApi.override("POST /names", {
+      json: [{ status: "success", idPatient: ID_PATIENT, name: NAME }],
+    });
+    await showList(page);
+    await expectStored(page, [OTHER_NAME, NAME]);
+  });
+});
+
+test.describe("a browser that cannot keep the encrypted cache", () => {
+  test("shows the names even when IndexedDB never answers", async ({
+    page,
+    mockApi,
+  }) => {
+    await page.addInitScript(() => {
+      // a request nothing ever comes out of: neither success nor error
+      IDBFactory.prototype.open = () => ({}) as IDBOpenDBRequest;
+    });
+
+    await page.goto(LIST);
+    await page
+      .getByRole("main")
+      .getByRole("button", { name: "search" })
+      .click();
+
+    // the cache is given up on, and the names come from the getname
+    await expect(page.getByText(NAME).first()).toBeVisible({ timeout: 15000 });
+    expect(nameRequests(mockApi)).toBeGreaterThan(0);
+  });
+
+  test("drops the plain-text cache of an older version", async ({
+    page,
+    mockApi,
+  }) => {
+    await seedLegacyCache(page, "Maria Teste");
+    await page.addInitScript(() => {
+      // as in a page served without https
+      Object.defineProperty(window, "indexedDB", { value: undefined });
+    });
+
+    await openList(page);
+
+    // nothing to store the names in: they were requested, and the old cache
+    // was not left behind
+    expect(nameRequests(mockApi)).toBeGreaterThan(0);
+    expect(keyRequests(mockApi)).toBe(0);
+    const webStorage = await webStorageText(page);
+    expect(webStorage).not.toContain("patientNamesCache");
+    expect(webStorage).not.toContain("Maria");
+  });
 });

@@ -3,7 +3,7 @@ import moment from "moment";
 
 import { FeatureService } from "services/FeatureService";
 import api from "services/api";
-import { loadCacheKey } from "services/patientCacheKey";
+import { loadCacheKey, onSessionStarted } from "services/patientCacheKey";
 import { store } from "store/index";
 import * as patientCache from "utils/patientCache";
 import { getStorageItem } from "utils/storage";
@@ -44,11 +44,19 @@ const resolveNameHeaders = async ({ nameHeaders, proxy }) => {
  */
 const unlockPatientCache = () => {
   if (FeatureService.has("DISABLE_GETNAME")) {
+    // no names here, so no cache is ever opened: what an older version left
+    // in plain text is dropped now
+    patientCache.removeLegacyCache();
     return Promise.resolve();
   }
 
   return patientCache.unlock(loadCacheKey);
 };
+
+// a login made in another tab: this one opens the cache of that session
+onSessionStarted(() => {
+  unlockPatientCache();
+});
 
 /**
  * Fetches patient names and stores results in patientCache.
@@ -74,7 +82,11 @@ const getPatients = async (requestConfig) => {
   // The names stored by a previous page load are only known once the cache is
   // open: until then the patients show as loading, not as unnamed.
   if (!patientCache.isOpen()) {
-    const waitingIds = listToRequest.map((p) => p.idPatient);
+    // only the ones this call marks: the others are another call's, which
+    // may already be requesting them
+    const waitingIds = listToRequest
+      .map((p) => p.idPatient)
+      .filter((id) => !patientCache.isPatientLoading(id));
 
     patientCache.markLoading(waitingIds);
     await unlockPatientCache();
