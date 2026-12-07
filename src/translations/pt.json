@@ -1572,7 +1572,7 @@
     },
     "permissionPrompt": {
       "title": "Seu navegador pode pedir uma permissão",
-      "description": "Se aparecer uma pergunta sobre acesso à rede local ou a dispositivos da rede, clique em Permitir. O teste continua em seguida."
+      "description": "Se aparecer uma pergunta sobre acesso à rede local ou a dispositivos da rede, clique em Permitir. O teste continua assim que você responder."
     },
     "invalid": {
       "title": "Link de validação inválido",
@@ -1587,6 +1587,7 @@
     "checks": {
       "config": "Configuração do getname",
       "environment": "Navegador e tipo de rede",
+      "permission": "Permissão de acesso à rede local",
       "reachability": "Acesso ao getname",
       "health": "Serviço em funcionamento",
       "database": "Banco de dados do hospital",
@@ -1627,7 +1628,9 @@
       "saw_refused": "Conexão recusada",
       "saw_not_found": "Endereço não encontrado (DNS)",
       "saw_timeout": "Não respondeu",
-      "permission_pending": "Sem resposta enquanto o navegador aguardava a permissão de rede local",
+      "permission_pending": "O navegador ainda não recebeu a permissão de acesso à rede local",
+      "permission_granted": "Permitida neste navegador",
+      "permission_not_required": "Não foi necessária para este endereço",
       "custom_headers": "A NoHarm usa cabeçalhos próprios neste getname, que esta página não testa",
       "answered": "Consulta respondida"
     },
@@ -1673,11 +1676,11 @@
         ]
       },
       "permission_pending": {
-        "title": "O navegador está aguardando a sua permissão",
-        "description": "O teste ficou sem resposta enquanto o navegador aguardava a permissão de acesso à rede local para {{origin}}.",
+        "title": "O navegador ainda não tem a sua permissão para acessar a rede local",
+        "description": "Antes de chamar o getname, o navegador precisa que você permita o acesso de {{origin}} à rede local, e essa pergunta ficou sem resposta. Sem a permissão não dá para saber se o getname responde: ele ainda não foi avaliado.",
         "steps": [
-          "Se o navegador mostrar uma pergunta sobre acesso à rede local (ou a dispositivos da rede), clique em Permitir: o teste recomeça sozinho.",
-          "Se nenhuma pergunta apareceu, clique em Testar novamente."
+          "Se o navegador estiver mostrando uma pergunta sobre acesso à rede local (ou a dispositivos da rede), clique em Permitir: o teste recomeça sozinho.",
+          "Se a pergunta foi fechada, clique em Testar novamente: ela aparece de novo."
         ]
       },
       "unreachable_timeout": {
@@ -1762,6 +1765,10 @@
       "saved": "Você não precisa fazer nada. A equipe NoHarm já recebeu este resultado no chamado {{ticket}} e vai tratar com a TI do hospital. Quando avisarem, abra este link de novo e repita o teste.",
       "savedNoTicket": "Você não precisa fazer nada. A equipe NoHarm já recebeu este resultado e vai tratar com a TI do hospital. Quando avisarem, abra este link de novo e repita o teste.",
       "unsaved": "Quem trata com a TI do hospital é a equipe NoHarm, mas o resultado ainda não chegou até ela. Use \"Copiar comprovante\" e envie para a NoHarm."
+    },
+    "permissionSkip": {
+      "question": "Nenhuma pergunta apareceu no navegador?",
+      "action": "Testar sem a permissão"
     },
     "guide": {
       "step1": "Abra o getname em outra aba",

@@ -50,6 +50,7 @@ const CHECK_ORDER: CheckId[] = [
   "config",
   "environment",
   "manual",
+  "permission",
   "reachability",
   "health",
   "database",
@@ -176,9 +177,18 @@ export function GetnameValidation() {
   // reports a permission change once per alias of the permission) must not
   // start two runs before React has re-rendered.
   const runningRef = useRef(false);
+  // The person said the browser asks nothing: from then on the runs of this
+  // page do not wait for a permission prompt again. Said, never guessed: a
+  // prompt left unanswered and a getname that is silent look the same here.
+  const skipPermissionRef = useRef(false);
 
-  const start = async (observation?: Observation) => {
+  const start = async (
+    observation?: Observation,
+    { skipPermission = false } = {},
+  ) => {
     if (!plan || !token || runningRef.current) return;
+
+    skipPermissionRef.current ||= skipPermission;
 
     runningRef.current = true;
     setPhase("running");
@@ -191,8 +201,7 @@ export function GetnameValidation() {
 
     const result = await runGetnameValidation(plan, {
       observation,
-      // read before the state below is reset: what the last run ended on
-      afterPendingPrompt: receipt?.diagnosis === "permission_pending",
+      skipPermissionWait: skipPermissionRef.current,
       getAuthToken: async () => {
         const response: any = await api.getnameValidation.getAuthToken(token);
 
@@ -407,6 +416,23 @@ export function GetnameValidation() {
 
         {diagnosis === "unreachable" && renderGuide()}
 
+        {/* a browser that reports the permission as unanswered and never
+            asks: the way out is the person saying so */}
+        {diagnosis === "permission_pending" && (
+          <p className="owner-notice">
+            {t("getnameValidation.permissionSkip.question")}{" "}
+            <Button
+              type="link"
+              size="small"
+              data-kb="getnameValidation.permissionSkip"
+              disabled={!canRetest}
+              onClick={() => start(undefined, { skipPermission: true })}
+            >
+              {t("getnameValidation.permissionSkip.action")}
+            </Button>
+          </p>
+        )}
+
       </Resolution>
     );
   };
@@ -556,7 +582,9 @@ export function GetnameValidation() {
                 />
               )}
 
-              {permissionPrompt && (
+              {/* only while the answer is awaited: once the permission is
+                  settled the test is the getname's again */}
+              {permissionPrompt && running === "permission" && (
                 <Alert
                   className="notice"
                   data-kb="getnameValidation.permissionPrompt"

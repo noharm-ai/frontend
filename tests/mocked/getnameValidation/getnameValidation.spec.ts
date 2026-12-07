@@ -206,6 +206,61 @@ test.afterEach(async () => {
   getname = undefined;
 });
 
+type PermissionState = "prompt" | "granted" | "denied";
+
+/**
+ * The browser's local network permission in a state the test controls: what
+ * `navigator.permissions.query` answers for it (null: a browser that does not
+ * have the permission), and a way to change it as the person would by
+ * answering the prompt or the site settings.
+ */
+const withLocalNetworkPermission = async (
+  page: import("@playwright/test").Page,
+  state: PermissionState | null,
+) => {
+  await page.addInitScript((initial) => {
+    const status: any = { state: initial, onchange: null };
+    (window as any).__localNetwork = status;
+    const query = navigator.permissions.query.bind(navigator.permissions);
+    navigator.permissions.query = (descriptor: any) =>
+      ["local-network-access", "local-network", "loopback-network"].includes(
+        descriptor.name,
+      )
+        ? initial
+          ? Promise.resolve(status as PermissionStatus)
+          : Promise.reject(new TypeError("unknown permission"))
+        : query(descriptor);
+  }, state);
+
+  // the browser reports the change once per name the permission goes by
+  return (next: PermissionState) =>
+    page.evaluate((value) => {
+      const status = (window as any).__localNetwork;
+      status.state = value;
+      for (let alias = 0; alias < 3; alias += 1) status.onchange?.();
+    }, next);
+};
+
+// The permission guards calls from a public site, and this suite's page is
+// served by this computer: the browser never asks here, yet reports the
+// permission as unanswered. So no test depends on what it says: a browser
+// without the permission by default, and each test that is about it sets it.
+test.beforeEach(async ({ page }) => {
+  await withLocalNetworkPermission(page, null);
+});
+
+/** The requests the page made to make the browser ask for the permission. */
+const permissionProbes = (page: import("@playwright/test").Page) => {
+  const urls: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).hostname.endsWith(".local")) {
+      urls.push(request.url());
+    }
+  });
+
+  return urls;
+};
+
 const verdict = (page: import("@playwright/test").Page) =>
   page.locator("[data-diagnosis]");
 
@@ -292,6 +347,7 @@ test("an anonymous visitor tests a healthy getname and the receipt becomes a tic
   expect(receipt.checks.map((c: any) => c.id)).toEqual([
     "config",
     "environment",
+    "permission",
     "reachability",
     "health",
     "database",
@@ -642,36 +698,6 @@ test("a getname that opens in a tab and still cannot be called is blocked by the
   await expect(page.locator("[data-owner]")).toHaveAttribute("data-owner", "you");
 });
 
-/**
- * The browser's local network permission in a state the test controls: what
- * `navigator.permissions.query` answers for it, and a way to change it as the
- * person would by answering the prompt or the site settings.
- */
-const withLocalNetworkPermission = async (
-  page: import("@playwright/test").Page,
-  state: "prompt" | "granted" | "denied",
-) => {
-  await page.addInitScript((initial) => {
-    const status: any = { state: initial, onchange: null };
-    (window as any).__localNetwork = status;
-    const query = navigator.permissions.query.bind(navigator.permissions);
-    navigator.permissions.query = (descriptor: any) =>
-      ["local-network-access", "local-network", "loopback-network"].includes(
-        descriptor.name,
-      )
-        ? Promise.resolve(status as PermissionStatus)
-        : query(descriptor);
-  }, state);
-
-  // the browser reports the change once per name the permission goes by
-  return (next: "prompt" | "granted" | "denied") =>
-    page.evaluate((value) => {
-      const status = (window as any).__localNetwork;
-      status.state = value;
-      for (let alias = 0; alias < 3; alias += 1) status.onchange?.();
-    }, next);
-};
-
 /** Runs the page's timers until the verdict shows a diagnosis. */
 const waitForDiagnosis = async (
   page: import("@playwright/test").Page,
@@ -709,9 +735,90 @@ test("a getname that never answers, with the permission already given, is a netw
   await waitForDiagnosis(page, "unreachable_timeout");
   // one silence is enough: no second request is made to confirm it
   expect(getname.requests).toEqual(["GET /health"]);
+  // the permission was there: the step that failed is the getname's
+  await expect(check(page, "permission")).toHaveAttribute(
+    "data-status",
+    "passed",
+  );
+  await expect(check(page, "reachability")).toHaveAttribute(
+    "data-status",
+    "failed",
+  );
 });
 
-test("silence while the browser may be asking for the permission asks for it first, then blames the network", async ({
+test("with the permission unanswered the getname is not judged: the run ends on the permission", async ({
+  page,
+  mockApi,
+}) => {
+  getname = await startGetname({ hang: true });
+  await withLocalNetworkPermission(page, "prompt");
+  const probes = permissionProbes(page);
+  mockApi.override("POST /public/getname-validation/plan", {
+    json: plan(getname),
+  });
+  mockApi.override("POST /public/getname-validation/result", {
+    json: saved(),
+  });
+
+  await page.clock.install();
+  await page.goto(`/validar-getname#${LINK}`);
+  await page.getByRole("button", { name: "Iniciar teste" }).click();
+
+  // while the answer is awaited the page says what the browser may be asking
+  await expect(check(page, "permission")).toHaveAttribute(
+    "data-status",
+    "running",
+  );
+  await expect(
+    page.getByText("Seu navegador pode pedir uma permissão"),
+  ).toBeVisible();
+
+  // the request may be waiting behind a prompt nobody answered: that is not
+  // a firewall, and nothing is said about the getname
+  await waitForDiagnosis(page, "permission_pending");
+  await expect(
+    page.getByText(
+      "O navegador ainda não tem a sua permissão para acessar a rede local",
+    ),
+  ).toBeVisible();
+  await expect(page.locator("[data-owner]")).toHaveAttribute("data-owner", "you");
+  await expect(check(page, "permission")).toHaveAttribute(
+    "data-status",
+    "failed",
+  );
+  await expect(check(page, "reachability")).toHaveCount(0);
+  await expect(
+    page.getByText("Seu navegador pode pedir uma permissão"),
+  ).toHaveCount(0);
+  // the permission of this computer itself is asked by the getname's own
+  // request: no other request stands in for it
+  expect(probes).toEqual([]);
+
+  // no prompt was there to answer, and it is the person who says so: only
+  // then is the silence the network's
+  await page.getByRole("button", { name: "Testar sem a permissão" }).click();
+  await waitForDiagnosis(page, "unreachable_timeout");
+  await expect(check(page, "permission")).toHaveAttribute(
+    "data-status",
+    "warning",
+  );
+
+  // the verdict shows before the receipt is posted
+  await expect.poll(() => receipts(mockApi).length).toBe(2);
+  const [first, second] = receipts(mockApi);
+  expect(first.diagnosis).toBe("permission_pending");
+  expect(first.checks.map((c: any) => c.id)).toEqual([
+    "config",
+    "environment",
+    "permission",
+  ]);
+  expect(second.diagnosis).toBe("unreachable_timeout");
+  expect(second.checks.find((c: any) => c.id === "permission").code).toBe(
+    "permission_pending",
+  );
+});
+
+test("testing again asks for the permission again instead of blaming the network", async ({
   page,
   mockApi,
 }) => {
@@ -727,24 +834,201 @@ test("silence while the browser may be asking for the permission asks for it fir
   await page.clock.install();
   await page.goto(`/validar-getname#${LINK}`);
   await page.getByRole("button", { name: "Iniciar teste" }).click();
-
-  // the request may be waiting behind a prompt nobody answered: not a
-  // firewall, not yet
   await waitForDiagnosis(page, "permission_pending");
-  await expect(
-    page.getByText("O navegador está aguardando a sua permissão"),
-  ).toBeVisible();
-  await expect(page.locator("[data-owner]")).toHaveAttribute("data-owner", "you");
+  await expect.poll(() => receipts(mockApi).length).toBe(1);
 
-  // no prompt was there to answer: the second silence is the network's
+  // a second click is not the person saying that nothing was asked
   await page.getByRole("button", { name: "Testar novamente" }).click();
-  await waitForDiagnosis(page, "unreachable_timeout");
-
-  // the verdict shows before the receipt is posted
+  await expect(check(page, "permission")).toHaveAttribute(
+    "data-status",
+    "running",
+  );
+  await waitForDiagnosis(page, "permission_pending");
   await expect.poll(() => receipts(mockApi).length).toBe(2);
-  const [first, second] = receipts(mockApi);
-  expect(first.diagnosis).toBe("permission_pending");
-  expect(second.diagnosis).toBe("unreachable_timeout");
+  expect(receipts(mockApi)[1].diagnosis).toBe("permission_pending");
+});
+
+test("allowing while the test waits goes on to the getname, whose silence is then the network's", async ({
+  page,
+  mockApi,
+}) => {
+  getname = await startGetname({ hang: true });
+  const setPermission = await withLocalNetworkPermission(page, "prompt");
+  mockApi.override("POST /public/getname-validation/plan", {
+    json: plan(getname),
+  });
+  mockApi.override("POST /public/getname-validation/result", {
+    json: saved(),
+  });
+
+  await page.clock.install();
+  await page.goto(`/validar-getname#${LINK}`);
+  await page.getByRole("button", { name: "Iniciar teste" }).click();
+  await expect(check(page, "permission")).toHaveAttribute(
+    "data-status",
+    "running",
+  );
+
+  // the person takes a while to read the prompt, then clicks Allow
+  await page.clock.runFor(20000);
+  await expect(verdict(page)).toHaveCount(0);
+  await setPermission("granted");
+
+  // one run: the permission first, then the getname with a deadline of its
+  // own - the time spent on the prompt is not held against it
+  await waitForDiagnosis(page, "unreachable_timeout");
+  await expect(check(page, "permission")).toHaveAttribute(
+    "data-status",
+    "passed",
+  );
+  await expect(check(page, "reachability")).toHaveAttribute(
+    "data-status",
+    "failed",
+  );
+  expect(getname.requests).toEqual(["GET /health", "GET /health"]);
+  await expect.poll(() => receipts(mockApi).length).toBe(1);
+  expect(receipts(mockApi)[0].environment.permissions["loopback-network"]).toBe(
+    "granted",
+  );
+});
+
+test("allowing while the test waits tests a getname that answers, in the same run", async ({
+  page,
+  mockApi,
+}) => {
+  // what a request held behind the prompt looks like: no answer yet
+  getname = await startGetname({ hang: true });
+  const setPermission = await withLocalNetworkPermission(page, "prompt");
+  mockApi.override("POST /public/getname-validation/plan", {
+    json: plan(getname),
+  });
+  mockApi.override("POST /public/getname-validation/result", {
+    json: saved(),
+  });
+
+  await page.goto(`/validar-getname#${LINK}`);
+  await page.getByRole("button", { name: "Iniciar teste" }).click();
+  await expect(check(page, "permission")).toHaveAttribute(
+    "data-status",
+    "running",
+  );
+
+  getname.control.hang = false;
+  await setPermission("granted");
+
+  await expect(verdict(page)).toHaveAttribute("data-diagnosis", "ok");
+  await expect(check(page, "permission")).toHaveAttribute(
+    "data-status",
+    "passed",
+  );
+  expect(receipts(mockApi)).toHaveLength(1);
+});
+
+test("blocking while the test waits ends on the permission, not on the getname", async ({
+  page,
+  mockApi,
+}) => {
+  getname = await startGetname({ hang: true });
+  const setPermission = await withLocalNetworkPermission(page, "prompt");
+  mockApi.override("POST /public/getname-validation/plan", {
+    json: plan(getname),
+  });
+  mockApi.override("POST /public/getname-validation/result", {
+    json: saved(),
+  });
+
+  await page.goto(`/validar-getname#${LINK}`);
+  await page.getByRole("button", { name: "Iniciar teste" }).click();
+  await expect(check(page, "permission")).toHaveAttribute(
+    "data-status",
+    "running",
+  );
+
+  // the person clicks Block: from then on the browser refuses the requests
+  getname.control.hang = false;
+  getname.control.down = true;
+  await setPermission("denied");
+
+  await expect(verdict(page)).toHaveAttribute(
+    "data-diagnosis",
+    "local_network_denied",
+  );
+  await expect(check(page, "permission")).toHaveAttribute(
+    "data-status",
+    "failed",
+  );
+  await expect(check(page, "reachability")).toHaveCount(0);
+});
+
+test("a getname that answers is not held back by a permission nobody was asked for", async ({
+  page,
+  mockApi,
+}) => {
+  // a getname published on the internet needs no permission: the browser
+  // reports it as unanswered and never asks
+  getname = await startGetname();
+  await withLocalNetworkPermission(page, "prompt");
+  const probes = permissionProbes(page);
+  mockApi.override("POST /public/getname-validation/plan", {
+    json: plan(getname),
+  });
+  mockApi.override("POST /public/getname-validation/result", {
+    json: saved(),
+  });
+
+  await page.goto(`/validar-getname#${LINK}`);
+  await page.getByRole("button", { name: "Iniciar teste" }).click();
+
+  await expect(verdict(page)).toHaveAttribute("data-diagnosis", "ok");
+  await expect(check(page, "permission")).toHaveAttribute(
+    "data-status",
+    "skipped",
+  );
+  expect(probes).toEqual([]);
+  expect(getname.requests.filter((r) => r === "GET /health")).toHaveLength(1);
+});
+
+test("a getname that cannot be reached brings no prompt up: the page makes the browser ask before blaming the connection", async ({
+  page,
+  mockApi,
+}) => {
+  // a name (.invalid never resolves, RFC 2606): the browser only asks for the
+  // permission once it has a connection, and this one never comes
+  const setPermission = await withLocalNetworkPermission(page, "prompt");
+  const probes = permissionProbes(page);
+  mockApi.override("POST /public/getname-validation/plan", {
+    json: plan({ url: "http://getname.invalid:8443/" }),
+  });
+  mockApi.override("POST /public/getname-validation/result", {
+    json: saved(),
+  });
+
+  await page.goto(`/validar-getname#${LINK}`);
+  await page.getByRole("button", { name: "Iniciar teste" }).click();
+
+  // a request that needs the same permission and depends on no server
+  await expect
+    .poll(() => probes, { timeout: 30000 })
+    .toEqual(["https://noharm-permission-check.local/"]);
+  // the failed connection is not a verdict yet: the permission comes first
+  await expect(check(page, "permission")).toHaveAttribute(
+    "data-status",
+    "running",
+  );
+  await expect(verdict(page)).toHaveCount(0);
+
+  await setPermission("granted");
+
+  // now the failure is the connection's, and the two clicks find out why
+  await expect(verdict(page)).toHaveAttribute("data-diagnosis", "unreachable", {
+    timeout: 30000,
+  });
+  await expect(check(page, "permission")).toHaveAttribute(
+    "data-status",
+    "passed",
+  );
+  await expect(option(page, "saw_not_found")).toBeVisible();
+  expect(probes).toHaveLength(1);
 });
 
 test("answering the permission prompt late restarts the test by itself", async ({
@@ -765,7 +1049,8 @@ test("answering the permission prompt late restarts the test by itself", async (
   await page.getByRole("button", { name: "Iniciar teste" }).click();
   await waitForDiagnosis(page, "permission_pending");
 
-  // the person clicks Allow on the prompt: the request goes through now
+  // the person clicks Allow on the prompt after the run gave up waiting: the
+  // request goes through now
   getname.control.hang = false;
   await setPermission("granted");
 
@@ -880,6 +1165,12 @@ test("a browser that blocks the local network says where to click, and the test 
     "local_network_denied",
   );
   await expect(page.locator("[data-owner]")).toHaveAttribute("data-owner", "you");
+  // the step that failed is the permission: the getname was never reached
+  await expect(check(page, "permission")).toHaveAttribute(
+    "data-status",
+    "failed",
+  );
+  await expect(check(page, "reachability")).toHaveCount(0);
   await expect(
     page.getByText('Em "Acesso à rede local" (ou "Dispositivos na rede local"), escolha Permitir.'),
   ).toBeVisible();

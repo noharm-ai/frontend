@@ -1562,7 +1562,7 @@
     },
     "permissionPrompt": {
       "title": "Your browser may ask for a permission",
-      "description": "If a question about access to the local network or to devices on the network shows up, click Allow. The test continues right after."
+      "description": "If a question about access to the local network or to devices on the network shows up, click Allow. The test continues as soon as you answer."
     },
     "invalid": {
       "title": "Invalid validation link",
@@ -1577,6 +1577,7 @@
     "checks": {
       "config": "Getname configuration",
       "environment": "Browser and network type",
+      "permission": "Local network access permission",
       "reachability": "Access to the getname",
       "health": "Service running",
       "database": "Hospital database",
@@ -1617,7 +1618,9 @@
       "saw_refused": "Connection refused",
       "saw_not_found": "Address not found (DNS)",
       "saw_timeout": "No answer",
-      "permission_pending": "No answer while the browser waited for the local network permission",
+      "permission_pending": "The browser has not been given the local network access permission yet",
+      "permission_granted": "Allowed in this browser",
+      "permission_not_required": "Not needed for this address",
       "custom_headers": "NoHarm uses headers of its own with this getname, which this page does not test",
       "answered": "Lookup answered"
     },
@@ -1663,11 +1666,11 @@
         ]
       },
       "permission_pending": {
-        "title": "The browser is waiting for your permission",
-        "description": "The test got no answer while the browser waited for the local network access permission for {{origin}}.",
+        "title": "The browser does not have your permission to access the local network yet",
+        "description": "Before calling the getname, the browser needs you to allow {{origin}} to access the local network, and that question was left unanswered. Without the permission there is no telling whether the getname answers: it has not been evaluated yet.",
         "steps": [
-          "If the browser shows a question about access to the local network (or to devices on the network), click Allow: the test starts again by itself.",
-          "If no question showed up, click Test again."
+          "If the browser is showing a question about access to the local network (or to devices on the network), click Allow: the test starts again by itself.",
+          "If the question was closed, click Test again: it shows up again."
         ]
       },
       "unreachable_timeout": {
@@ -1752,6 +1755,10 @@
       "saved": "You don't need to do anything. The NoHarm team already received this result in ticket {{ticket}} and will handle it with the hospital IT. When they let you know, open this link again and repeat the test.",
       "savedNoTicket": "You don't need to do anything. The NoHarm team already received this result and will handle it with the hospital IT. When they let you know, open this link again and repeat the test.",
       "unsaved": "The NoHarm team is the one that talks to the hospital IT, but the result has not reached them yet. Use \"Copy receipt\" and send it to NoHarm."
+    },
+    "permissionSkip": {
+      "question": "No question showed up in the browser?",
+      "action": "Test without the permission"
     },
     "guide": {
       "step1": "Open the getname in another tab",
