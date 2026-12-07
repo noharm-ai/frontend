@@ -7,10 +7,10 @@ import { InfectionControlStatusEnum } from "models/InfectionControlEnum";
 
 import { IFollowUpPending } from "./InfectionControlSlice";
 import {
-  DEFAULT_ORDER,
-  isWorklistOrder,
-  loadOrder,
-  WorklistOrder,
+  DEFAULT_SORT,
+  IWorklistSort,
+  loadSort,
+  toWorklistSort,
 } from "./worklistPreferences";
 
 export const PAGE_SIZE = 50;
@@ -197,7 +197,7 @@ export const filtersToRequest = (filters: IInfectionControlListFilters) => {
  */
 export const filtersToSearch = (
   filters: IInfectionControlListFilters,
-  orderBy: WorklistOrder = DEFAULT_ORDER,
+  sort: IWorklistSort = DEFAULT_SORT,
 ) => {
   const params = new URLSearchParams();
   const request = filtersToRequest(filters);
@@ -221,17 +221,18 @@ export const filtersToSearch = (
   if (filters.nonConforming) params.set("nonConforming", "1");
   if (request.activeCourse) params.set("activeCourse", "1");
   if (filters.includeNotRequired) params.set("includeNotRequired", "1");
-  if (orderBy !== DEFAULT_ORDER) params.set("orderBy", orderBy);
+  if (sort.orderBy !== DEFAULT_SORT.orderBy)
+    params.set("orderBy", sort.orderBy);
+  if (sort.orderDirection !== DEFAULT_SORT.orderDirection)
+    params.set("orderDirection", sort.orderDirection);
 
   return params.toString();
 };
 
 /** The worklist order of a filtersToSearch query string, the default without
  * one */
-export const orderFromSearch = (params: URLSearchParams): WorklistOrder => {
-  const order = params.get("orderBy");
-  return isWorklistOrder(order) ? order : DEFAULT_ORDER;
-};
+export const sortFromSearch = (params: URLSearchParams): IWorklistSort =>
+  toWorklistSort(params.get("orderBy"), params.get("orderDirection"));
 
 /**
  * The antimicrobial criteria of a filtersToSearch query string, without the
@@ -314,7 +315,7 @@ interface IInfectionControlListSlice {
   errorCode: string | null;
   filters: IInfectionControlListFilters;
   // how the backend orders the list, kept in this browser (worklistPreferences)
-  orderBy: WorklistOrder;
+  sort: IWorklistSort;
   // the latest load: switching filters quickly drops the responses to the
   // earlier ones
   requestId: string | null;
@@ -327,23 +328,23 @@ const initialState: IInfectionControlListSlice = {
   countLimited: false,
   errorCode: null,
   filters: DEFAULT_FILTERS,
-  orderBy: loadOrder(),
+  sort: loadSort(),
   requestId: null,
 };
 
 export const fetchFollowedAdmissions = createAsyncThunk(
   "infectionControlList/fetchFollowedAdmissions",
   async (
-    params: { filters: IInfectionControlListFilters; orderBy: WorklistOrder },
+    params: { filters: IInfectionControlListFilters; sort: IWorklistSort },
     thunkAPI,
   ) => {
-    const { filters, orderBy } = params;
+    const { filters, sort } = params;
     try {
       const response = await api.infectionControl.listAdmissions({
         ...filtersToRequest(filters),
         status: filters.status.length ? filters.status : ALL_STATUSES,
         // ordered before the limit cuts the list
-        orderBy,
+        ...sort,
         limit: LIST_LIMIT,
         offset: 0,
       });
@@ -387,7 +388,7 @@ export const fetchNextPending = createAsyncThunk(
     params: {
       admissionNumber: number;
       filters: IInfectionControlListFilters;
-      orderBy: WorklistOrder;
+      sort: IWorklistSort;
     },
     thunkAPI,
   ) => {
@@ -395,7 +396,7 @@ export const fetchNextPending = createAsyncThunk(
       const response = await api.infectionControl.listAdmissions({
         ...filtersToRequest(params.filters),
         status: [InfectionControlStatusEnum.PENDING],
-        orderBy: params.orderBy,
+        ...params.sort,
         limit: LIST_LIMIT,
         offset: 0,
       });
@@ -614,8 +615,8 @@ const infectionControlListSlice = createSlice({
     setFilters(state, action: PayloadAction<IInfectionControlListFilters>) {
       state.filters = action.payload;
     },
-    setOrderBy(state, action: PayloadAction<WorklistOrder>) {
-      state.orderBy = action.payload;
+    setSort(state, action: PayloadAction<IWorklistSort>) {
+      state.sort = action.payload;
     },
   },
   extraReducers(builder) {
@@ -643,6 +644,6 @@ const infectionControlListSlice = createSlice({
   },
 });
 
-export const { setFilters, setOrderBy } = infectionControlListSlice.actions;
+export const { setFilters, setSort } = infectionControlListSlice.actions;
 
 export const infectionControlListReducer = infectionControlListSlice.reducer;

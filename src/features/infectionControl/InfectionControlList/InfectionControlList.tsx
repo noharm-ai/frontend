@@ -6,7 +6,6 @@ import {
   Empty,
   Input,
   Pagination,
-  Select,
   Table,
   Tag,
   Tooltip,
@@ -37,15 +36,15 @@ import {
   LIST_LIMIT,
   listsClosed,
   PAGE_SIZE,
-  setOrderBy,
+  setSort,
 } from "../InfectionControlListSlice";
 import {
   loadHiddenColumns,
   saveHiddenColumns,
-  saveOrder,
-  WORKLIST_ORDERS,
+  saveSort,
   WorklistColumn,
-  WorklistOrder,
+  DEFAULT_SORT,
+  IWorklistSort,
 } from "../worklistPreferences";
 import { describePending } from "../followUp";
 import { Header, StateBox } from "../InfectionControl/InfectionControl.style";
@@ -53,6 +52,7 @@ import { InfectionControlSettings } from "../InfectionControlSettings/InfectionC
 import { WorklistBackfill } from "./WorklistBackfill/WorklistBackfill";
 import { WorklistCards } from "./WorklistCards/WorklistCards";
 import { WorklistColumns } from "./WorklistColumns/WorklistColumns";
+import { WorklistSort } from "./WorklistSort/WorklistSort";
 import { WorklistFilter } from "./WorklistFilter/WorklistFilter";
 import { ListBox, ListInfo } from "./InfectionControlList.style";
 
@@ -79,7 +79,7 @@ function usePatientNameUpdates(active: boolean) {
 
 /**
  * /controle-infeccao: the patients the infection control follows, the ones
- * pending longest first (or the highest global score first), with why they are
+ * pending longest first (or by global score), with why they are
  * pending and when they are due. The order and the columns shown are kept in
  * this browser
  */
@@ -87,7 +87,7 @@ export function InfectionControlList() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const isMobile = useIsMobile();
-  const { status, list, count, countLimited, errorCode, filters, orderBy } =
+  const { status, list, count, countLimited, errorCode, filters, sort } =
     useAppSelector((state) => state.infectionControlList);
   const [hiddenColumns, setHiddenColumns] =
     useState<WorklistColumn[]>(loadHiddenColumns);
@@ -96,21 +96,22 @@ export function InfectionControlList() {
   const search = normalize(useDeferredValue(searchText));
 
   const load = () => {
-    dispatch(fetchFollowedAdmissions({ filters, orderBy }));
+    dispatch(fetchFollowedAdmissions({ filters, sort }));
   };
 
   useEffect(() => {
     load();
-  }, [filters, orderBy]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [filters, sort]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the backend orders the list before its limit cuts it, so a new order
   // loads it again
-  const changeOrder = (value: WorklistOrder) => {
+  const changeSort = (value: IWorklistSort) => {
     trackInfectionControlAction(TrackedInfectionControlAction.CHANGE_ORDER, {
-      order: value,
+      order: value.orderBy,
+      direction: value.orderDirection,
     });
-    saveOrder(value);
-    dispatch(setOrderBy(value));
+    saveSort(value);
+    dispatch(setSort(value));
   };
 
   const changeColumns = (hidden: WorklistColumn[]) => {
@@ -144,7 +145,7 @@ export function InfectionControlList() {
 
   // the patient page opens in a new tab, so the worklist keeps its order,
   // filters and page; the filters go along for its next pending patient
-  const filtersSearch = filtersToSearch(filters, orderBy);
+  const filtersSearch = filtersToSearch(filters, sort);
   const patientUrl = (admission: IFollowedAdmission) =>
     `/controle-infeccao/${admission.admissionNumber}${filtersSearch ? `?${filtersSearch}` : ""}`;
 
@@ -223,10 +224,16 @@ export function InfectionControlList() {
       key: "globalScore",
       align: "center",
       // ordered by the backend, before its limit cuts the list: a click
-      // orders by it, another goes back to the default order
+      // orders by it, the highest first, another the lowest first, a third
+      // goes back to the default order
       sorter: true,
-      sortDirections: ["descend"],
-      sortOrder: orderBy === "globalScore" ? "descend" : null,
+      sortDirections: ["descend", "ascend"],
+      sortOrder:
+        sort.orderBy !== "globalScore"
+          ? null
+          : sort.orderDirection === "desc"
+            ? "descend"
+            : "ascend",
       render: (_, admission) => admission.globalScore ?? "-",
     },
     {
@@ -317,6 +324,7 @@ export function InfectionControlList() {
 
       <ListBox>
         <ListInfo data-kb="infectionControl.worklist.search">
+          <WorklistSort sort={sort} onChange={changeSort} />
           <Input
             placeholder={t("infectionControl.worklist.searchPlaceholder")}
             style={{ width: isMobile ? "100%" : 300 }}
@@ -332,18 +340,6 @@ export function InfectionControlList() {
             </Tag>
           </span>
           <div className="list-options">
-            <Select
-              data-kb="infectionControl.worklist.orderBy"
-              aria-label={t("infectionControl.worklist.orderBy")}
-              prefix={`${t("infectionControl.worklist.orderBy")}:`}
-              value={orderBy}
-              onChange={changeOrder}
-              options={WORKLIST_ORDERS.map((order) => ({
-                value: order,
-                label: t(`infectionControl.worklist.order.${order}`),
-              }))}
-              popupMatchSelectWidth={false}
-            />
             {/* the cards on phones show every field, and page themselves */}
             {!isMobile && (
               <WorklistColumns
@@ -435,10 +431,13 @@ export function InfectionControlList() {
                 if (extra.action !== "sort") return;
                 const { columnKey, order } =
                   sorter as SorterResult<IFollowedAdmission>;
-                changeOrder(
+                changeSort(
                   columnKey === "globalScore" && order
-                    ? "globalScore"
-                    : "status",
+                    ? {
+                        orderBy: "globalScore",
+                        orderDirection: order === "descend" ? "desc" : "asc",
+                      }
+                    : DEFAULT_SORT,
                 );
               }}
               // paged in the browser: below the list here, above it next to

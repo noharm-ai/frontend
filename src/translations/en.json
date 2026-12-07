@@ -2509,10 +2509,11 @@
       "validity": "Evaluation expires",
       "globalScore": "Global score",
       "globalScoreHint": "Global score of the patient's latest prescription, the same as in the prescription prioritization: Exams + Alerts + High alert + Antimicrobials + Different + Prescription total score.",
-      "orderBy": "Order by",
+      "orderBy": "Prioritize by",
+      "orderDirection": "Change order",
       "order": {
         "status": "Time in status",
-        "globalScore": "Highest global score"
+        "globalScore": "Global score"
       },
       "columns": "Columns",
       "columnsReset": "Restore default",

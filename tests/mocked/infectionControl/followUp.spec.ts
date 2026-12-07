@@ -4182,7 +4182,7 @@ test.describe("worklist", () => {
     await patientPage.close();
   });
 
-  test("orders by the global score, keeping the order in the browser", async ({
+  test("orders by the global score, either way, keeping the order in the browser", async ({
     page,
     mockApi,
   }) => {
@@ -4193,35 +4193,67 @@ test.describe("worklist", () => {
     await page.goto("/controle-infeccao");
     const row = page.getByRole("row", { name: new RegExp(`${ADMISSION}`) });
     await expect(row).toBeVisible({ timeout: 15000 });
+    const sortBox = page.locator(
+      '[data-kb="infectionControl.worklist.orderBy"]',
+    );
+    await expect(sortBox).toContainText("Priorizar por:");
+    expect(lists(mockApi).at(-1)).toMatchObject({
+      orderBy: "status",
+      orderDirection: "desc",
+    });
 
     // the backend orders before its limit cuts the list
     await pickOption(
       page,
-      '[data-kb="infectionControl.worklist.orderBy"]',
-      "Maior escore global",
+      '[data-kb="infectionControl.worklist.orderBy"] .ant-select',
+      "Escore global",
     );
-    await expect.poll(() => lists(mockApi).at(-1)?.orderBy).toBe("globalScore");
+    await expect
+      .poll(() => lists(mockApi).at(-1))
+      .toMatchObject({ orderBy: "globalScore", orderDirection: "desc" });
+
+    // the round button turns the order around
+    await sortBox.getByRole("button", { name: "Alterar ordem" }).click();
+    await expect
+      .poll(() => lists(mockApi).at(-1))
+      .toMatchObject({ orderBy: "globalScore", orderDirection: "asc" });
     // the patient page takes the order along, for its next pending patient
     await expect(row.getByRole("link", { name: "Abrir" })).toHaveAttribute(
       "href",
-      `${PAGE_URL}?orderBy=globalScore`,
+      `${PAGE_URL}?orderBy=globalScore&orderDirection=asc`,
     );
 
     // kept in this browser
     await page.reload();
     await expect(row).toBeVisible({ timeout: 15000 });
-    expect(lists(mockApi).at(-1)).toMatchObject({ orderBy: "globalScore" });
+    expect(lists(mockApi).at(-1)).toMatchObject({
+      orderBy: "globalScore",
+      orderDirection: "asc",
+    });
     const scoreHeader = page.getByRole("columnheader", {
       name: "Escore global",
     });
-    await expect(scoreHeader).toHaveAttribute("aria-sort", "descending");
+    await expect(scoreHeader).toHaveAttribute("aria-sort", "ascending");
 
     // a click on the column header goes back to the default order
     const listsBefore = lists(mockApi).length;
     await scoreHeader.click();
     await expect.poll(() => lists(mockApi).length).toBeGreaterThan(listsBefore);
-    expect(lists(mockApi).at(-1)).toMatchObject({ orderBy: "status" });
-    await expect(scoreHeader).not.toHaveAttribute("aria-sort", "descending");
+    expect(lists(mockApi).at(-1)).toMatchObject({
+      orderBy: "status",
+      orderDirection: "desc",
+    });
+    await expect(scoreHeader).not.toHaveAttribute("aria-sort");
+    await expect(sortBox.locator(".ant-select")).toContainText(
+      "Tempo na situação",
+    );
+
+    // and another to the highest score first
+    await scoreHeader.click();
+    await expect
+      .poll(() => lists(mockApi).at(-1))
+      .toMatchObject({ orderBy: "globalScore", orderDirection: "desc" });
+    await expect(scoreHeader).toHaveAttribute("aria-sort", "descending");
   });
 
   test("hides and shows columns, keeping them in the browser", async ({
@@ -5159,6 +5191,7 @@ test.describe("next pending", () => {
       admissionNumbers: [],
       overdueReview: false,
       orderBy: "status",
+      orderDirection: "desc",
       limit: 500,
       offset: 0,
     });
@@ -5245,15 +5278,16 @@ test.describe("next pending", () => {
   }) => {
     mockPendings(mockApi, [ADMISSION, ADMISSION + 4]);
 
-    await page.goto(`${PAGE_URL}?orderBy=globalScore`);
+    await page.goto(`${PAGE_URL}?orderBy=globalScore&orderDirection=asc`);
     await pickMoreAction(page, NEXT);
 
     expect(lists(mockApi)[0]).toMatchObject({
       status: [1],
       orderBy: "globalScore",
+      orderDirection: "asc",
     });
     await expect(page).toHaveURL(
-      `/controle-infeccao/${ADMISSION + 4}?orderBy=globalScore`,
+      `/controle-infeccao/${ADMISSION + 4}?orderBy=globalScore&orderDirection=asc`,
     );
   });
 

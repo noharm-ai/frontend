@@ -42,7 +42,7 @@ import { collectionsOf } from "../InfectionControlCultures/cultureCollections";
 import {
   fetchNextPending,
   filtersFromSearch,
-  orderFromSearch,
+  sortFromSearch,
 } from "../InfectionControlListSlice";
 import { CourseGantt } from "../CourseGantt/CourseGantt";
 import { CourseList } from "../CourseList/CourseList";
@@ -259,7 +259,7 @@ export function InfectionControl() {
       fetchNextPending({
         admissionNumber: Number(admissionNumber),
         filters: filtersFromSearch(searchParams),
-        orderBy: orderFromSearch(searchParams),
+        sort: sortFromSearch(searchParams),
       }),
     ).then((response: any) => {
       setNextLoading(false);
