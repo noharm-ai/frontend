@@ -116,12 +116,15 @@ export function SecondaryFilters() {
             >
               <div className="form-label-actions">
                 <Tooltip
-                  title={t("infectionControl.worklist.filters.activeCourseHint")}
+                  title={t(
+                    "infectionControl.worklist.filters.activeCourseHint",
+                  )}
                 >
                   <label htmlFor="activeCourse">
                     {t("infectionControl.worklist.filters.activeCourse")}:
                   </label>
-                </Tooltip>
+                </Tooltip>{" "}
+                <HelpTextIcon pageKey="controle-infeccao-antimicrobiano-ativo" />
               </div>
               <div className="form-input">
                 <Switch
