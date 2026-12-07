@@ -102,6 +102,25 @@ const openList = async (page: Page, name = NAME) => {
   await showList(page, name);
 };
 
+/** The same user comes back from the identity provider, in a tab. */
+const loginBySso = async (
+  tab: Page,
+  mockApi: MockApi,
+  overrides: Record<string, unknown> = {},
+) => {
+  mockApi.override("GET /auth-provider/:schema", {
+    json: { status: "success", data: { flow: "implicit" } },
+  });
+  mockApi.override("POST /auth-provider", {
+    json: {
+      status: "success",
+      data: { ...loadFixture("auth/authenticate.json"), ...overrides },
+    },
+  });
+  await tab.goto("/login-callback/demo#id_token=e2e");
+  await expect(tab.getByText("E2E Test").first()).toBeVisible();
+};
+
 const storedNames = async (page: Page, key = cacheKey()) =>
   (await readStoredCache(page, key))?.entries.map(([, data]) => data.name) ??
   null;
@@ -203,15 +222,8 @@ test.describe("across sessions", () => {
 
     // the same user comes back from the identity provider in another tab:
     // nothing changed for the first one
-    mockApi.override("GET /auth-provider/:schema", {
-      json: { status: "success", data: { flow: "implicit" } },
-    });
-    mockApi.override("POST /auth-provider", {
-      json: { status: "success", data: loadFixture("auth/authenticate.json") },
-    });
     const tab = await page.context().newPage();
-    await tab.goto("/login-callback/demo#id_token=e2e");
-    await expect(tab.getByText("E2E Test").first()).toBeVisible();
+    await loginBySso(tab, mockApi);
     await openList(tab);
 
     await expect(page.getByText(NAME).first()).toBeVisible();
@@ -316,6 +328,53 @@ test.describe("across sessions", () => {
 
     expect(keyRequests(mockApi)).toBe(1);
   });
+});
+
+test("a login in another tab keeps the names a tab only has in memory", async ({
+  page,
+  mockApi,
+}) => {
+  // as in a page served without https: this tab stores nothing and never
+  // had a key, its names are in memory only
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "indexedDB", { value: undefined });
+  });
+  await openList(page);
+  expect(keyRequests(mockApi)).toBe(0);
+
+  const tab = await page.context().newPage();
+  await loginBySso(tab, mockApi);
+  await openList(tab);
+
+  // the same session: its names are still its own
+  await expect(page.getByText(NAME).first()).toBeVisible();
+});
+
+test("a session that shows no names takes them out of every tab", async ({
+  page,
+  mockApi,
+}) => {
+  await openList(page);
+  await expectStored(page, [NAME]);
+
+  // the same user, in the same schema, starts a session without names (a
+  // training recording): the backend gives it no key
+  mockApi.override("GET /names/cache-key", {
+    json: { status: "success", data: null },
+  });
+  const tab = await page.context().newPage();
+  await loginBySso(tab, mockApi, {
+    namesCacheKey: null,
+    userFeatures: ["DISABLE_GETNAME"],
+  });
+
+  // the names of the session before are not on any screen
+  await expect(page.getByText(NAME)).toHaveCount(0);
+  await tab.goto(LIST);
+  await expect(tab.getByText(`Paciente ${ID_PATIENT}`).first()).toBeVisible();
+  await expect(tab.getByText(NAME)).toHaveCount(0);
+  // what is stored stays, closed, for the sessions that do show them
+  expect(await storedNames(page)).toEqual([NAME]);
 });
 
 test("a new tab takes the key from a tab that has it", async ({
@@ -440,6 +499,70 @@ test("without the key the names stay in memory only", async ({
   expect(nameRequests(mockApi)).toBeGreaterThan(requested);
 });
 
+test("the key is asked for again later without holding the names back", async ({
+  page,
+  mockApi,
+}) => {
+  await page.clock.install();
+  mockApi.override("GET /names/cache-key", {
+    status: 500,
+    json: { status: "error" },
+  });
+  await openList(page);
+  expect(keyRequests(mockApi)).toBe(1);
+
+  // past the wait the key is asked for again, and this time the backend
+  // takes its time to answer
+  await page.clock.fastForward(61_000);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  mockApi.override("GET /names/cache-key", async (route) => {
+    await held;
+    await route.fulfill({ json: { status: "success", data: cacheKey() } });
+  });
+  mockApi.override("POST /prescriptions", listOf(OTHER_ID));
+  mockApi.override("POST /names", {
+    json: [{ status: "success", idPatient: OTHER_ID, name: OTHER_NAME }],
+  });
+
+  // the names do not wait for it
+  await showList(page, OTHER_NAME);
+  await expect.poll(() => keyRequests(mockApi)).toBe(2);
+
+  // and when it comes, the ones resolved meanwhile are stored
+  release();
+  await expectStored(page, [NAME, OTHER_NAME]);
+});
+
+test("names whose write failed are written by a later try", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    // the first write to IndexedDB fails
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (
+      ...args: Parameters<IDBObjectStore["put"]>
+    ) {
+      if (!sessionStorage.getItem("e2e-put-failed")) {
+        sessionStorage.setItem("e2e-put-failed", "1");
+        throw new DOMException("e2e", "UnknownError");
+      }
+      return put.apply(this, args);
+    };
+  });
+
+  await openList(page);
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem("e2e-put-failed")))
+    .toBe("1");
+  expect(await readStoredCache(page)).toBeNull();
+
+  // no other name arrives: the write is tried again by itself
+  await page.clock.fastForward(31_000);
+  await expectStored(page, [NAME]);
+});
+
 test("a backend without the endpoint answers something else: memory only", async ({
   page,
   mockApi,
@@ -541,6 +664,49 @@ test.describe("between tabs", () => {
     });
     await showList(page, renamed);
     await expectStored(page, [renamed]);
+  });
+
+  test("a tab that was not told of a clear does not write the cleared names back", async ({
+    page,
+    mockApi,
+  }) => {
+    // this tab never hears the others clear the cache: as when its write
+    // comes right after the clear, before the word of it
+    await page.addInitScript(() => {
+      const Real = window.BroadcastChannel;
+      window.BroadcastChannel = class extends Real {
+        constructor(name: string) {
+          super(name);
+          if (name === "noharm-patient-names") {
+            Object.defineProperty(this, "onmessage", {
+              get: () => null,
+              set: () => {},
+            });
+          }
+        }
+      };
+    });
+    await openList(page);
+    await expectStored(page, [NAME]);
+
+    const tab = await page.context().newPage();
+    await clearCache(tab);
+    await expect.poll(() => readStoredCache(page)).toBeNull();
+    await expect(page.getByText(NAME).first()).toBeVisible();
+
+    // its next write finds the cache cleared: the name it held from before
+    // does not go back to the disk
+    mockApi.override("POST /prescriptions", listOf(OTHER_ID));
+    mockApi.override("POST /names", {
+      json: [{ status: "success", idPatient: OTHER_ID, name: OTHER_NAME }],
+    });
+    await showList(page, OTHER_NAME);
+    await page.waitForTimeout(1500);
+    expect(await readStoredCache(page)).toBeNull();
+
+    // and from then on it stores what it resolves
+    await showList(page, OTHER_NAME);
+    await expectStored(page, [OTHER_NAME]);
   });
 
   test("a tab does not overwrite the names another tab stored", async ({

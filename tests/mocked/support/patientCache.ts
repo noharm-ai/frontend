@@ -21,7 +21,7 @@ export type StoredCache = {
 
 /**
  * Reads the cache the app stored for a key straight from IndexedDB. Null when
- * nothing is stored for it. Throws when the key does not decrypt it.
+ * no names are stored for it. Throws when the key does not decrypt it.
  */
 export const readStoredCache = (
   page: Page,
@@ -52,7 +52,8 @@ export const readStoredCache = (
     });
     db.close();
 
-    if (!record) {
+    // a cleared cache leaves a record without names: only the clear's token
+    if (!record?.data) {
       return null;
     }
 

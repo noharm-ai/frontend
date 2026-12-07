@@ -27,18 +27,40 @@ export interface Vault {
    * Replaces what is stored by what `merge` makes of it, or leaves it alone
    * when `merge` answers null. No other tab writes in between, so what
    * another tab stored is merged, not overwritten.
+   *
+   * `cleared` tells `merge` that the cache was cleared since this tab last
+   * looked, by a clear it was not told of (`expect`): the names it holds
+   * from before must not be written back.
    */
   update(
-    merge: (stored: CacheEntries | null) => CacheEntries | null,
+    merge: (
+      stored: CacheEntries | null,
+      cleared: boolean,
+    ) => CacheEntries | null,
   ): Promise<void>;
-  clear(): Promise<void>;
+  /**
+   * Tells of a clear this tab knows of, its own or one another tab told it
+   * of, each named by a token: `update` does not report it.
+   */
+  expect(token: string): void;
+  /**
+   * Drops what is stored, unless the clear named by `token` was already
+   * made: every tab told of a clear makes it, and only the first one drops
+   * anything, so the names stored after it stay.
+   */
+  clear(token: string): Promise<void>;
 }
 
 type StoredRecord = {
   v: number;
-  iv: Uint8Array<ArrayBuffer>;
-  data: ArrayBuffer;
+  /** token of the last clear: what is stored, if anything, came after it */
+  cleared?: string;
+  // absent in what a clear leaves: no names, only its token
+  iv?: Uint8Array<ArrayBuffer>;
+  data?: ArrayBuffer;
 };
+
+type Stored = { entries: CacheEntries | null; cleared: string | null };
 
 const DB_NAME = "noharm-patient-names";
 const STORE = "caches";
@@ -80,10 +102,14 @@ function openDb(): Promise<IDBDatabase> {
     };
     request.onerror = () => {
       clearTimeout(timer);
+      expired = true;
       reject(request.error);
     };
     request.onblocked = () => {
       clearTimeout(timer);
+      // given up on, but the request goes on: when it gets through, the
+      // connection is closed instead of left open for good
+      expired = true;
       reject(new Error("patient cache db is blocked"));
     };
   });
@@ -179,14 +205,26 @@ export async function openVault(cacheKey: CacheKey): Promise<Vault> {
   const additionalData = new TextEncoder().encode(`${FORMAT}:${keyId}`);
   const lockName = LOCK_PREFIX + keyId;
 
-  const read = async (): Promise<CacheEntries | null> => {
-    const record = await withStore<StoredRecord | undefined>(
-      "readonly",
-      (store) => store.get(keyId),
+  // The clear what is stored was at when this tab last looked, and the ones
+  // it knows of: a clear that is neither was made without this tab knowing.
+  let seen: string | null = null;
+  const expected = new Set<string>();
+
+  const get = () =>
+    withStore<StoredRecord | undefined>("readonly", (store) =>
+      store.get(keyId),
     );
 
+  const load = async (): Promise<Stored> => {
+    const record = await get();
+
     if (!record || record.v !== FORMAT) {
-      return null;
+      return { entries: null, cleared: null };
+    }
+
+    const cleared = typeof record.cleared === "string" ? record.cleared : null;
+    if (!record.iv || !record.data) {
+      return { entries: null, cleared };
     }
 
     try {
@@ -196,15 +234,18 @@ export async function openVault(cacheKey: CacheKey): Promise<Vault> {
         record.data,
       );
       const entries = JSON.parse(new TextDecoder().decode(plain));
-      return Array.isArray(entries) ? entries : null;
+      return { entries: Array.isArray(entries) ? entries : null, cleared };
     } catch {
       // another key (the backend secret changed) or a corrupted record:
       // start over, the next write replaces it
-      return null;
+      return { entries: null, cleared };
     }
   };
 
-  const write = async (entries: CacheEntries): Promise<void> => {
+  const write = async (
+    entries: CacheEntries,
+    cleared: string | null,
+  ): Promise<void> => {
     const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
     const data = await crypto.subtle.encrypt(
       { name: "AES-GCM", iv, additionalData },
@@ -212,23 +253,45 @@ export async function openVault(cacheKey: CacheKey): Promise<Vault> {
       new TextEncoder().encode(JSON.stringify(entries)),
     );
     const record: StoredRecord = { v: FORMAT, iv, data };
+    if (cleared !== null) record.cleared = cleared;
 
     await withStore("readwrite", (store) => store.put(record, keyId));
   };
 
   return {
-    read,
+    async read() {
+      const stored = await load();
+      seen = stored.cleared;
+
+      return stored.entries;
+    },
 
     update(merge) {
       return alone(lockName, async () => {
-        const next = merge(await read());
-        if (next) await write(next);
+        const stored = await load();
+        const cleared =
+          stored.cleared !== seen &&
+          !(stored.cleared !== null && expected.has(stored.cleared));
+        seen = stored.cleared;
+
+        const next = merge(stored.entries, cleared);
+        if (next) await write(next, stored.cleared);
       });
     },
 
-    clear() {
+    expect(token) {
+      expected.add(token);
+    },
+
+    clear(token) {
+      expected.add(token);
+
       return alone(lockName, async () => {
-        await withStore("readwrite", (store) => store.delete(keyId));
+        const record = await get();
+        if (record?.v === FORMAT && record.cleared === token) return;
+
+        const tombstone: StoredRecord = { v: FORMAT, cleared: token };
+        await withStore("readwrite", (store) => store.put(tombstone, keyId));
       });
     },
   };

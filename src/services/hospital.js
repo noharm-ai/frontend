@@ -46,7 +46,7 @@ const unlockPatientCache = () => {
   if (FeatureService.has("DISABLE_GETNAME")) {
     // no names here, so no cache is ever opened: what an older version left
     // in plain text is dropped now
-    patientCache.removeLegacyCache();
+    patientCache.sweepLegacyCache();
     return Promise.resolve();
   }
 

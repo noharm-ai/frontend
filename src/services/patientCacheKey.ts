@@ -16,6 +16,10 @@ import { currentSession } from "utils/session";
  * The tabs also tell each other when the session ends (`lock`: names and key
  * leave every tab's memory) and when one starts (`session`: the tabs of
  * another session drop theirs, and all of them open the cache again).
+ *
+ * A session that shows no patient name (a training recording) comes with no
+ * key (`namesCacheKey: null`): it locks every tab, so the names of the same
+ * user's other sessions are not on screen in it.
  */
 
 type Held = {
@@ -39,8 +43,6 @@ const SESSION_WAIT = 50;
 const SESSION_TRIES = 20;
 
 let held: Held | null = null;
-// The session the names this tab has in memory belong to.
-let known: string | null = null;
 // Opens the cache of the session, as the app does it (services/hospital).
 let reopen: (() => void) | null = null;
 const waiting = new Map<string, (key: CacheKey) => void>();
@@ -50,10 +52,16 @@ const channel =
     ? new BroadcastChannel(CHANNEL_NAME)
     : null;
 
+// The session the names, or the key, this tab holds belong to. The names
+// count as much as the key: a tab may hold names and never have had a key (a
+// browser that cannot store the cache keeps them in memory only).
+function mine(): string | null {
+  return patientCache.session() ?? held?.session ?? null;
+}
+
 // Forgets, in this tab, the key and the names of the session it was in.
 function forget(): void {
   held = null;
-  known = null;
   patientCache.lock();
 }
 
@@ -86,7 +94,8 @@ if (channel) {
     if (data?.type === "session") {
       // the same user and schema logged in again: the names stay. Another
       // one: they are not this session's any more
-      if (data.session !== known) forget();
+      const own = mine();
+      if (own !== null && own !== data.session) forget();
       reopenFor(data.session);
       return;
     }
@@ -159,7 +168,6 @@ export async function loadCacheKey(): Promise<CacheKey> {
     throw new Error("not logged in");
   }
 
-  known = session;
   if (held?.session === session) {
     return held.key;
   }
@@ -180,13 +188,22 @@ export async function loadCacheKey(): Promise<CacheKey> {
  * (`namesCacheKey`). Call it once the tokens are in storage. The names in
  * memory are dropped unless they are this session's (the same user logging in
  * again), and the other tabs are told, so they follow.
+ *
+ * A key of `null` is the backend saying this session shows no patient name:
+ * names and key leave every tab. No key at all (an older backend) is not
+ * that: the key is then asked for.
  */
 export function startSession(key: unknown): void {
+  if (key === null) {
+    lockPatientCache();
+    return;
+  }
+
   const session = currentSession();
+  const own = mine();
 
   // another user or schema: the names in memory are not this session's
-  if (!session || session !== known) forget();
-  known = session;
+  if (!session || (own !== null && own !== session)) forget();
 
   if (session && isCacheKey(key)) {
     held = { session, key };

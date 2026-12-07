@@ -40,16 +40,19 @@ export type KeyLoader = () => Promise<CacheKey>;
 // evicted first, keeping memory usage and the stored payload bounded.
 const MAX_ENTRIES = 5000;
 const PERSIST_DELAY = 500;
+// After a write failed, how long until it is tried again by itself.
+const PERSIST_RETRY_DELAY = 30000;
 // After the key could not be had, how long until it is asked for again.
 const UNLOCK_RETRY_DELAY = 60000;
 // localStorage keys of the plain-text cache older versions wrote, per schema.
 const LEGACY_PREFIX = "patientNamesCache_";
 // localStorage mark of a cache cleared while it could not be opened, per
-// session: it holds no name, only that the stored cache is to be dropped.
+// session: it holds no name, only the token of the clear still to be made.
 const DISCARD_PREFIX = "patientNamesDiscard_";
 const CHANNEL_NAME = "noharm-patient-names";
 
-type Message = { type: "cleared"; session: string };
+// `token` names the clear, so every tab makes the same one (see the vault).
+type Message = { type: "cleared"; session: string; token?: string };
 
 const channel =
   typeof BroadcastChannel !== "undefined"
@@ -93,14 +96,27 @@ function readLegacy(schema: string): CacheEntries {
   }
 }
 
-/**
- * Drops every plain-text cache an older version left, of this schema and of
- * the others: the ones of other schemas cannot be moved (each has its own
- * key) and must not stay. The cache does it once it is open; call it where it
- * never will be (a schema without getname).
- */
-export function removeLegacyCache(): void {
+// Drops every plain-text cache an older version left, of this schema and of
+// the others: the ones of other schemas cannot be moved (each has its own
+// key) and must not stay.
+function removeLegacyCache(): void {
+  legacySwept = true;
   getStorageKeys(LEGACY_PREFIX).forEach(removeStorageItem);
+}
+
+let legacySwept = false;
+
+/**
+ * Drops the plain-text caches of an older version where no cache is ever
+ * opened to take them over (a schema without getname). Cheap to call at
+ * every render: the storage is gone through once per page load.
+ */
+export function sweepLegacyCache(): void {
+  if (!legacySwept) removeLegacyCache();
+}
+
+function newToken(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
 }
 
 // Discards malformed entries, e.g. leftovers written by an older app version
@@ -155,14 +171,23 @@ function mergeStored(
 }
 
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let persistAt = 0;
 // Writes run one after the other, so an older snapshot never lands on a newer.
 let writing: Promise<void> = Promise.resolve();
 
 // Writes are batched: many names usually arrive at once (one request per
 // patient), and encrypting the whole cache for each one is expensive.
-function schedulePersist(): void {
-  if (persistTimer || !vault) return;
-  persistTimer = setTimeout(flush, PERSIST_DELAY);
+function schedulePersist(delay = PERSIST_DELAY): void {
+  if (!vault) return;
+
+  const at = Date.now() + delay;
+  if (persistTimer) {
+    // a write is due sooner, or as soon: it takes these names with it
+    if (persistAt <= at) return;
+    clearTimeout(persistTimer);
+  }
+  persistAt = at;
+  persistTimer = setTimeout(flush, delay);
 }
 
 // Takes the snapshot now and writes it in the background. The write may not
@@ -182,9 +207,15 @@ function flush(): void {
 
   writing = writing
     .then(() =>
-      target.update((stored) => {
+      target.update((stored, cleared) => {
         // cleared meanwhile, here or in another tab: these names are gone
         if (taken !== clears) return null;
+        if (cleared) {
+          // by a tab whose word did not get here yet: the names this tab
+          // holds are from before, and are not written back
+          if (target === vault) forgetNames();
+          return null;
+        }
 
         const merged = mergeStored(validEntries(stored), entries, resolved);
         if (target === vault) adopt(merged);
@@ -193,9 +224,10 @@ function flush(): void {
       }),
     )
     .catch(() => {
-      // not written: these are still to be stored
+      // not written: these are still to be stored, by a later write
       if (target === vault && taken === clears) {
         resolved.forEach((key) => fresh.add(key));
+        schedulePersist(PERSIST_RETRY_DELAY);
       }
     });
 }
@@ -217,11 +249,12 @@ function adopt(merged: Map<string, PatientData>): void {
 }
 
 // Removes what is stored, after the writes already on their way.
-function dropStored(): void {
+function dropStored(token: string): void {
   if (!vault) return;
 
   const target = vault;
-  writing = writing.then(() => target.clear()).catch(() => {});
+  target.expect(token);
+  writing = writing.then(() => target.clear(token)).catch(() => {});
 }
 
 if (typeof window !== "undefined") {
@@ -249,14 +282,20 @@ let fresh = new Set<string>();
 let clears = 0;
 // The stored cache of this session, once its key arrived.
 let vault: Vault | null = null;
-// Set from the moment the key is asked for; never rejects.
+// The attempt to open the stored cache on its way, or the one that opened
+// it; never rejects.
 let unlocking: Promise<void> | null = null;
+// An attempt of this session failed: the next ones are not waited for.
+let unlockFailed = false;
 let unlockFailedAt = 0;
+// The session the names in memory belong to, from the first one put there.
+let owner: string | null = null;
 // Bumped whenever the session changes, so the answer of an unlock started in
 // the previous one is dropped.
 let generation = 0;
-// The cache was cleared, in this page load, before the stored one was read.
-let discardStored = false;
+// Token of the clear made, in this page load, before the stored cache was
+// read: it is still to be made there.
+let discardStored: string | null = null;
 
 // Forgets everything in memory. What is stored stays, for the next unlock.
 function reset(): void {
@@ -267,8 +306,10 @@ function reset(): void {
   fresh = new Set();
   vault = null;
   unlocking = null;
+  unlockFailed = false;
   unlockFailedAt = 0;
-  discardStored = false;
+  owner = null;
+  discardStored = null;
 }
 
 function discardMark(): string | null {
@@ -276,22 +317,22 @@ function discardMark(): string | null {
   return session ? DISCARD_PREFIX + session : null;
 }
 
-// Whether the cache was cleared while it could not be opened, in this page
-// load (the flag) or in an earlier one (the mark left in storage): a reload
+// The clear made while the cache could not be opened, if any, in this page
+// load (in memory) or in an earlier one (the mark left in storage): a reload
 // or a logout in between must not bring the cleared names back.
-function takeDiscard(): boolean {
+function takeDiscard(): string | null {
   const mark = discardMark();
-  const marked = mark !== null && getStorageItem(mark) !== null;
+  const marked = mark ? getStorageItem(mark) : null;
   if (mark) removeStorageItem(mark);
 
-  const discard = discardStored || marked;
-  discardStored = false;
+  const token = discardStored ?? marked;
+  discardStored = null;
 
-  return discard;
+  return token;
 }
 
-// Forgets the names, in memory and on disk.
-function dropNames(): void {
+// Forgets the names this tab has in memory.
+function forgetNames(): void {
   if (persistTimer) {
     clearTimeout(persistTimer);
     persistTimer = null;
@@ -299,12 +340,18 @@ function dropNames(): void {
   mem = new Map();
   fresh = new Set();
   clears++;
+  notify();
+}
+
+// Forgets the names, in memory and on disk, by the clear `token` names.
+function dropNames(token: string): void {
+  forgetNames();
 
   if (vault) {
-    dropStored();
+    dropStored(token);
   } else {
     // not open yet: what is stored is dropped as soon as it is
-    discardStored = true;
+    discardStored = token;
   }
 }
 
@@ -314,8 +361,7 @@ if (channel) {
     // otherwise be written back by its next write
     if (data?.type === "cleared" && data.session === currentSession()) {
       ensureSchemaLoaded();
-      dropNames();
-      notify();
+      dropNames(data.token ?? newToken());
     }
   };
 }
@@ -333,7 +379,8 @@ function ensureSchemaLoaded(): void {
 // Merges the stored cache under what was resolved while the key was on its
 // way, and moves an older version's plain-text cache into the encrypted one.
 function hydrate(stored: CacheEntries | null): void {
-  const discard = takeDiscard();
+  const token = takeDiscard();
+  const discard = token !== null;
   const legacy = discard ? [] : readLegacy(getSchema());
   const older = discard ? [] : [...legacy, ...validEntries(stored)];
   const newer = Array.from(mem.entries());
@@ -347,7 +394,7 @@ function hydrate(stored: CacheEntries | null): void {
   trim(mem);
 
   // the cache was cleared while it could not be opened
-  if (discard) dropStored();
+  if (token !== null) dropStored(token);
 
   if (changed) flush();
   removeLegacyCache();
@@ -359,44 +406,54 @@ function hydrate(stored: CacheEntries | null): void {
  * `loadKey`. Safe to call at will: the key is asked for once per page load,
  * and every caller shares that request. Never rejects: when the key or the
  * storage cannot be had the names stay in memory only, and the key is asked
- * for again after a while.
+ * for again after a while. That later attempt is not waited for: it would
+ * hold the names back each time, for as long as a backend that does not
+ * answer takes.
  *
  * Await it before checking the cache to decide what to request, otherwise the
  * names stored by a previous page load are requested again.
  */
 export function unlock(loadKey: KeyLoader): Promise<void> {
   ensureSchemaLoaded();
+  owner ??= currentSession();
 
   if (!isVaultSupported()) {
     // nothing can be stored encrypted in this browser (e.g. a page served
     // without https), and what was left in plain text must not stay either
-    removeLegacyCache();
+    sweepLegacyCache();
     return Promise.resolve();
   }
 
-  if (unlocking) return unlocking;
-  if (Date.now() - unlockFailedAt < UNLOCK_RETRY_DELAY) {
-    return Promise.resolve();
+  if (!unlocking && Date.now() - unlockFailedAt >= UNLOCK_RETRY_DELAY) {
+    const started = generation;
+    unlocking = (async () => {
+      try {
+        const opened = await openVault(await loadKey());
+        const stored = await opened.read();
+        if (started !== generation) return;
+
+        vault = opened;
+        hydrate(stored);
+      } catch {
+        if (started !== generation) return;
+
+        unlocking = null;
+        unlockFailed = true;
+        unlockFailedAt = Date.now();
+      }
+    })();
   }
 
-  const started = generation;
-  unlocking = (async () => {
-    try {
-      const opened = await openVault(await loadKey());
-      const stored = await opened.read();
-      if (started !== generation) return;
+  return unlocking && !unlockFailed ? unlocking : Promise.resolve();
+}
 
-      vault = opened;
-      hydrate(stored);
-    } catch {
-      if (started !== generation) return;
-
-      unlocking = null;
-      unlockFailedAt = Date.now();
-    }
-  })();
-
-  return unlocking;
+/**
+ * The session the names this tab holds belong to, or null while it holds
+ * none and opened no cache.
+ */
+export function session(): string | null {
+  ensureSchemaLoaded();
+  return owner;
 }
 
 /** Whether the stored cache of this session has been read into memory. */
@@ -417,6 +474,7 @@ export function lock(): void {
 
 function put(data: PatientData): void {
   const key = String(data.idPatient);
+  owner ??= currentSession();
   loadingIds.delete(key);
   fresh.add(key);
   mem.delete(key);
@@ -491,16 +549,15 @@ export function clearCache(): void {
   ensureSchemaLoaded();
   removeStorageItem(LEGACY_PREFIX + getSchema());
 
+  const token = newToken();
   const mark = discardMark();
-  if (!vault && mark) setStorageItem(mark, "1");
-  dropNames();
+  if (!vault && mark) setStorageItem(mark, token);
+  dropNames(token);
 
   const session = currentSession();
   if (session) {
-    channel?.postMessage({ type: "cleared", session } satisfies Message);
+    channel?.postMessage({ type: "cleared", session, token } satisfies Message);
   }
-
-  notify();
 }
 
 export function subscribe(fn: Listener): () => void {
