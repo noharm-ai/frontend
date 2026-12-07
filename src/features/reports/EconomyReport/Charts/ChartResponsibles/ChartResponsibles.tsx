@@ -1,4 +1,10 @@
-import React from "react";
+import type {
+  DefaultLabelFormatterCallbackParams,
+  EChartsOption,
+  TooltipComponentFormatterCallbackParams,
+} from "echarts";
+import { format } from "echarts";
+import type { EconomyChartProps } from "../../economyReportTypes";
 
 import { EChartBase } from "components/EChartBase";
 import { HIDDEN_NAME } from "utils/report";
@@ -6,22 +12,40 @@ import { FeatureService } from "services/FeatureService";
 import Feature from "models/Feature";
 import { formatCurrency } from "utils/number";
 
-export default function ChartDepartments({ reportData, isLoading }) {
+interface EconomyBarDatum {
+  value: string;
+  total: string;
+}
+
+// axis-trigger tooltips also get the hovered category, which echarts' types leave out
+type AxisTooltipParam = DefaultLabelFormatterCallbackParams & {
+  axisValue?: string | number;
+};
+
+export function ChartResponsibles({
+  reportData,
+  isLoading,
+}: EconomyChartProps) {
   const hideNames = FeatureService.has(Feature.HIDE_NAMES);
-  const chartOptions = {
+  const chartOptions: EChartsOption = {
     tooltip: {
       trigger: "axis",
       axisPointer: {
         type: "shadow",
       },
-      formatter: function (params) {
-        const labels = params.map((p) => {
-          return `<strong>${p.seriesName}:</strong> R$ ${formatCurrency(
-            p.value
+      formatter: function (params: TooltipComponentFormatterCallbackParams) {
+        const list = (
+          Array.isArray(params) ? params : [params]
+        ) as AxisTooltipParam[];
+        if (!list.length) return "";
+        // ECharts renders the formatter's string as HTML: escape the names
+        const labels = list.map((p) => {
+          return `<strong>${format.encodeHTML(p.seriesName ?? "")}:</strong> R$ ${formatCurrency(
+            p.value,
           )}`;
         });
 
-        return `${params[0].axisValue}<br/> ${labels.join("<br/>")}`;
+        return `${format.encodeHTML(String(list[0].axisValue ?? ""))}<br/> ${labels.join("<br/>")}`;
       },
     },
     legend: {},
@@ -37,8 +61,8 @@ export default function ChartDepartments({ reportData, isLoading }) {
     },
     yAxis: {
       type: "category",
-      data: reportData?.departmentsSummary
-        ? reportData?.departmentsSummary.map((i) =>
+      data: reportData?.responsibleSummary
+        ? reportData?.responsibleSummary.map((i) =>
             hideNames ? HIDDEN_NAME : i.name,
           )
         : [],
@@ -58,8 +82,8 @@ export default function ChartDepartments({ reportData, isLoading }) {
         type: "bar",
         color: "#9789D9",
         stack: "total",
-        data: reportData?.departmentsSummary
-          ? reportData?.departmentsSummary.map((i) => ({
+        data: reportData?.responsibleSummary
+          ? reportData?.responsibleSummary.map((i) => ({
               value: i.totals["suspension"].toFixed(2),
               total: i.totals["all"].toFixed(2),
             }))
@@ -70,8 +94,8 @@ export default function ChartDepartments({ reportData, isLoading }) {
         type: "bar",
         color: "#F78B52",
         stack: "total",
-        data: reportData?.departmentsSummary
-          ? reportData?.departmentsSummary.map((i) => ({
+        data: reportData?.responsibleSummary
+          ? reportData?.responsibleSummary.map((i) => ({
               value: i.totals["substitution"].toFixed(2),
               total: i.totals["all"].toFixed(2),
             }))
@@ -80,8 +104,9 @@ export default function ChartDepartments({ reportData, isLoading }) {
           show: true,
           position: "right",
           valueAnimation: true,
-          formatter: (params) => {
-            return `R$ ${formatCurrency(params.data.total)}`;
+          formatter: (params: DefaultLabelFormatterCallbackParams) => {
+            const data = params.data as EconomyBarDatum;
+            return `R$ ${formatCurrency(data.total)}`;
           },
         },
       },
@@ -93,6 +118,9 @@ export default function ChartDepartments({ reportData, isLoading }) {
       option={chartOptions}
       style={{ height: "60vh", minHeight: "700px" }}
       loading={isLoading}
+      settings={undefined}
+      theme={undefined}
+      onClick={undefined}
     />
   );
 }

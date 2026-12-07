@@ -20,6 +20,7 @@ export function MultipleOutcomeReport() {
     archived: t("multipleIntervention.reasonArchived"),
     user: t("multipleIntervention.reasonUser"),
     canceled: t("multipleIntervention.reasonCanceled"),
+    rateLimit: t("multipleIntervention.reasonRateLimit"),
   };
 
   const itemLabel = (result) =>

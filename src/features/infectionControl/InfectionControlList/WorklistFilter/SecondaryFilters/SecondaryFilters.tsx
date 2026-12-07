@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Card } from "antd";
+import { Alert, Card, Tooltip } from "antd";
 
 import { Col, Row } from "components/Grid";
 import { HelpTextIcon } from "components/HelpTextIcon/HelpTextIcon";
@@ -33,8 +33,9 @@ const PENDING_TYPES = [
 
 /**
  * The filters under "see more", in group cards like the prescription
- * prioritization: the antimicrobials running (each on its treatment days, and
- * the AWaRe level) and the follow-up (admission numbers, how far back the
+ * prioritization: the antimicrobials running (each on its treatment days, the
+ * AWaRe level, and only the patients with one still prescribed, not just kept
+ * for the gap tolerance) and the follow-up (admission numbers, how far back the
  * closed ones go, pending reason, non-conformity, overdue review and the
  * patients running only antimicrobials that need no review, hidden unless
  * asked). The cards are not forms, nothing submits on Enter.
@@ -106,6 +107,34 @@ export function SecondaryFilters() {
                     </Select.Option>
                   ))}
                 </Select>
+              </div>
+            </div>
+
+            <div
+              className="form-row"
+              data-kb="infectionControl.worklist.filters.activeCourse"
+            >
+              <div className="form-label-actions">
+                <Tooltip
+                  title={t(
+                    "infectionControl.worklist.filters.activeCourseHint",
+                  )}
+                >
+                  <label htmlFor="activeCourse">
+                    {t("infectionControl.worklist.filters.activeCourse")}:
+                  </label>
+                </Tooltip>{" "}
+                <HelpTextIcon pageKey="controle-infeccao-antimicrobiano-ativo" />
+              </div>
+              <div className="form-input">
+                <Switch
+                  id="activeCourse"
+                  checked={!!values.activeCourse}
+                  disabled={closedOnly}
+                  onChange={(activeCourse: boolean) =>
+                    setFieldValue({ activeCourse })
+                  }
+                />
               </div>
             </div>
           </Form>

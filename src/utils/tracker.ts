@@ -263,6 +263,8 @@ export enum TrackedInfectionControlAction {
   FILTER_LIST = "filtrar-lista",
   CHANGE_PAGE = "trocar-pagina",
   OPEN_PATIENT = "abrir-paciente",
+  CHANGE_ORDER = "ordenar-lista",
+  CHANGE_COLUMNS = "alterar-colunas",
   // patient page
   OPEN_REVIEW = "abrir-revisao",
   SAVE_REVIEW = "salvar-revisao",
