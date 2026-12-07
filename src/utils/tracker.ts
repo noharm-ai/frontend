@@ -283,4 +283,7 @@ export enum TrackedInfectionControlAction {
   OPEN_CULTURE_HISTORY = "abrir-historico-cultura",
   OPEN_ALERT_HANDLING = "abrir-manejo",
   OPEN_DRUG_DETAILS = "abrir-detalhes-medicamento",
+  OPEN_INTERVENTIONS = "abrir-intervencoes",
+  OPEN_INTERVENTION_FORM = "abrir-registro-intervencao",
+  OPEN_INTERVENTION_OUTCOME = "abrir-desfecho-intervencao",
 }

@@ -57,6 +57,7 @@ import { helpModeReducer } from "features/knowledgeBase/HelpMode/HelpModeSlice";
 import { appVersionReducer } from "features/appVersion/AppVersionSlice";
 import { newsReducer } from "features/news/NewsSlice";
 import { infectionControlReducer } from "features/infectionControl/InfectionControlSlice";
+import { interventionFormReducer } from "features/intervention/InterventionForm/InterventionFormSlice";
 import { infectionControlListReducer } from "features/infectionControl/InfectionControlListSlice";
 import clinicalNotesMultiSlice from "features/clinicalNotes/ClinicalNotesSlice";
 import { navigationSoapNoteReducer } from "features/clinicalNotes/NavigationSoapNote/NavigationSoapNoteSlice";
@@ -159,6 +160,7 @@ const rootReducer = combineReducers({
   support: supportSlice,
   interventionOutcome: interventionOutcomeSlice,
   multipleInterventionOutcome: multipleOutcomeSlice,
+  interventionForm: interventionFormReducer,
   userAdmin: userAdminSlice,
   examsModal: examModalSlice,
   examsForm: examFormSlice,

@@ -9,6 +9,7 @@ import {
   FileDoneOutlined,
   FileTextOutlined,
   PlayCircleOutlined,
+  SolutionOutlined,
   PrinterOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
@@ -52,6 +53,7 @@ import { InfectionControlExams } from "../InfectionControlExams/InfectionControl
 import { InfectionControlPatient } from "../InfectionControlPatient/InfectionControlPatient";
 import { InfectionControlReportModal } from "../InfectionControlReportModal/InfectionControlReportModal";
 import { InfectionControlSkeleton } from "../InfectionControlSkeleton/InfectionControlSkeleton";
+import { InterventionsModal } from "../InterventionsModal/InterventionsModal";
 import { Bone } from "../InfectionControlSkeleton/InfectionControlSkeleton.style";
 import { ReviewModal } from "../ReviewModal/ReviewModal";
 import {
@@ -119,6 +121,7 @@ export function InfectionControl() {
 
   const [clinicalNotesOpen, setClinicalNotesOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [interventionsOpen, setInterventionsOpen] = useState(false);
   const [affixed, setAffixed] = useState(false);
   const [nextLoading, setNextLoading] = useState(false);
   // phones show the courses as a list, the timeline being too wide to read;
@@ -150,6 +153,7 @@ export function InfectionControl() {
       dispatch(reset());
       setClinicalNotesOpen(false);
       setReportOpen(false);
+      setInterventionsOpen(false);
       setExamIds(null);
       dispatch(setExamsModalAdmissionNumber(null));
     };
@@ -390,6 +394,20 @@ export function InfectionControl() {
           >
             {t("infectionControl.clinicalNotes")}
           </Button>
+          {followUpEnabled && followUp && (
+            <Button
+              icon={<SolutionOutlined />}
+              data-kb="infectionControl.interventionsButton"
+              onClick={() => {
+                trackInfectionControlAction(
+                  TrackedInfectionControlAction.OPEN_INTERVENTIONS,
+                );
+                setInterventionsOpen(true);
+              }}
+            >
+              {t("infectionControl.interventions.title")}
+            </Button>
+          )}
           <Dropdown
             trigger={["click"]}
             menu={{ items: moreActions, onClick: onMoreAction }}
@@ -604,6 +622,16 @@ export function InfectionControl() {
         }
         now={now}
       />
+
+      {followUpEnabled && followUp && (
+        <InterventionsModal
+          open={interventionsOpen}
+          onClose={() => setInterventionsOpen(false)}
+          admissionNumber={admissionNumber}
+          idPatient={data?.patient.idPatient ?? null}
+          canRegister={canSaveReview}
+        />
+      )}
 
       {followUp && canReview && (
         <ReviewModal

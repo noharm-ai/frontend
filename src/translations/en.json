@@ -713,7 +713,10 @@
 
     "btnSave": "Save",
     "btnUndo": "Undo",
-    "btnCancel": "Cancel"
+    "btnCancel": "Cancel",
+    "btnSaveAndMark": "Save and mark as {{status}}",
+    "undone": "Intervention undone!",
+    "closed": "This intervention can't be changed: it already has an outcome"
   },
 
   "prescriptionDrugForm": {
@@ -2007,6 +2010,20 @@
       "timelineOutOfRange": "out of range",
       "timelineReference": "ref. {{min}} to {{max}}",
       "timelineLoadError": "Could not load the exam history"
+    },
+    "interventions": {
+      "title": "Interventions",
+      "register": "Register intervention",
+      "empty": "No intervention registered by infection control",
+      "loadError": "Could not load the interventions",
+      "patient": "Patient",
+      "fromReview": "Review",
+      "substitute": "Replace with {{drugs}}",
+      "outcome": "Outcome",
+      "viewOutcome": "View outcome",
+      "undoOutcome": "Undo outcome",
+      "noTarget": "The admission has no prescription to register an intervention on",
+      "edit": "Edit"
     },
     "cultures": {
       "title": "Cultures",

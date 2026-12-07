@@ -334,6 +334,75 @@ export interface IEvaluationIntervention {
   status: string;
 }
 
+// an intervention infection control registered, in a review or in the
+// intervention area, as the screening lists it (backend
+// intervention_service.get_interventions)
+export interface IInfectionControlIntervention {
+  idIntervention: string;
+  // the prescribed drug, "0" for an intervention on the patient
+  id: string;
+  idPrescription: string;
+  idDrug: string | null;
+  drugName: string;
+  idInterventionReason: number[];
+  reasonDescription: string;
+  // the substitute, for reasons related to another drug
+  interactionsDescription: string;
+  interactionsList?: { name: string; idDrug: string }[];
+  observation: string | null;
+  date: string;
+  user: string | null;
+  // "s" pending its outcome, "a" accepted... (interventionStatus)
+  status: string;
+  // set when a review recorded it
+  idInfectionControlEvaluation: string | null;
+  // what the intervention form reads of it
+  admissionNumber: number;
+  idSegment: number | null;
+  dose: number | null;
+  measureUnit: IOption | "";
+  frequency: IOption | "";
+  route: string | null;
+  time: string | null;
+  error: boolean | null;
+  cost: boolean | null;
+  interactions: number[] | null;
+  transcription: Record<string, unknown> | null;
+  ram: Record<string, unknown> | null;
+  economyDays: number | null;
+  expendedDose: number | null;
+  infectionControl: boolean;
+}
+
+interface IOption {
+  value: string;
+  label: string;
+}
+
+// a running antimicrobial a new intervention can be registered on: the
+// latest prescribed item of its ongoing course (backend
+// infection_control_service._drug_targets)
+export interface IInterventionDrugTarget {
+  idPrescriptionDrug: string;
+  idPrescription: string;
+  idDrug: string;
+  drug: string;
+  dose: number | null;
+  measureUnit: IOption | null;
+  frequency: IOption | null;
+  route: string | null;
+  interval: string | null;
+  time: string | null;
+  idSegment: number | null;
+}
+
+// what a new intervention can be registered on: a running antimicrobial or
+// the patient, on the prescription the screening shows (null without one)
+export interface IInterventionTargets {
+  drugs: IInterventionDrugTarget[];
+  patient: { idPrescription: string; idSegment: number | null } | null;
+}
+
 // conformity of one antimicrobial course, recorded in a review
 export interface IAntimicrobialEvaluation {
   id: string;
@@ -549,6 +618,14 @@ interface IInfectionControlSlice {
     status: Status;
     list: IInterventionReason[];
   };
+  // the interventions infection control registered for the admission,
+  // loaded each time their modal opens
+  interventions: {
+    status: Status;
+    list: IInfectionControlIntervention[];
+    targets: IInterventionTargets;
+    requestId: string | null;
+  };
   // the types the note of a review can be given, loaded once
   clinicalNoteTypes: {
     status: Status;
@@ -605,6 +682,12 @@ const initialState: IInfectionControlSlice = {
   interventionReasons: {
     status: "idle",
     list: [],
+  },
+  interventions: {
+    status: "idle",
+    list: [],
+    targets: { drugs: [], patient: null },
+    requestId: null,
   },
   clinicalNoteTypes: {
     status: "idle",
@@ -669,7 +752,8 @@ export const fetchAntimicrobialTimeline = createAsyncThunk(
 // the follow-up alone, to retry it when it failed to come with the timeline
 export const fetchFollowUp = createAsyncThunk(
   "infectionControl/fetchFollowUp",
-  async (params: { admissionNumber: string }, thunkAPI) => {
+  // refresh: loaded again after a change; a failure keeps what is shown
+  async (params: { admissionNumber: string; refresh?: boolean }, thunkAPI) => {
     try {
       const response = await api.infectionControl.getAdmission(
         params.admissionNumber,
@@ -721,6 +805,23 @@ export const saveReview = createAsyncThunk(
     try {
       const response = await api.infectionControl.saveReview(params);
       return response.data.data as IFollowUp;
+    } catch (err) {
+      return thunkAPI.rejectWithValue((err as AxiosError).response?.data);
+    }
+  },
+);
+
+export const fetchInterventions = createAsyncThunk(
+  "infectionControl/fetchInterventions",
+  async (params: { admissionNumber: string }, thunkAPI) => {
+    try {
+      const response = await api.infectionControl.getInterventions(
+        params.admissionNumber,
+      );
+      return response.data.data as {
+        interventions: IInfectionControlIntervention[];
+        targets: IInterventionTargets;
+      };
     } catch (err) {
       return thunkAPI.rejectWithValue((err as AxiosError).response?.data);
     }
@@ -871,6 +972,12 @@ const infectionControlSlice = createSlice({
       })
       .addCase(fetchFollowUp.rejected, (state, action) => {
         if (state.followUp.requestId !== action.meta.requestId) return;
+        // the change was saved: a refresh that fails leaves the follow-up
+        // (and what is open on it) as it was
+        if (action.meta.arg.refresh && state.followUp.data) {
+          state.followUp.status = "succeeded";
+          return;
+        }
         state.followUp.status = "failed";
         state.followUp.data = null;
       })
@@ -911,6 +1018,22 @@ const infectionControlSlice = createSlice({
         state.review.open = false;
         state.followUp.status = "succeeded";
         state.followUp.data = action.payload;
+      })
+      .addCase(fetchInterventions.pending, (state, action) => {
+        state.interventions.status = "loading";
+        state.interventions.requestId = action.meta.requestId;
+      })
+      .addCase(fetchInterventions.fulfilled, (state, action) => {
+        if (state.interventions.requestId !== action.meta.requestId) return;
+        state.interventions.status = "succeeded";
+        state.interventions.list = action.payload.interventions;
+        state.interventions.targets = action.payload.targets;
+      })
+      .addCase(fetchInterventions.rejected, (state, action) => {
+        if (state.interventions.requestId !== action.meta.requestId) return;
+        state.interventions.status = "failed";
+        state.interventions.list = [];
+        state.interventions.targets = { drugs: [], patient: null };
       })
       .addCase(saveReview.rejected, (state) => {
         state.review.status = "failed";

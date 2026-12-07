@@ -113,6 +113,14 @@ export function defaultHandlers(): Record<string, Handler> {
         },
       },
     },
+    // the interventions infection control registered for the admission, and
+    // what a new one can be registered on: none by default
+    "GET /infection-control/admission/:admissionNumber/interventions": {
+      json: {
+        status: "success",
+        data: { interventions: [], targets: { drugs: [], patient: null } },
+      },
+    },
     // the clinical note types of a review's note: none active by default, so
     // a review is saved without a note
     "GET /infection-control/clinical-note-types": emptyList,
