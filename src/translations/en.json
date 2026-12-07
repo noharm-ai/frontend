@@ -1580,7 +1580,7 @@
       },
       "passedWithNote": {
         "title": "It worked on this computer",
-        "description": "The NoHarm team received the result and will let you know if anything needs adjusting."
+        "description": "The NoHarm team will let you know if anything needs adjusting."
       },
       "notApplicable": {
         "title": "All good!",
@@ -1603,7 +1603,7 @@
           "Click the icon to the left of this page's address (padlock or site controls).",
           "Under \"Local network access\" (or \"Devices on the local network\"), choose Allow.",
           "That's it: the test starts again by itself.",
-          "If the option does not show up or is locked, there is nothing else to do: the NoHarm team already received this result."
+          "If the option does not show up or is locked, there is nothing else to do: the NoHarm team takes it from here with the result of this test."
         ]
       },
       "permission_pending": {
@@ -1622,7 +1622,7 @@
         "steps": [
           "Click the icon to the left of this page's address and allow \"Local network access\", if the option exists.",
           "Test in an incognito window or with the browser extensions disabled.",
-          "If it continues, there is nothing else to do: the NoHarm team already received this result."
+          "If it continues, there is nothing else to do: the NoHarm team takes it from here with the result of this test."
         ]
       }
     },

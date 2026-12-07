@@ -786,25 +786,81 @@ test("with the permission unanswered the getname is not judged: the run ends on 
   // request: no other request stands in for it
   expect(probes).toEqual([]);
 
-  // no prompt was there to answer, and it is the person who says so: only
-  // then is the silence the network's
+  // no prompt was there to answer, and it is the person who says so. The
+  // run does not wait for the permission, but should the browser ask after
+  // all the page still says what to answer
   await page.getByRole("button", { name: "Testar sem a permissão" }).click();
-  await waitForDiagnosis(page, "unreachable_timeout");
+  await expect(page.getByText(PERMISSION_NOTICE)).toBeVisible();
+
+  // with the permission still unanswered the silence may be a request held
+  // behind a prompt: the network is not blamed for it, the getname's own tab
+  // (which needs no permission) is asked
+  await waitForDiagnosis(page, "unreachable");
   await expectStep(mockApi, "permission", "warning");
+  await expectStep(mockApi, "reachability", "failed");
+  // a run that did not wait never ends on the permission again: the way out
+  // it offers would be the same run
+  await expect(
+    page.getByRole("button", { name: "Testar sem a permissão" }),
+  ).toHaveCount(0);
+
+  // the tab is silent too: only then is the silence the network's
+  await page.getByRole("link", { name: "Abrir o serviço de nomes" }).click();
+  await option(page, "saw_timeout").click();
+  await waitForDiagnosis(page, "unreachable_timeout");
+  await expect(page.locator("[data-owner]")).toHaveAttribute("data-owner", "it");
 
   // the verdict shows before the receipt is posted
-  await expect.poll(() => receipts(mockApi).length).toBe(2);
-  const [first, second] = receipts(mockApi);
+  await expect.poll(() => receipts(mockApi).length).toBe(3);
+  const [first, second, third] = receipts(mockApi);
   expect(first.diagnosis).toBe("permission_pending");
   expect(first.checks.map((c: any) => c.id)).toEqual([
     "config",
     "environment",
     "permission",
   ]);
-  expect(second.diagnosis).toBe("unreachable_timeout");
+  expect(second.diagnosis).toBe("unreachable");
   expect(second.checks.find((c: any) => c.id === "permission").code).toBe(
     "permission_pending",
   );
+  expect(third.diagnosis).toBe("unreachable_timeout");
+  expect(third.checks.find((c: any) => c.id === "manual").code).toBe(
+    "saw_timeout",
+  );
+});
+
+test("a prompt answered in a run that did not wait for it gives the getname a deadline of its own", async ({
+  page,
+  mockApi,
+}) => {
+  getname = await startGetname({ hang: true });
+  const setPermission = await withLocalNetworkPermission(page, "prompt");
+  mockApi.override("POST /public/getname-validation/plan", {
+    json: plan(getname),
+  });
+  mockApi.override("POST /public/getname-validation/result", {
+    json: saved(),
+  });
+
+  await page.clock.install();
+  await page.goto(`/validar-getname#${LINK}`);
+  await page.getByRole("button", { name: "Iniciar teste" }).click();
+  await waitForDiagnosis(page, "permission_pending");
+  await expect.poll(() => receipts(mockApi).length).toBe(1);
+
+  // "nothing was asked" - and then the browser asks, and the person allows
+  await page.getByRole("button", { name: "Testar sem a permissão" }).click();
+  await expect(page.getByText(PERMISSION_NOTICE)).toBeVisible();
+  await page.clock.runFor(5000);
+  await setPermission("granted");
+
+  // the request that waited behind the prompt is not the getname's answer:
+  // it is called again, and with the permission given its silence is the
+  // network's
+  await waitForDiagnosis(page, "unreachable_timeout");
+  await expectStep(mockApi, "permission", "passed");
+  await expectStep(mockApi, "reachability", "failed");
+  await expect.poll(() => receipts(mockApi).length).toBe(2);
 });
 
 test("testing again asks for the permission again instead of blaming the network", async ({
@@ -1143,6 +1199,11 @@ test("a browser that blocks the local network says where to click, and the test 
       "Se a opção não aparecer ou estiver travada, não é preciso fazer mais nada",
     ),
   ).toBeVisible();
+  // the page says the result is with the team once it is, not in the steps
+  await expect(
+    page.getByText("Resultado enviado à equipe NoHarm (chamado T0042)."),
+  ).toBeVisible();
+  await expect(page.getByText(/já recebeu/)).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Copiar mensagem para a TI" }),
   ).toHaveCount(0);
@@ -1340,6 +1401,36 @@ test("a result that could not be saved can be sent again or copied", async ({
   await expect(
     page.getByRole("button", { name: "Copiar comprovante" }),
   ).toHaveCount(0);
+});
+
+test("a result that did not arrive is never said to be with the NoHarm team", async ({
+  page,
+  mockApi,
+}) => {
+  getname = await startGetname({ legacy: true });
+  mockApi.override("POST /public/getname-validation/plan", {
+    json: plan(getname),
+  });
+  mockApi.override("POST /public/getname-validation/result", {
+    status: 500,
+    json: { status: "error", message: "Ocorreu um erro inesperado" },
+  });
+
+  await page.goto(`/validar-getname#${LINK}`);
+  await page.getByRole("button", { name: "Iniciar teste" }).click();
+
+  // a pass with a note: the note does not speak for the save
+  await expect(verdict(page)).toHaveAttribute(
+    "data-diagnosis",
+    "legacy_version",
+  );
+  await expect(
+    page.getByText("A equipe NoHarm avisa se for preciso algum ajuste."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Não foi possível enviar o resultado à equipe NoHarm"),
+  ).toBeVisible();
+  await expect(page.getByText(/recebeu|Resultado enviado/)).toHaveCount(0);
 });
 
 test("a saved run counts even when the answer does not say how many there are", async ({

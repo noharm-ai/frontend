@@ -1590,7 +1590,7 @@
       },
       "passedWithNote": {
         "title": "Funcionou neste computador",
-        "description": "A equipe NoHarm recebeu o resultado e avisa se for preciso algum ajuste."
+        "description": "A equipe NoHarm avisa se for preciso algum ajuste."
       },
       "notApplicable": {
         "title": "Tudo certo!",
@@ -1613,7 +1613,7 @@
           "Clique no ícone à esquerda do endereço desta página (cadeado ou controles do site).",
           "Em \"Acesso à rede local\" (ou \"Dispositivos na rede local\"), escolha Permitir.",
           "Pronto: o teste recomeça sozinho.",
-          "Se a opção não aparecer ou estiver travada, não é preciso fazer mais nada: a equipe NoHarm já recebeu este resultado."
+          "Se a opção não aparecer ou estiver travada, não é preciso fazer mais nada: a equipe NoHarm cuida disso com o resultado deste teste."
         ]
       },
       "permission_pending": {
@@ -1632,7 +1632,7 @@
         "steps": [
           "Clique no ícone à esquerda do endereço desta página e permita \"Acesso à rede local\", se a opção existir.",
           "Teste em uma janela anônima ou com as extensões do navegador desativadas.",
-          "Se continuar, não é preciso fazer mais nada: a equipe NoHarm já recebeu este resultado."
+          "Se continuar, não é preciso fazer mais nada: a equipe NoHarm cuida disso com o resultado deste teste."
         ]
       }
     },

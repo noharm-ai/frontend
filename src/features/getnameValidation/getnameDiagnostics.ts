@@ -712,12 +712,28 @@ export const runGetnameValidation = async (
     reportPermission(permissionCheck(true));
   }
 
+  // A run that does not wait for the permission (the person saw no prompt):
+  // should the browser ask after all, the page still says what to answer.
+  const unanswered = permission === "prompt";
+  if (unanswered && options.skipPermissionWait) {
+    options.onPermissionPrompt?.();
+  }
+
   // --- reachability: does a request from this browser get an answer? --------
   // With the permission denied (or unanswered, in a run that does not wait for
   // it) the step that fails is only known after the request.
   progress(permissionReported ? "reachability" : "permission");
   health ??= await attempt(healthUrl, { mode: "cors" }, timeoutMs, true);
   await readPermission();
+
+  if (!health.response && unanswered && permission === "granted") {
+    // the prompt was answered while the request waited behind it: the time
+    // spent on it is not the getname's
+    reportPermission(permissionCheck(true));
+    progress("reachability");
+    health = await attempt(healthUrl, { mode: "cors" }, timeoutMs, true);
+    await readPermission();
+  }
 
   if (!health.response) {
     // every failure looks the same from here; narrow it down
@@ -726,9 +742,11 @@ export const runGetnameValidation = async (
     if (health.timedOut) {
       // Silence. What the browser blocks (a denied permission, mixed content)
       // fails at once, so those are out: no path from this network to the
-      // getname. (With the permission unanswered this is only reached in a
-      // run that does not wait for it, and its permission step says so.)
-      code = "timeout";
+      // getname. Unless the permission is still unanswered (a run that does
+      // not wait for it): a request held behind a prompt is the same silence,
+      // so nothing is said about the network - the getname's own tab, which
+      // needs no permission, tells the two apart ("unreachable").
+      if (permission !== "prompt") code = "timeout";
     } else {
       // It failed at once. A request that ignores CORS tells whether the
       // getname is there: an answer means it only refuses this origin. Only
@@ -740,9 +758,12 @@ export const runGetnameValidation = async (
       if (opaque.response) {
         code = "cors";
       } else if (opaque.timedOut) {
-        // a request that failed at once and now gets no answer: with the
-        // permission unanswered, this one is waiting behind the prompt
-        code = permission === "prompt" ? "permission_pending" : "timeout";
+        // A request that failed at once and now gets no answer: with the
+        // permission unanswered, this one is waiting behind the prompt. In a
+        // run that does not wait for the permission that verdict would only
+        // offer the same run again: the tab tells instead ("unreachable").
+        if (permission !== "prompt") code = "timeout";
+        else if (!options.skipPermissionWait) code = "permission_pending";
       } else if (permission === "denied") {
         code = "local_network_denied";
       } else if (mixedContent) {

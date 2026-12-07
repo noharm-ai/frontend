@@ -378,8 +378,9 @@ export function GetnameValidation() {
     );
   };
 
-  // The NoHarm team is told about every run. A failure of theirs says so in
-  // the verdict, and one the person is fixing right now needs no such line.
+  // The NoHarm team is told about every run, and the page says so once the
+  // result is with them, never before. A failure of theirs says it in the
+  // verdict; any other run, the ones the person is fixing included, here.
   const renderSaved = () => {
     if (saveState === "error") {
       return (
@@ -398,7 +399,7 @@ export function GetnameValidation() {
       );
     }
 
-    if (receipt?.status === "failed") {
+    if (receipt?.status === "failed" && OWNERS[receipt.diagnosis] !== "you") {
       return null;
     }
 
