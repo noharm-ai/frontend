@@ -3946,6 +3946,7 @@ test.describe("worklist", () => {
     admissionDate: hoursFromNow(-240),
     bed: "7B",
     department: "UTI Adulto",
+    globalScore: 42,
     status: 1,
     statusDate: hoursFromNow(-20),
     nextReviewDate: hoursFromNow(-2),
@@ -3998,9 +3999,12 @@ test.describe("worklist", () => {
     await expect(row).toContainText("MEROPENEM 1 g SOL INJ sem avaliação");
     await expect(page.locator(".list-count")).toHaveText(/Pacientes\s*1/);
 
-    // up to 500 at once, paged in the browser
+    await expect(row).toContainText("42");
+
+    // up to 500 at once, paged in the browser, the pending longest first
     expect(lists(mockApi)[0]).toMatchObject({
       status: [1],
+      orderBy: "status",
       limit: 500,
       offset: 0,
     });
@@ -4120,13 +4124,25 @@ test.describe("worklist", () => {
     await expect(rows.first()).toContainText(`${ADMISSION}`);
     const listsBefore = lists(mockApi).length;
 
-    // above and below the list
-    const pagers = page.locator(".ant-table-pagination");
+    // above the list, next to the list options, and below it
+    const pagers = page.locator(".ant-pagination");
     await expect(pagers).toHaveCount(2);
+    await expect(page.locator(".list-options .ant-pagination")).toHaveCount(1);
+    await expect(page.locator(".ant-table-pagination")).toHaveCount(1);
 
     await pagers.last().getByTitle("3", { exact: true }).click();
     await expect(rows).toHaveCount(20);
     await expect(rows.first()).toContainText(`${ADMISSION + 100}`);
+
+    // both show the same page
+    await expect(
+      pagers.first().locator(".ant-pagination-item-active"),
+    ).toHaveText("3");
+    await pagers.first().getByTitle("2", { exact: true }).click();
+    await expect(rows.first()).toContainText(`${ADMISSION + 50}`);
+    await expect(
+      pagers.last().locator(".ant-pagination-item-active"),
+    ).toHaveText("2");
 
     // a search starts again from the first page
     await page
@@ -4164,6 +4180,144 @@ test.describe("worklist", () => {
     await expect(patientPage).toHaveURL(new RegExp(`${PAGE_URL}$`));
     await expect(page).toHaveURL(/\/controle-infeccao$/);
     await patientPage.close();
+  });
+
+  test("orders by the global score, either way, keeping the order in the browser", async ({
+    page,
+    mockApi,
+  }) => {
+    mockApi.override(LIST, {
+      json: { status: "success", data: { count: 1, admissions: [admission] } },
+    });
+
+    await page.goto("/controle-infeccao");
+    const row = page.getByRole("row", { name: new RegExp(`${ADMISSION}`) });
+    await expect(row).toBeVisible({ timeout: 15000 });
+    const sortBox = page.locator(
+      '[data-kb="infectionControl.worklist.orderBy"]',
+    );
+    await expect(sortBox).toContainText("Priorizar por:");
+    expect(lists(mockApi).at(-1)).toMatchObject({
+      orderBy: "status",
+      orderDirection: "desc",
+    });
+
+    // the backend orders before its limit cuts the list
+    await pickOption(
+      page,
+      '[data-kb="infectionControl.worklist.orderBy"] .ant-select',
+      "Escore global",
+    );
+    await expect
+      .poll(() => lists(mockApi).at(-1))
+      .toMatchObject({ orderBy: "globalScore", orderDirection: "desc" });
+
+    // the round button turns the order around
+    await sortBox.getByRole("button", { name: "Alterar ordem" }).click();
+    await expect
+      .poll(() => lists(mockApi).at(-1))
+      .toMatchObject({ orderBy: "globalScore", orderDirection: "asc" });
+    // the patient page takes the order along, for its next pending patient
+    await expect(row.getByRole("link", { name: "Abrir" })).toHaveAttribute(
+      "href",
+      `${PAGE_URL}?orderBy=globalScore&orderDirection=asc`,
+    );
+
+    // kept in this browser
+    await page.reload();
+    await expect(row).toBeVisible({ timeout: 15000 });
+    expect(lists(mockApi).at(-1)).toMatchObject({
+      orderBy: "globalScore",
+      orderDirection: "asc",
+    });
+    const scoreHeader = page.getByRole("columnheader", {
+      name: "Escore global",
+    });
+    await expect(scoreHeader).toHaveAttribute("aria-sort", "ascending");
+
+    // a click on the column header goes back to the default order
+    const listsBefore = lists(mockApi).length;
+    await scoreHeader.click();
+    await expect.poll(() => lists(mockApi).length).toBeGreaterThan(listsBefore);
+    expect(lists(mockApi).at(-1)).toMatchObject({
+      orderBy: "status",
+      orderDirection: "desc",
+    });
+    await expect(scoreHeader).not.toHaveAttribute("aria-sort");
+    await expect(sortBox.locator(".ant-select")).toContainText(
+      "Tempo na situação",
+    );
+
+    // and another to the highest score first
+    await scoreHeader.click();
+    await expect
+      .poll(() => lists(mockApi).at(-1))
+      .toMatchObject({ orderBy: "globalScore", orderDirection: "desc" });
+    await expect(scoreHeader).toHaveAttribute("aria-sort", "descending");
+  });
+
+  test("hides and shows columns, keeping them in the browser", async ({
+    page,
+    mockApi,
+  }) => {
+    mockApi.override(LIST, {
+      json: { status: "success", data: { count: 1, admissions: [admission] } },
+    });
+
+    await page.goto("/controle-infeccao");
+    const headers = page.locator(".ant-table-thead th");
+    await expect(
+      page.getByRole("columnheader", { name: "Escore global" }),
+    ).toBeVisible({ timeout: 15000 });
+
+    // an icon button, named by its tooltip
+    const columnsButton = page.getByRole("button", { name: "Colunas" });
+    await expect(columnsButton).toHaveText("");
+    await columnsButton.hover();
+    await expect(page.getByRole("tooltip", { name: "Colunas" })).toBeVisible();
+    await columnsButton.click();
+    const picker = page.locator(".ant-popover:not(.ant-popover-hidden)");
+    await picker.getByRole("checkbox", { name: "Escore global" }).uncheck();
+    await picker.getByRole("checkbox", { name: "Setor" }).uncheck();
+
+    await expect(headers.filter({ hasText: "Escore global" })).toHaveCount(0);
+    await expect(headers.filter({ hasText: "Setor" })).toHaveCount(0);
+    await expect(
+      page.getByRole("row", { name: new RegExp(`${ADMISSION}`) }),
+    ).not.toContainText("UTI Adulto");
+
+    // kept in this browser
+    await page.reload();
+    await expect(
+      page.getByRole("columnheader", { name: "Paciente" }),
+    ).toBeVisible({ timeout: 15000 });
+    await expect(headers.filter({ hasText: "Escore global" })).toHaveCount(0);
+    await expect(headers.filter({ hasText: "Setor" })).toHaveCount(0);
+
+    // the last column shown can't be hidden
+    await page.locator('[data-kb="infectionControl.worklist.columns"]').click();
+    const checkboxes = picker.getByRole("checkbox");
+    const count = await checkboxes.count();
+    for (let index = 0; index < count; index++) {
+      const checkbox = checkboxes.nth(index);
+      if ((await checkbox.isChecked()) && (await checkbox.isEnabled()))
+        await checkbox.uncheck();
+    }
+    await expect(picker.getByRole("checkbox", { checked: true })).toHaveCount(
+      1,
+    );
+    await expect(
+      picker.getByRole("checkbox", { checked: true }),
+    ).toBeDisabled();
+
+    // back to every column
+    await picker.getByRole("button", { name: "Restaurar padrão" }).click();
+    await expect(
+      page.getByRole("columnheader", { name: "Escore global" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("columnheader", { name: "Setor" }),
+    ).toBeVisible();
   });
 
   test("filters by status, department, pending reason and the other filters", async ({
@@ -5036,6 +5190,8 @@ test.describe("next pending", () => {
       pendingTypes: [],
       admissionNumbers: [],
       overdueReview: false,
+      orderBy: "status",
+      orderDirection: "desc",
       limit: 500,
       offset: 0,
     });
@@ -5113,6 +5269,25 @@ test.describe("next pending", () => {
     // and takes them along to the next one
     await expect(page).toHaveURL(
       `/controle-infeccao/${ADMISSION + 2}?${new URLSearchParams(search)}`,
+    );
+  });
+
+  test("keeps to the worklist order the page was opened with", async ({
+    page,
+    mockApi,
+  }) => {
+    mockPendings(mockApi, [ADMISSION, ADMISSION + 4]);
+
+    await page.goto(`${PAGE_URL}?orderBy=globalScore&orderDirection=asc`);
+    await pickMoreAction(page, NEXT);
+
+    expect(lists(mockApi)[0]).toMatchObject({
+      status: [1],
+      orderBy: "globalScore",
+      orderDirection: "asc",
+    });
+    await expect(page).toHaveURL(
+      `/controle-infeccao/${ADMISSION + 4}?orderBy=globalScore&orderDirection=asc`,
     );
   });
 

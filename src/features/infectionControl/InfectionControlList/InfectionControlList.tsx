@@ -1,7 +1,17 @@
 import { useDeferredValue, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Empty, Input, Table, Tag, Tooltip } from "antd";
+import {
+  Alert,
+  Button,
+  Empty,
+  Input,
+  Pagination,
+  Table,
+  Tag,
+  Tooltip,
+} from "antd";
 import type { ColumnsType } from "antd/es/table";
+import type { SorterResult } from "antd/es/table/interface";
 import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 
@@ -26,12 +36,23 @@ import {
   LIST_LIMIT,
   listsClosed,
   PAGE_SIZE,
+  setSort,
 } from "../InfectionControlListSlice";
+import {
+  loadHiddenColumns,
+  saveHiddenColumns,
+  saveSort,
+  WorklistColumn,
+  DEFAULT_SORT,
+  IWorklistSort,
+} from "../worklistPreferences";
 import { describePending } from "../followUp";
 import { Header, StateBox } from "../InfectionControl/InfectionControl.style";
 import { InfectionControlSettings } from "../InfectionControlSettings/InfectionControlSettings";
 import { WorklistBackfill } from "./WorklistBackfill/WorklistBackfill";
 import { WorklistCards } from "./WorklistCards/WorklistCards";
+import { WorklistColumns } from "./WorklistColumns/WorklistColumns";
+import { WorklistSort } from "./WorklistSort/WorklistSort";
 import { WorklistFilter } from "./WorklistFilter/WorklistFilter";
 import { ListBox, ListInfo } from "./InfectionControlList.style";
 
@@ -58,25 +79,46 @@ function usePatientNameUpdates(active: boolean) {
 
 /**
  * /controle-infeccao: the patients the infection control follows, the ones
- * pending longest first, with why they are pending and when they are due
+ * pending longest first (or by global score), with why they are
+ * pending and when they are due. The order and the columns shown are kept in
+ * this browser
  */
 export function InfectionControlList() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const isMobile = useIsMobile();
-  const { status, list, count, countLimited, errorCode, filters } =
+  const { status, list, count, countLimited, errorCode, filters, sort } =
     useAppSelector((state) => state.infectionControlList);
+  const [hiddenColumns, setHiddenColumns] =
+    useState<WorklistColumn[]>(loadHiddenColumns);
   const [searchText, setSearchText] = useState("");
   const [page, setPage] = useState(1);
   const search = normalize(useDeferredValue(searchText));
 
   const load = () => {
-    dispatch(fetchFollowedAdmissions(filters));
+    dispatch(fetchFollowedAdmissions({ filters, sort }));
   };
 
   useEffect(() => {
     load();
-  }, [filters]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [filters, sort]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the backend orders the list before its limit cuts it, so a new order
+  // loads it again
+  const changeSort = (value: IWorklistSort) => {
+    trackInfectionControlAction(TrackedInfectionControlAction.CHANGE_ORDER, {
+      order: value.orderBy,
+      direction: value.orderDirection,
+    });
+    saveSort(value);
+    dispatch(setSort(value));
+  };
+
+  const changeColumns = (hidden: WorklistColumn[]) => {
+    trackInfectionControlAction(TrackedInfectionControlAction.CHANGE_COLUMNS);
+    saveHiddenColumns(hidden);
+    setHiddenColumns(hidden);
+  };
 
   // back to the first page when the list or the search changes
   const [pagedFor, setPagedFor] = useState({ list, search });
@@ -103,7 +145,7 @@ export function InfectionControlList() {
 
   // the patient page opens in a new tab, so the worklist keeps its order,
   // filters and page; the filters go along for its next pending patient
-  const filtersSearch = filtersToSearch(filters);
+  const filtersSearch = filtersToSearch(filters, sort);
   const patientUrl = (admission: IFollowedAdmission) =>
     `/controle-infeccao/${admission.admissionNumber}${filtersSearch ? `?${filtersSearch}` : ""}`;
 
@@ -118,7 +160,7 @@ export function InfectionControlList() {
   const now = dayjs();
   const isPast = (date: string | null) => !!date && dayjs(date).isBefore(now);
 
-  const columns: ColumnsType<IFollowedAdmission> = [
+  const allColumns: ColumnsType<IFollowedAdmission> = [
     {
       title: t("infectionControl.worklist.patient"),
       key: "patient",
@@ -131,7 +173,7 @@ export function InfectionControlList() {
     },
     {
       title: t("infectionControl.worklist.admission"),
-      key: "admissionNumber",
+      key: "admission",
       render: (_, admission) => (
         <a
           href={patientUrl(admission)}
@@ -172,6 +214,27 @@ export function InfectionControlList() {
           </div>
         </>
       ),
+    },
+    {
+      title: (
+        <Tooltip title={t("infectionControl.worklist.globalScoreHint")}>
+          {t("infectionControl.worklist.globalScore")}
+        </Tooltip>
+      ),
+      key: "globalScore",
+      align: "center",
+      // ordered by the backend, before its limit cuts the list: a click
+      // orders by it, the highest first, another the lowest first, a third
+      // goes back to the default order
+      sorter: true,
+      sortDirections: ["descend", "ascend"],
+      sortOrder:
+        sort.orderBy !== "globalScore"
+          ? null
+          : sort.orderDirection === "desc"
+            ? "descend"
+            : "ascend",
+      render: (_, admission) => admission.globalScore ?? "-",
     },
     {
       title: t("infectionControl.worklist.pendings"),
@@ -231,6 +294,9 @@ export function InfectionControlList() {
       ),
     },
   ];
+  const columns = allColumns.filter(
+    (column) => !hiddenColumns.includes(column.key as WorklistColumn),
+  );
 
   return (
     <>
@@ -258,6 +324,7 @@ export function InfectionControlList() {
 
       <ListBox>
         <ListInfo data-kb="infectionControl.worklist.search">
+          <WorklistSort sort={sort} onChange={changeSort} />
           <Input
             placeholder={t("infectionControl.worklist.searchPlaceholder")}
             style={{ width: isMobile ? "100%" : 300 }}
@@ -272,6 +339,27 @@ export function InfectionControlList() {
               {search ? `${shownList.length} / ${list.length}` : list.length}
             </Tag>
           </span>
+          <div className="list-options">
+            {/* the cards on phones show every field, and page themselves */}
+            {!isMobile && (
+              <WorklistColumns
+                hidden={hiddenColumns}
+                onChange={changeColumns}
+              />
+            )}
+            {/* the table's pages, above it; the table pages below too */}
+            {!isMobile && status === "succeeded" && (
+              <Pagination
+                className="list-pagination"
+                current={page}
+                pageSize={PAGE_SIZE}
+                total={shownList.length}
+                showSizeChanger={false}
+                hideOnSinglePage
+                onChange={changePage}
+              />
+            )}
+          </div>
         </ListInfo>
 
         {/* the closed ones grow without end: only the latest are listed,
@@ -339,12 +427,25 @@ export function InfectionControlList() {
               dataSource={shownList}
               loading={status === "loading" || status === "idle"}
               locale={{ emptyText: t("infectionControl.worklist.empty") }}
-              // paged in the browser, above and below the list as in the
-              // prescription prioritization
+              onChange={(_pagination, _filters, sorter, extra) => {
+                if (extra.action !== "sort") return;
+                const { columnKey, order } =
+                  sorter as SorterResult<IFollowedAdmission>;
+                changeSort(
+                  columnKey === "globalScore" && order
+                    ? {
+                        orderBy: "globalScore",
+                        orderDirection: order === "descend" ? "desc" : "asc",
+                      }
+                    : DEFAULT_SORT,
+                );
+              }}
+              // paged in the browser: below the list here, above it next to
+              // the list options
               pagination={{
                 current: page,
                 pageSize: PAGE_SIZE,
-                position: ["topRight", "bottomRight"],
+                position: ["bottomRight"],
                 showSizeChanger: false,
                 hideOnSinglePage: true,
                 onChange: changePage,

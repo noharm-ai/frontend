@@ -6,6 +6,12 @@ import hospital from "services/hospital";
 import { InfectionControlStatusEnum } from "models/InfectionControlEnum";
 
 import { IFollowUpPending } from "./InfectionControlSlice";
+import {
+  DEFAULT_SORT,
+  IWorklistSort,
+  loadSort,
+  toWorklistSort,
+} from "./worklistPreferences";
 
 export const PAGE_SIZE = 50;
 // the worklist loads at most this many admissions and pages them in the
@@ -27,6 +33,9 @@ export interface IFollowedAdmission {
   admissionDate: string | null;
   bed: string | null;
   department: string | null;
+  // the global score of the latest prescription-day, as the prescription
+  // prioritization shows it; null before it is calculated
+  globalScore: number | null;
   // InfectionControlStatusEnum
   status: number;
   statusDate: string;
@@ -181,11 +190,15 @@ export const filtersToRequest = (filters: IInfectionControlListFilters) => {
 };
 
 /**
- * The worklist filters, but the status, as a query string: the patient page
- * opens in a new tab, without the worklist state, and takes them from its URL
- * to go to the next pending patient of the same worklist. Empty with no filter
+ * The worklist filters, but the status, and its order as a query string: the
+ * patient page opens in a new tab, without the worklist state, and takes them
+ * from its URL to go to the next pending patient of the same worklist. Empty
+ * with no filter and the default order
  */
-export const filtersToSearch = (filters: IInfectionControlListFilters) => {
+export const filtersToSearch = (
+  filters: IInfectionControlListFilters,
+  sort: IWorklistSort = DEFAULT_SORT,
+) => {
   const params = new URLSearchParams();
   const request = filtersToRequest(filters);
   (
@@ -208,9 +221,18 @@ export const filtersToSearch = (filters: IInfectionControlListFilters) => {
   if (filters.nonConforming) params.set("nonConforming", "1");
   if (request.activeCourse) params.set("activeCourse", "1");
   if (filters.includeNotRequired) params.set("includeNotRequired", "1");
+  if (sort.orderBy !== DEFAULT_SORT.orderBy)
+    params.set("orderBy", sort.orderBy);
+  if (sort.orderDirection !== DEFAULT_SORT.orderDirection)
+    params.set("orderDirection", sort.orderDirection);
 
   return params.toString();
 };
+
+/** The worklist order of a filtersToSearch query string, the default without
+ * one */
+export const sortFromSearch = (params: URLSearchParams): IWorklistSort =>
+  toWorklistSort(params.get("orderBy"), params.get("orderDirection"));
 
 /**
  * The antimicrobial criteria of a filtersToSearch query string, without the
@@ -292,6 +314,8 @@ interface IInfectionControlListSlice {
   // the backend's error code when the list failed
   errorCode: string | null;
   filters: IInfectionControlListFilters;
+  // how the backend orders the list, kept in this browser (worklistPreferences)
+  sort: IWorklistSort;
   // the latest load: switching filters quickly drops the responses to the
   // earlier ones
   requestId: string | null;
@@ -304,16 +328,23 @@ const initialState: IInfectionControlListSlice = {
   countLimited: false,
   errorCode: null,
   filters: DEFAULT_FILTERS,
+  sort: loadSort(),
   requestId: null,
 };
 
 export const fetchFollowedAdmissions = createAsyncThunk(
   "infectionControlList/fetchFollowedAdmissions",
-  async (filters: IInfectionControlListFilters, thunkAPI) => {
+  async (
+    params: { filters: IInfectionControlListFilters; sort: IWorklistSort },
+    thunkAPI,
+  ) => {
+    const { filters, sort } = params;
     try {
       const response = await api.infectionControl.listAdmissions({
         ...filtersToRequest(filters),
         status: filters.status.length ? filters.status : ALL_STATUSES,
+        // ordered before the limit cuts the list
+        ...sort,
         limit: LIST_LIMIT,
         offset: 0,
       });
@@ -345,7 +376,8 @@ export const fetchFollowedAdmissions = createAsyncThunk(
 
 /**
  * The pending admission after `admissionNumber` in the worklist order (the
- * ones pending longest first), within the worklist filters; null when it is
+ * ones pending longest first, or the highest global score first), within the
+ * worklist filters; null when it is
  * the only one. One that left the pending ones (just reviewed) is followed by
  * the first, and the last by the first, back to the ones skipped earlier.
  * Leaves the worklist state alone: the patient page asks for it
@@ -356,6 +388,7 @@ export const fetchNextPending = createAsyncThunk(
     params: {
       admissionNumber: number;
       filters: IInfectionControlListFilters;
+      sort: IWorklistSort;
     },
     thunkAPI,
   ) => {
@@ -363,6 +396,7 @@ export const fetchNextPending = createAsyncThunk(
       const response = await api.infectionControl.listAdmissions({
         ...filtersToRequest(params.filters),
         status: [InfectionControlStatusEnum.PENDING],
+        ...params.sort,
         limit: LIST_LIMIT,
         offset: 0,
       });
@@ -581,6 +615,9 @@ const infectionControlListSlice = createSlice({
     setFilters(state, action: PayloadAction<IInfectionControlListFilters>) {
       state.filters = action.payload;
     },
+    setSort(state, action: PayloadAction<IWorklistSort>) {
+      state.sort = action.payload;
+    },
   },
   extraReducers(builder) {
     builder
@@ -607,6 +644,6 @@ const infectionControlListSlice = createSlice({
   },
 });
 
-export const { setFilters } = infectionControlListSlice.actions;
+export const { setFilters, setSort } = infectionControlListSlice.actions;
 
 export const infectionControlListReducer = infectionControlListSlice.reducer;
