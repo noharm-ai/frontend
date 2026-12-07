@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Button, Checkbox, Popover } from "antd";
+import { Button, Checkbox, Popover, Tooltip } from "antd";
 import { TableOutlined } from "@ant-design/icons";
 
 import { WORKLIST_COLUMNS, WorklistColumn } from "../../worklistPreferences";
@@ -62,12 +62,15 @@ export function WorklistColumns({ hidden, onChange }: WorklistColumnsProps) {
       placement="bottomRight"
       title={t("infectionControl.worklist.columns")}
     >
-      <Button
-        icon={<TableOutlined />}
-        data-kb="infectionControl.worklist.columns"
-      >
-        {t("infectionControl.worklist.columns")}
-      </Button>
+      <span>
+        <Tooltip title={t("infectionControl.worklist.columns")}>
+          <Button
+            icon={<TableOutlined />}
+            aria-label={t("infectionControl.worklist.columns")}
+            data-kb="infectionControl.worklist.columns"
+          />
+        </Tooltip>
+      </span>
     </Popover>
   );
 }

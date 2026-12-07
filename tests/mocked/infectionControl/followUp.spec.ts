@@ -4124,13 +4124,25 @@ test.describe("worklist", () => {
     await expect(rows.first()).toContainText(`${ADMISSION}`);
     const listsBefore = lists(mockApi).length;
 
-    // above and below the list
-    const pagers = page.locator(".ant-table-pagination");
+    // above the list, next to the list options, and below it
+    const pagers = page.locator(".ant-pagination");
     await expect(pagers).toHaveCount(2);
+    await expect(page.locator(".list-options .ant-pagination")).toHaveCount(1);
+    await expect(page.locator(".ant-table-pagination")).toHaveCount(1);
 
     await pagers.last().getByTitle("3", { exact: true }).click();
     await expect(rows).toHaveCount(20);
     await expect(rows.first()).toContainText(`${ADMISSION + 100}`);
+
+    // both show the same page
+    await expect(
+      pagers.first().locator(".ant-pagination-item-active"),
+    ).toHaveText("3");
+    await pagers.first().getByTitle("2", { exact: true }).click();
+    await expect(rows.first()).toContainText(`${ADMISSION + 50}`);
+    await expect(
+      pagers.last().locator(".ant-pagination-item-active"),
+    ).toHaveText("2");
 
     // a search starts again from the first page
     await page
@@ -4226,7 +4238,12 @@ test.describe("worklist", () => {
       page.getByRole("columnheader", { name: "Escore global" }),
     ).toBeVisible({ timeout: 15000 });
 
-    await page.locator('[data-kb="infectionControl.worklist.columns"]').click();
+    // an icon button, named by its tooltip
+    const columnsButton = page.getByRole("button", { name: "Colunas" });
+    await expect(columnsButton).toHaveText("");
+    await columnsButton.hover();
+    await expect(page.getByRole("tooltip", { name: "Colunas" })).toBeVisible();
+    await columnsButton.click();
     const picker = page.locator(".ant-popover:not(.ant-popover-hidden)");
     await picker.getByRole("checkbox", { name: "Escore global" }).uncheck();
     await picker.getByRole("checkbox", { name: "Setor" }).uncheck();

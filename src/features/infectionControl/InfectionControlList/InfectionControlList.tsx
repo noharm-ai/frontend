@@ -1,6 +1,16 @@
 import { useDeferredValue, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Empty, Input, Select, Table, Tag, Tooltip } from "antd";
+import {
+  Alert,
+  Button,
+  Empty,
+  Input,
+  Pagination,
+  Select,
+  Table,
+  Tag,
+  Tooltip,
+} from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { SorterResult } from "antd/es/table/interface";
 import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
@@ -334,11 +344,23 @@ export function InfectionControlList() {
               }))}
               popupMatchSelectWidth={false}
             />
-            {/* the cards on phones show every field */}
+            {/* the cards on phones show every field, and page themselves */}
             {!isMobile && (
               <WorklistColumns
                 hidden={hiddenColumns}
                 onChange={changeColumns}
+              />
+            )}
+            {/* the table's pages, above it; the table pages below too */}
+            {!isMobile && status === "succeeded" && (
+              <Pagination
+                className="list-pagination"
+                current={page}
+                pageSize={PAGE_SIZE}
+                total={shownList.length}
+                showSizeChanger={false}
+                hideOnSinglePage
+                onChange={changePage}
               />
             )}
           </div>
@@ -419,12 +441,12 @@ export function InfectionControlList() {
                     : "status",
                 );
               }}
-              // paged in the browser, above and below the list as in the
-              // prescription prioritization
+              // paged in the browser: below the list here, above it next to
+              // the list options
               pagination={{
                 current: page,
                 pageSize: PAGE_SIZE,
-                position: ["topRight", "bottomRight"],
+                position: ["bottomRight"],
                 showSizeChanger: false,
                 hideOnSinglePage: true,
                 onChange: changePage,

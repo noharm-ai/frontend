@@ -43,8 +43,9 @@ export const ListInfo = styled.div`
     margin-left: 10px;
   }
 
-  /* the order and the columns, on the right */
+  /* the order, the columns and the pages, on the right */
   .list-options {
+    align-items: center;
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
