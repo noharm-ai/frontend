@@ -24,9 +24,9 @@ import { FeatureService } from "services/FeatureService";
 import Feature from "models/Feature";
 import { formatCurrency } from "utils/number";
 import EconomyList from "./EconomyList/EconomyList";
-//import ChartResponsibles from "./Charts/ChartResponsibles";
-import ChartDepartments from "./Charts/ChartDepartments";
-import ChartReasons from "./Charts/ChartReasons";
+//import { ChartResponsibles } from "./Charts/ChartResponsibles/ChartResponsibles";
+import { ChartDepartments } from "./Charts/ChartDepartments/ChartDepartments";
+import { ChartReasons } from "./Charts/ChartReasons/ChartReasons";
 
 export default function EconomyReport() {
   const dispatch = useDispatch();

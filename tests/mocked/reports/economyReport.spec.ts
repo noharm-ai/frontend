@@ -312,3 +312,60 @@ test("a report not processed yet explains it instead of an empty page", async ({
     mockApi.requests.filter((r: any) => r.path === CACHE_PATH),
   ).toHaveLength(0);
 });
+
+/** The canvas of the chart under the given section title */
+const chartCanvas = (page: Page, title: string) =>
+  page
+    .getByRole("heading", { name: title, exact: true })
+    .locator("xpath=following::canvas[1]");
+
+/** Hover the middle of the chart canvas; ECharts then writes its tooltip as
+ * HTML in the element it draws into, next to the canvas. */
+const hoverChart = async (page: Page, title: string) => {
+  const canvas = chartCanvas(page, title);
+  await expect(canvas).toBeVisible();
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error(`chart "${title}" has no canvas`);
+  await canvas.hover({ position: { x: box.width * 0.5, y: box.height * 0.5 } });
+  return canvas.locator("xpath=../..");
+};
+
+test("the department and reason charts total the economy by type", async ({
+  page,
+  mockApi,
+}) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+
+  mockReport(mockApi, ROWS);
+  await page.goto(REPORT_URL);
+  await waitForReport(page);
+
+  // both counted interventions share the department and the reason
+  for (const [title, category] of [
+    ["Desfecho por Setor", "Setor Teste A"],
+    ["Economia por Motivo", "Dose elevada"],
+  ]) {
+    const chart = await hoverChart(page, title);
+    await expect(chart).toContainText(category);
+    await expect(chart).toContainText(`Suspensão: ${brl(4)}`);
+    await expect(chart).toContainText(
+      `Substituição: ${brl(10.5 * PERIOD_DAYS)}`,
+    );
+  }
+
+  expect(pageErrors).toEqual([]);
+});
+
+test("the chart tooltips show a department with HTML as text", async ({
+  page,
+  mockApi,
+}) => {
+  mockReport(mockApi, [buildRow({ department: "<i>Setor Teste B</i>" })]);
+  await page.goto(REPORT_URL);
+  await waitForReport(page);
+
+  const departments = await hoverChart(page, "Desfecho por Setor");
+  await expect(departments).toContainText("<i>Setor Teste B</i>");
+  await expect(departments.locator("i")).toHaveCount(0);
+});

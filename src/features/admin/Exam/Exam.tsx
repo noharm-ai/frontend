@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { useSelector, useDispatch } from "react-redux";
+import { useState } from "react";
+import type { TableColumnsType } from "antd";
 import {
   AppstoreOutlined,
   PlusOutlined,
@@ -12,17 +12,18 @@ import Table from "components/Table";
 import Empty from "components/Empty";
 import Tooltip from "components/Tooltip";
 import BackTop from "components/BackTop";
+import { useAppDispatch, useAppSelector } from "src/store";
 import { PageHeader } from "styles/PageHeader.style";
 import { PageCard } from "styles/Utils.style";
 import CopyExamsModal from "features/admin/Exam/CopyExams/CopyExams";
 import MostFrequentExamsModal from "features/admin/Exam/MostFrequent/MostFrequent";
-import { toDataSource } from "utils";
+import { toDataSource } from "utils/index";
 import { setExam } from "./ExamForm/ExamFormSlice";
-import { upsertExamInList } from "./ExamSlice";
+import { upsertExamInList, IAdminExam } from "./ExamSlice";
 import { ExamForm } from "./ExamForm/ExamForm";
 import ExamsOrder from "./ExamsOrder/ExamsOrder";
-import Filter from "./Filter/Filter";
-import examColumns from "./Table/columns";
+import { Filter } from "./Filter/Filter";
+import { examColumns, IExamRow } from "./Table/columns";
 import PermissionService from "services/PermissionService";
 import Permission from "models/Permission";
 import { canWriteExamConfig } from "./examPermissions";
@@ -36,10 +37,10 @@ const emptyText = (
   />
 );
 
-export default function Exams() {
-  const dispatch = useDispatch();
-  const exams = useSelector((state) => state.admin.exam.exams.list);
-  const status = useSelector((state) => state.admin.exam.exams.status);
+export function Exam() {
+  const dispatch = useAppDispatch();
+  const exams = useAppSelector((state) => state.admin.exam.exams.list);
+  const status = useAppSelector((state) => state.admin.exam.exams.status);
 
   const [copyExamsVisible, setCopyExamsVisible] = useState(false);
   const [mostFrequentModalVisible, setMostFrequentModalVisible] =
@@ -47,7 +48,7 @@ export default function Exams() {
   const [examsOrderVisible, setExamsOrderVisible] = useState(false);
   const canWrite = canWriteExamConfig();
 
-  const onShowExamModal = (data) => {
+  const onShowExamModal = (data: IExamRow) => {
     dispatch(setExam({ idSegment: data.idSegment, type: data.type }));
   };
 
@@ -123,7 +124,8 @@ export default function Exams() {
 
       <PageCard>
         <Table
-          columns={examColumns()}
+          // components/Table is still JS, so it types its rows as unknown
+          columns={examColumns() as TableColumnsType<unknown>}
           pagination={false}
           loading={status === "loading"}
           locale={{ emptyText }}
@@ -134,7 +136,9 @@ export default function Exams() {
 
       <BackTop />
 
-      <ExamForm onAfterSave={(exam) => dispatch(upsertExamInList(exam))} />
+      <ExamForm
+        onAfterSave={(exam: IAdminExam) => dispatch(upsertExamInList(exam))}
+      />
       <ExamsOrder open={examsOrderVisible} setOpen={setExamsOrderVisible} />
       <CopyExamsModal open={copyExamsVisible} setOpen={setCopyExamsVisible} />
       <MostFrequentExamsModal

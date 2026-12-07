@@ -1,26 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
-import { Alert, Tag } from "antd";
+import { Alert } from "antd";
 import {
-  CheckCircleFilled,
-  ClockCircleOutlined,
-  CloseCircleFilled,
   CopyOutlined,
-  ExclamationCircleFilled,
   ExportOutlined,
   LoadingOutlined,
-  MinusCircleOutlined,
   PlayCircleOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
 
 import api from "services/api";
+import { useLinkToken } from "hooks/useLinkToken";
 import Button from "components/Button";
 
 import {
   CheckId,
-  ICheck,
   IReceipt,
   IValidationPlan,
   Observation,
@@ -33,8 +27,6 @@ import {
 import {
   Brand,
   BrandEN,
-  CheckIcon,
-  CheckList,
   Guide,
   PageContainer,
   Resolution,
@@ -45,19 +37,11 @@ type Phase = "loading" | "invalid" | "error" | "ready" | "running" | "done";
 type SaveState = "idle" | "saving" | "saved" | "error";
 type Owner = "you" | "it" | "noharm";
 
-// every step the test can run, in the order it runs them
-const CHECK_ORDER: CheckId[] = [
-  "config",
-  "environment",
-  "manual",
-  "reachability",
-  "health",
-  "database",
-  "auth_config",
-  "lookup",
-  "lookup_multiple",
-];
-
+// The page says little: whether the names show up on this computer and, when
+// they do not, what the person can do about it - which is nothing, most of
+// the time. Why it failed (steps, addresses, codes, timings) is the receipt's,
+// and the receipt goes to the NoHarm team with the saved result.
+//
 // Who has to act on each diagnosis. The person in front of the page only runs
 // the test: they are asked for something only when it is in their own browser
 // ("you"). Everything else already reached the NoHarm team with the saved
@@ -84,28 +68,16 @@ const OWNERS: Record<string, Owner> = {
   lookup_error: "noharm",
 };
 
-const OWNER_COLORS: Record<Owner, string> = {
-  you: "gold",
-  it: "blue",
-  noharm: "green",
-};
-
-const STATUS_ICONS: Record<string, React.ReactNode> = {
-  passed: <CheckCircleFilled />,
-  failed: <CloseCircleFilled />,
-  warning: <ExclamationCircleFilled />,
-  skipped: <MinusCircleOutlined />,
-  running: <LoadingOutlined />,
-  pending: <ClockCircleOutlined />,
-};
-
 export function GetnameValidation() {
   const { t, i18n } = useTranslation();
-  const { token } = useParams();
+  const addressToken = useLinkToken();
+  // the page belongs to the link it was opened with: the plan it shows and
+  // the receipt it saves go with that token, whatever the address says later
+  const [token] = useState(addressToken);
 
-  const [phase, setPhase] = useState<Phase>("loading");
+  // an address with no token is a link copied by half: nothing to load
+  const [phase, setPhase] = useState<Phase>(token ? "loading" : "invalid");
   const [plan, setPlan] = useState<IValidationPlan | null>(null);
-  const [checks, setChecks] = useState<ICheck[]>([]);
   const [running, setRunning] = useState<CheckId | null>(null);
   const [receipt, setReceipt] = useState<IReceipt | null>(null);
   const [permissionPrompt, setPermissionPrompt] = useState(false);
@@ -116,12 +88,22 @@ export function GetnameValidation() {
   // the getname was opened in a tab of its own (guided step of "unreachable")
   const [opened, setOpened] = useState(false);
 
+  // another link pasted in this tab changes only the fragment: open it as a
+  // page of its own
+  useEffect(() => {
+    if (addressToken && addressToken !== token) window.location.reload();
+  }, [addressToken, token]);
+
   useEffect(() => {
     if (!token) return;
+
+    // an answer that arrives after the page moved on is ignored
+    let current = true;
 
     api.getnameValidation
       .getPlan(token)
       .then((response: any) => {
+        if (!current) return;
         const data: IValidationPlan = response.data.data;
 
         setPlan(data);
@@ -131,8 +113,12 @@ export function GetnameValidation() {
       .catch(() => {
         // an unknown link comes back as valid:false; only a transport or
         // server fault lands here
-        setPhase("error");
+        if (current) setPhase("error");
       });
+
+    return () => {
+      current = false;
+    };
   }, [token]);
 
   const save = useCallback(
@@ -158,13 +144,21 @@ export function GetnameValidation() {
   // reports a permission change once per alias of the permission) must not
   // start two runs before React has re-rendered.
   const runningRef = useRef(false);
+  // The person said the browser asks nothing: from then on the runs of this
+  // page do not wait for a permission prompt again. Said, never guessed: a
+  // prompt left unanswered and a getname that is silent look the same here.
+  const skipPermissionRef = useRef(false);
 
-  const start = async (observation?: Observation) => {
+  const start = async (
+    observation?: Observation,
+    { skipPermission = false } = {},
+  ) => {
     if (!plan || !token || runningRef.current) return;
+
+    skipPermissionRef.current ||= skipPermission;
 
     runningRef.current = true;
     setPhase("running");
-    setChecks([]);
     setReceipt(null);
     setPermissionPrompt(false);
     setSaveState("idle");
@@ -173,24 +167,19 @@ export function GetnameValidation() {
 
     const result = await runGetnameValidation(plan, {
       observation,
-      // read before the state below is reset: what the last run ended on
-      afterPendingPrompt: receipt?.diagnosis === "permission_pending",
+      skipPermissionWait: skipPermissionRef.current,
       getAuthToken: async () => {
         const response: any = await api.getnameValidation.getAuthToken(token);
 
         return response.data.data.token;
       },
-      onProgress: (current, step) => {
-        setChecks(current);
-        setRunning(step);
-      },
+      onProgress: (_checks, step) => setRunning(step),
       onPermissionPrompt: () => setPermissionPrompt(true),
     });
 
     runningRef.current = false;
     setPermissionPrompt(false);
     setRunning(null);
-    setChecks(result.checks);
     setReceipt(result);
     setPhase("done");
     save(result);
@@ -226,70 +215,8 @@ export function GetnameValidation() {
       .catch(() => setCopied(false));
   };
 
-  // host, port and origin, for the texts that name them
-  const context = () => ({
-    origin: window.location.origin,
-    host: (plan && serverOf(plan)?.host) ?? "",
-    port: (plan && serverOf(plan)?.port) ?? "",
-    protocol: (plan && serverOf(plan)?.protocol) ?? "",
-  });
-
-  const checkMessage = (check: ICheck) => {
-    const parts = [];
-
-    if (check.code) {
-      parts.push(
-        t(`getnameValidation.codes.${check.code}`, {
-          defaultValue: check.code,
-        }),
-      );
-    }
-    if (check.httpStatus !== undefined && check.status !== "passed") {
-      parts.push(`HTTP ${check.httpStatus}`);
-    }
-    if (check.detail) {
-      parts.push(check.detail);
-    }
-
-    return parts.join(" · ");
-  };
-
-  const renderChecks = () => {
-    const done = new Map(checks.map((check) => [check.id, check]));
-    const visible = CHECK_ORDER.filter(
-      (id) => done.has(id) || (phase === "running" && id !== "manual"),
-    );
-
-    return (
-      <CheckList data-kb="getnameValidation.checks">
-        {visible.map((id) => {
-          const check = done.get(id);
-          const status =
-            check?.status ?? (running === id ? "running" : "pending");
-
-          return (
-            <li key={id} data-check={id} data-status={status}>
-              <CheckIcon $status={status}>{STATUS_ICONS[status]}</CheckIcon>
-              <span className="check-label">
-                {t(`getnameValidation.checks.${id}`)}
-              </span>
-              <span className="check-time">
-                {check?.durationMs !== undefined
-                  ? `${check.durationMs} ms`
-                  : ""}
-              </span>
-              {check && checkMessage(check) && (
-                <span className="check-message">{checkMessage(check)}</span>
-              )}
-            </li>
-          );
-        })}
-      </CheckList>
-    );
-  };
-
   // "unreachable": the browser hides the reason from the page and shows it in
-  // a tab. Two clicks: open the getname, say what showed up; the test runs
+  // a tab. Two clicks: open the service, say what showed up; the test runs
   // again with the answer, which names the cause and goes with the receipt
   const renderGuide = () => {
     // serverOf only answers for a http(s) address: the link below opens it
@@ -335,51 +262,20 @@ export function GetnameValidation() {
             </button>
           ))}
         </div>
-        <p className="guide-note">{t("getnameValidation.guide.afterAnswer")}</p>
       </Guide>
     );
   };
 
-  const renderResolution = (diagnosis: string) => {
-    const owner = OWNERS[diagnosis];
+  // What the person has to do, when the cause is in their own browser.
+  const renderOwnSteps = (diagnosis: string) => {
     const steps = t(`getnameValidation.diagnosis.${diagnosis}.steps`, {
-      ...context(),
       returnObjects: true,
       defaultValue: [],
     }) as string[];
 
-    if (!owner) return null;
-
-    // the texts of what the NoHarm team takes from here, alone or with IT
-    const handled = owner === "it" ? "withIt" : "noharm";
-
     return (
-      <Resolution data-owner={owner}>
-        <div className="owner">
-          {t("getnameValidation.owner.label")}:
-          <Tag color={OWNER_COLORS[owner]}>
-            {t(`getnameValidation.owner.${owner}`)}
-          </Tag>
-        </div>
-
-        {owner !== "you" && (
-          <p className="owner-notice">
-            {saveState === "saved"
-              ? t(
-                  `getnameValidation.${handled}.${ticket ? "saved" : "savedNoTicket"}`,
-                  { ticket },
-                )
-              : saveState === "error"
-                ? t(`getnameValidation.${handled}.unsaved`)
-                : t("getnameValidation.saving")}
-          </p>
-        )}
-
-        {/* a single step is a remark, not a sequence */}
-        {Array.isArray(steps) && steps.length === 1 && (
-          <p className="owner-notice">{steps[0]}</p>
-        )}
-        {Array.isArray(steps) && steps.length > 1 && (
+      <>
+        {Array.isArray(steps) && steps.length > 0 && (
           <ol>
             {steps.map((step) => (
               <li key={step}>{step}</li>
@@ -389,62 +285,103 @@ export function GetnameValidation() {
 
         {diagnosis === "unreachable" && renderGuide()}
 
-      </Resolution>
+        {/* a browser that reports the permission as unanswered and never
+            asks: the way out is the person saying so */}
+        {diagnosis === "permission_pending" && (
+          <p className="resolution-note">
+            {t("getnameValidation.permissionSkip.question")}{" "}
+            <Button
+              type="link"
+              size="small"
+              data-kb="getnameValidation.permissionSkip"
+              disabled={!canRetest}
+              onClick={() => start(undefined, { skipPermission: true })}
+            >
+              {t("getnameValidation.permissionSkip.action")}
+            </Button>
+          </p>
+        )}
+      </>
     );
   };
+
+  // Anything else is for the NoHarm team, which already has the result: the
+  // person is told only that, never why it failed nor to go after anyone.
+  const renderHandled = (diagnosis: string) => (
+    <>
+      <p className="resolution-note">
+        {saveState === "saved"
+          ? t(
+              `getnameValidation.handled.${ticket ? "saved" : "savedNoTicket"}`,
+              { ticket },
+            )
+          : saveState === "error"
+            ? t("getnameValidation.handled.unsaved")
+            : t("getnameValidation.saving")}
+      </p>
+      {diagnosis === "unreachable_timeout" && (
+        <p className="resolution-note">
+          {t("getnameValidation.handled.outsideNetwork")}
+        </p>
+      )}
+    </>
+  );
 
   const renderVerdict = () => {
     if (!receipt || !plan) return null;
 
+    const { status, diagnosis } = receipt;
+    const owner = OWNERS[diagnosis];
+    // one message per outcome, except where the person has something to do
+    const message =
+      status === "not_applicable"
+        ? "verdict.notApplicable"
+        : status === "passed"
+          ? diagnosis === "ok"
+            ? "verdict.passed"
+            : "verdict.passedWithNote"
+          : owner === "you"
+            ? `diagnosis.${diagnosis}`
+            : "verdict.failed";
     const type =
-      receipt.status === "passed"
-        ? receipt.diagnosis === "ok"
+      status === "passed"
+        ? diagnosis === "ok"
           ? "success"
           : "warning"
-        : receipt.status === "not_applicable"
+        : status === "not_applicable"
           ? "info"
-          : "error";
+          : owner === "you"
+            ? "warning"
+            : "error";
 
     return (
       <Alert
         data-kb="getnameValidation.verdict"
-        data-diagnosis={receipt.diagnosis}
+        data-diagnosis={diagnosis}
         type={type}
         showIcon
-        title={t(`getnameValidation.diagnosis.${receipt.diagnosis}.title`, {
-          ...context(),
-          defaultValue: receipt.diagnosis,
-        })}
+        title={t(`getnameValidation.${message}.title`)}
         description={
-          <>
-            <div>
-              {t(
-                `getnameValidation.diagnosis.${receipt.diagnosis}.description`,
-                { ...context(), defaultValue: "" },
-              )}
-            </div>
-            {renderResolution(receipt.diagnosis)}
-          </>
+          <Resolution data-owner={status === "failed" ? owner : undefined}>
+            {status !== "failed" ? (
+              <p className="resolution-note">
+                {t(`getnameValidation.${message}.description`)}
+              </p>
+            ) : owner === "you" ? (
+              renderOwnSteps(diagnosis)
+            ) : (
+              renderHandled(diagnosis)
+            )}
+          </Resolution>
         }
       />
     );
   };
 
+  // The NoHarm team is told about every run, and the page says so once the
+  // result is with them, never before. A failure of theirs says it in the
+  // verdict; any other run, the ones the person is fixing included, here.
   const renderSaved = () => {
-    if (saveState === "saving") {
-      return <p className="saved">{t("getnameValidation.saving")}</p>;
-    }
-
-    if (saveState === "saved") {
-      return (
-        <p className="saved" data-kb="getnameValidation.saved">
-          {ticket
-            ? t("getnameValidation.savedWithTicket", { ticket })
-            : t("getnameValidation.savedWithoutTicket")}
-        </p>
-      );
-    }
-
     if (saveState === "error") {
       return (
         <Alert
@@ -459,6 +396,24 @@ export function GetnameValidation() {
             </Button>
           }
         />
+      );
+    }
+
+    if (receipt?.status === "failed" && OWNERS[receipt.diagnosis] !== "you") {
+      return null;
+    }
+
+    if (saveState === "saving") {
+      return <p className="saved">{t("getnameValidation.saving")}</p>;
+    }
+
+    if (saveState === "saved") {
+      return (
+        <p className="saved" data-kb="getnameValidation.saved">
+          {ticket
+            ? t("getnameValidation.savedWithTicket", { ticket })
+            : t("getnameValidation.savedWithoutTicket")}
+        </p>
       );
     }
 
@@ -512,20 +467,6 @@ export function GetnameValidation() {
               <dl className="target">
                 <dt>{t("getnameValidation.hospital")}</dt>
                 <dd>{plan.schema}</dd>
-                {plan.baseUrl && (
-                  <>
-                    <dt>{t("getnameValidation.address")}</dt>
-                    <dd>{plan.baseUrl}</dd>
-                  </>
-                )}
-                {plan.expiresAt && (
-                  <>
-                    <dt>{t("getnameValidation.expiresAt")}</dt>
-                    <dd>
-                      {new Date(plan.expiresAt).toLocaleString(i18n.language)}
-                    </dd>
-                  </>
-                )}
               </dl>
 
               {phase === "ready" && (
@@ -538,7 +479,9 @@ export function GetnameValidation() {
                 />
               )}
 
-              {permissionPrompt && (
+              {/* only while the answer is awaited: once the permission is
+                  settled the test is the getname's again */}
+              {permissionPrompt && running === "permission" && (
                 <Alert
                   className="notice"
                   data-kb="getnameValidation.permissionPrompt"
@@ -551,9 +494,13 @@ export function GetnameValidation() {
                 />
               )}
 
-              {phase === "done" && renderVerdict()}
+              {phase === "running" && (
+                <p className="progress" data-kb="getnameValidation.progress">
+                  <LoadingOutlined /> {t("getnameValidation.progress")}
+                </p>
+              )}
 
-              {phase !== "ready" && renderChecks()}
+              {phase === "done" && renderVerdict()}
 
               {phase === "done" && renderSaved()}
 
@@ -588,11 +535,15 @@ export function GetnameValidation() {
                     >
                       {t("getnameValidation.again")}
                     </Button>
-                    <Button icon={<CopyOutlined />} onClick={copyReceipt}>
-                      {copied
-                        ? t("getnameValidation.copied")
-                        : t("getnameValidation.copy")}
-                    </Button>
+                    {/* the receipt is for the NoHarm team, who gets it by
+                        itself: by hand only when that failed */}
+                    {saveState === "error" && (
+                      <Button icon={<CopyOutlined />} onClick={copyReceipt}>
+                        {copied
+                          ? t("getnameValidation.copied")
+                          : t("getnameValidation.copy")}
+                      </Button>
+                    )}
                   </>
                 )}
               </div>

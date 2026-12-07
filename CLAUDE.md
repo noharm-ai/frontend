@@ -42,6 +42,8 @@ src/
 
 **Patient names cache:** Names come from the hospital's getname and are cached by `utils/patientCache.ts` (sync reads on a `Map`). On disk the cache is encrypted (`utils/patientCacheVault.ts`: AES-GCM in IndexedDB, one record per user and schema), so it survives logout but cannot be read without a session. The key (`services/patientCacheKey.ts`) comes with the login (`namesCacheKey`) and lives in memory only: a new tab asks the open tabs for it over a `BroadcastChannel`, and only a session with no tab holding it asks the backend (`GET /names/cache-key`). Never write a patient name, or that key, to `localStorage`/`sessionStorage`/the Redux store. Before checking the cache to decide what to request, `await hospital.unlockPatientCache()`; a login or schema switch calls `startSession(key)` once the tokens are stored, and the end of a session `lockPatientCache()` — both reach every tab. The tabs share the cache on disk: a write merges what the others stored, and `clearCache()` clears all of them.
 
+**Rate limit (HTTP 429):** The backend limits the requests per user per minute and answers `429` with `code: "errors.tooManyRequests"` and `retryAfter` (seconds). A run that sends one request per item of a list (multiple check, multiple outcome) asks for the wait in the request config (`api.<domain>.<fn>(params, { waitOnRateLimit: true, rateLimitSignal, onRateLimitWait })`): `services/rateLimit.ts` then waits and resends, so the run resumes by itself. The flag belongs to the run's call, never to the shared `api.*` function: every other call (the same endpoint from an interactive screen included) fails at once with the translated message. A run that waits must (1) show the wait (`onRateLimitWait` → `messages.rateLimitWaiting`), (2) end it when the user cancels (`rateLimitSignal`: it ends the wait only, a request already sent is never aborted) and (3) stop on a 429 that survives the waits, skipping the items left instead of sending them. The request is not resent when the session changed during the wait (logout, another user, another schema): it fails as cancelled. A new per-item loop needs all of this, and its route needs the bulk budget on the backend (`docs/agents/rate-limit.md` there); prefer one batched request over a loop.
+
 **Permissions:** `models/Permission.js` and `PermissionService.js` control feature access. `models/Feature.js` drives feature flags.
 
 **Styling:** Prefer Styled Components; Ant Design v6 for structure/layout. Theme tokens are in `styles/theme.js` and `styles/colors.js`.
@@ -148,6 +150,7 @@ tests/
     memory/  supportCenter/  knowledgeBase/  news/
     summary/  drugs/  search/  admin/  helpText/  getnameValidation/
     patientCache/
+    segmentDraft/
 ```
 
 Tests run in Chromium only. Firefox/WebKit are commented out in `playwright.config.ts`.

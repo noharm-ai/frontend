@@ -3,6 +3,7 @@ import axios from "axios";
 import { store } from "store/index";
 import { getStorageItem } from "utils/storage";
 import { ensureFreshToken } from "store/refreshTokenManager";
+import { installRateLimitRetry } from "services/rateLimit";
 
 /**
  * AXIOS instance.
@@ -110,6 +111,13 @@ instance.interceptors.request.use(async (config) => {
 
   return config;
 });
+
+/**
+ * Rate limit (HTTP 429): the API limits the requests per user per minute.
+ * Requests whose caller asks for `waitOnRateLimit` wait and are resent; the
+ * others fail with the API's message.
+ */
+installRateLimitRetry(instance);
 
 /**
  * Authentication.
@@ -623,9 +631,12 @@ api.prescription.startEvaluation = (params) =>
     ...setHeaders(),
   });
 
-api.prescription.setStatus = (params) =>
+// `config`: the multiple check sends it once per prescription and asks to
+// wait on the rate limit (waitOnRateLimit, see services/rateLimit.ts)
+api.prescription.setStatus = (params, config = {}) =>
   instance.post(`/prescriptions/status`, params, {
     ...setHeaders(),
+    ...config,
   });
 
 api.prescription.review = (params) =>
@@ -994,31 +1005,48 @@ api.training.validateCertificate = (code) =>
   });
 
 /**
- * Getname validation namespace (public page /validar-getname/:token).
- * Public endpoints, as validateCertificate above: the api key comes from the
- * env var and the link token in the path is the credential.
+ * Getname validation namespace (public page /validar-getname#<token>; links
+ * handed out before still open /validar-getname/<token>). Public endpoints, as
+ * validateCertificate above: the api key comes from the env var and the link
+ * token, posted in the body, is the credential.
  */
 api.getnameValidation = {};
+// The link token goes in the JSON body of a POST: never in the path or the
+// query string, which access logs and the browser telemetry record, and not in
+// a custom header, which the API gateway does not let through.
 const publicHeaders = () => ({
   headers: {
     "x-api-key": import.meta.env.VITE_APP_API_KEY,
   },
 });
 api.getnameValidation.getPlan = (token) =>
-  instance.get(
-    `/public/getname-validation/${encodeURIComponent(token)}`,
-    publicHeaders(),
-  );
+  instance.post(`/public/getname-validation/plan`, { token }, publicHeaders());
 api.getnameValidation.getAuthToken = (token) =>
   instance.post(
-    `/public/getname-validation/${encodeURIComponent(token)}/auth-token`,
-    {},
+    `/public/getname-validation/auth-token`,
+    { token },
     publicHeaders(),
   );
 api.getnameValidation.saveResult = (token, params) =>
   instance.post(
-    `/public/getname-validation/${encodeURIComponent(token)}/result`,
-    params,
+    `/public/getname-validation/result`,
+    { ...params, token },
+    publicHeaders(),
+  );
+
+/**
+ * Segment draft namespace (public page /configurar-segmentos#<token>).
+ * Public endpoints, as getnameValidation above: the link token (posted in the
+ * body) is the credential. Saving stores a draft that the NoHarm team reviews
+ * in the admin; nothing in the schema's segments changes here.
+ */
+api.segmentDraft = {};
+api.segmentDraft.get = (token) =>
+  instance.post(`/public/segment-draft/load`, { token }, publicHeaders());
+api.segmentDraft.save = (token, params) =>
+  instance.post(
+    `/public/segment-draft/save`,
+    { ...params, token },
     publicHeaders(),
   );
 
@@ -1060,15 +1088,19 @@ api.navigation.createDischargeSummary = (params = {}) => {
  * Intervention
  */
 api.intervention = {};
-api.intervention.getOutcomeData = (params) =>
+// `config`: the multiple outcome sends both once per intervention and asks to
+// wait on the rate limit (waitOnRateLimit); the single outcome fails at once
+api.intervention.getOutcomeData = (params, config = {}) =>
   instance.get(`/intervention/outcome-data`, {
     params,
     ...setHeaders(),
+    ...config,
   });
 
-api.intervention.setOutcome = (params = {}) => {
+api.intervention.setOutcome = (params = {}, config = {}) => {
   return instance.post(`/intervention/set-outcome`, params, {
     ...setHeaders(),
+    ...config,
   });
 };
 

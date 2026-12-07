@@ -24,11 +24,27 @@ export type Handler = Reply | ((route: Route) => Promise<void> | void);
  * any single segment: "GET /prescriptions/:id" matches "GET /prescriptions/199".
  * Exact keys win over parameterized ones. Query strings are ignored.
  */
+/** The `token` a public page posts beside its data, if any. */
+function linkTokenOf(postData: string | null): string | undefined {
+  try {
+    const token = JSON.parse(postData ?? "")?.token;
+    return typeof token === "string" ? token : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export class MockApi {
   private handlers = new Map<string, Handler>();
   readonly unmatched: string[] = [];
   /** Requests answered by the mock, e.g. "POST /prescriptions/status". */
-  readonly requests: { method: string; path: string; postData?: string }[] = [];
+  readonly requests: {
+    method: string;
+    path: string;
+    postData?: string;
+    /** The `token` of a public page's JSON body. */
+    linkToken?: string;
+  }[] = [];
 
   constructor(private page: Page) {}
 
@@ -55,6 +71,7 @@ export class MockApi {
         method: request.method(),
         path,
         postData: request.postData() ?? undefined,
+        linkToken: linkTokenOf(request.postData()),
       });
 
       const handler = this.handlers.get(key)!;

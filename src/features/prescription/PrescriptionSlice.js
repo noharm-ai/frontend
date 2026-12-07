@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 
 import api from "services/api";
+import { isRequestCancelled } from "services/rateLimit";
 
 const initialState = {
   evaluation: {
@@ -70,22 +71,29 @@ export const fastCheckPrescription = createAsyncThunk(
   "prescription/fast-check",
   async (params, thunkAPI) => {
     try {
-      const response = await api.prescription.setStatus({
-        idPrescription: params.idPrescription,
-        status: "s",
-        evaluationTime: 0,
-        fastCheck: true,
-      });
+      // one request per row of the multiple check: on a 429 it waits and is
+      // resent (`rateLimit`: the run's rateLimitSignal and onRateLimitWait)
+      const response = await api.prescription.setStatus(
+        {
+          idPrescription: params.idPrescription,
+          status: "s",
+          evaluationTime: 0,
+          fastCheck: true,
+        },
+        { waitOnRateLimit: true, ...params.rateLimit },
+      );
 
       return response.data;
     } catch (err) {
-      // no err.response means a network error / blocked request (status 0)
+      // no err.response means a network error / blocked request (status 0),
+      // or a wait on the rate limit that was cancelled
       return thunkAPI.rejectWithValue({
         ...(err.response?.data ?? {
           status: "error",
           message: err.message,
         }),
         httpStatus: err.response?.status ?? 0,
+        cancelled: isRequestCancelled(err),
       });
     }
   },
