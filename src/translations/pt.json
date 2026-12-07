@@ -2517,6 +2517,15 @@
       "pendings": "Pendências",
       "nextReview": "Próxima revisão",
       "validity": "Avaliação vence em",
+      "globalScore": "Escore global",
+      "globalScoreHint": "Escore global da prescrição mais recente do paciente, o mesmo da priorização de prescrições: Exames + Alertas + Alta Vigilância + Antimicrobianos + Diferentes + Escore Total da Prescrição.",
+      "orderBy": "Ordenar por",
+      "order": {
+        "status": "Tempo na situação",
+        "globalScore": "Maior escore global"
+      },
+      "columns": "Colunas",
+      "columnsReset": "Restaurar padrão",
       "open": "Abrir",
       "openNewTab": "Abrir em nova aba",
       "empty": "Nenhum paciente encontrado.",

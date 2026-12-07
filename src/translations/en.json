@@ -2507,6 +2507,15 @@
       "pendings": "Pending items",
       "nextReview": "Next review",
       "validity": "Evaluation expires",
+      "globalScore": "Global score",
+      "globalScoreHint": "Global score of the patient's latest prescription, the same as in the prescription prioritization: Exams + Alerts + High alert + Antimicrobials + Different + Prescription total score.",
+      "orderBy": "Order by",
+      "order": {
+        "status": "Time in status",
+        "globalScore": "Highest global score"
+      },
+      "columns": "Columns",
+      "columnsReset": "Restore default",
       "open": "Open",
       "openNewTab": "Open in a new tab",
       "empty": "No patient found.",

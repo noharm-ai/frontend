@@ -42,4 +42,12 @@ export const ListInfo = styled.div`
   .list-count .ant-tag {
     margin-left: 10px;
   }
+
+  /* the order and the columns, on the right */
+  .list-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-left: auto;
+  }
 `;
