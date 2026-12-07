@@ -10,6 +10,11 @@
  * permission, a second request that ignores CORS, and whether the failure was
  * a timeout.
  *
+ * The permission comes first. While the browser has not been told whether
+ * this site may call the local network, a getname that does not answer and a
+ * request the browser is holding look the same from here, so nothing is
+ * concluded about the network before the permission has an answer.
+ *
  * Nothing here reads a patient's name: the lookup step asks for an id that
  * does not exist and only looks at the status code.
  */
@@ -20,6 +25,7 @@ export type CheckId =
   | "config"
   | "environment"
   | "manual"
+  | "permission"
   | "reachability"
   | "health"
   | "database"
@@ -98,14 +104,15 @@ export interface IRunOptions {
   getAuthToken: () => Promise<string>;
   // called whenever a step starts or ends, with every step so far
   onProgress?: (checks: ICheck[], running: CheckId | null) => void;
-  // the browser is about to ask (or is asking) for the local network permission
+  // the local network permission has no answer yet: the test waits for it, and
+  // the browser is asking (or about to ask) the person
   onPermissionPrompt?: () => void;
   // what the person saw in the getname's own tab, after a run that could not
   // connect: it goes in the receipt and names the cause if this run fails too
   observation?: Observation;
-  // the previous run ended waiting for the browser's permission prompt: if
-  // this one gets no answer either, the silence is the network's
-  afterPendingPrompt?: boolean;
+  // the person said the browser asks nothing: an unanswered permission is not
+  // waited for, and the network is tested with what there is
+  skipPermissionWait?: boolean;
   timeoutMs?: number;
 }
 
@@ -113,25 +120,34 @@ export interface IRunOptions {
 const LOOKUP_ID = "0";
 const ID_FLAG = "{idPatient}";
 const DEFAULT_TIMEOUT = 10000;
-// While the browser's permission prompt is open the request is on hold: give
-// the person time to read it before calling the wait a timeout.
+// How long the person has to answer the browser's permission prompt before
+// the run ends with the permission still unanswered.
 const PROMPT_TIMEOUT = 30000;
+// How often the permission is read while its answer is awaited.
+const PERMISSION_POLL = 300;
+// How long the getname has to answer by itself before the browser is made to
+// ask for the permission (see PERMISSION_PROBE_URL).
+const PROBE_DELAY = 3000;
 // Chrome asked for "local-network-access" at first and later split it in two:
 // "local-network" (private addresses) and "loopback-network" (this computer).
-const PERMISSION_NAMES = [
-  "local-network-access",
-  "local-network",
-  "loopback-network",
-];
-// The permissions that gate a request to each kind of address. A name hides
+const LEGACY_PERMISSION = "local-network-access";
+const PERMISSION_NAMES = [LEGACY_PERMISSION, "local-network", "loopback-network"];
+// The permission that gates a request to each kind of address. A name hides
 // its address until DNS answers: a getname is never this computer itself, so
 // a name is taken for a private address; a public address needs none.
-const PERMISSIONS_BY_SPACE: Record<AddressSpace, string[]> = {
-  private: ["local-network-access", "local-network"],
-  loopback: ["local-network-access", "loopback-network"],
-  hostname: ["local-network-access", "local-network"],
-  public: [],
+const PERMISSION_BY_SPACE: Record<AddressSpace, string | null> = {
+  private: "local-network",
+  loopback: "loopback-network",
+  hostname: "local-network",
+  public: null,
 };
+// A name no computer has. A ".local" name is of the local network before it
+// is even looked up, so a request for it makes the browser ask for the local
+// network permission whatever the getname does - and reaches nothing. Seen in
+// Chrome 158: for a getname with a name the browser only asks once a
+// connection to it is open, so one that does not answer never brings the
+// prompt up by itself. https, so that the page's own protocol is no obstacle.
+const PERMISSION_PROBE_URL = "https://noharm-permission-check.local/";
 const MAX_DETAIL = 300;
 
 /**
@@ -304,12 +320,20 @@ export const queryPermissions = async (): Promise<Record<string, string>> => {
   return states;
 };
 
-/** Whether a permission that gates this kind of address is in a state. */
-export const hasPermissionState = (
+/**
+ * State of the permission that gates a request to this kind of address:
+ * undefined when none does, or when this browser does not have it. The old
+ * name stands for both of the new ones (it reads "granted" as soon as one of
+ * them is), so it answers only where the new name does not exist.
+ */
+export const permissionStateOf = (
   permissions: Record<string, string>,
   space: AddressSpace,
-  state: string,
-) => PERMISSIONS_BY_SPACE[space].some((name) => permissions[name] === state);
+): string | undefined => {
+  const name = PERMISSION_BY_SPACE[space];
+
+  return name ? (permissions[name] ?? permissions[LEGACY_PERMISSION]) : undefined;
+};
 
 interface IAttempt {
   response?: Response;
@@ -322,13 +346,15 @@ interface IAttempt {
 /**
  * One request with a deadline; never throws. With `readJson` the body is read
  * under the same deadline: a server that sends its headers and then stalls
- * must not hold the test forever.
+ * must not hold the test forever. `cancel` gives the request up before the
+ * deadline (which is not a timeout).
  */
 const attempt = async (
   url: string,
   init: RequestInit,
   timeoutMs: number,
   readJson = false,
+  cancel?: AbortSignal,
 ): Promise<IAttempt> => {
   const controller = new AbortController();
   let timedOut = false;
@@ -336,7 +362,13 @@ const attempt = async (
     timedOut = true;
     controller.abort();
   }, timeoutMs);
+  const giveUp = () => controller.abort();
   const start = performance.now();
+
+  if (cancel?.aborted) {
+    giveUp();
+  }
+  cancel?.addEventListener("abort", giveUp);
 
   try {
     const response = await fetch(url, {
@@ -366,6 +398,93 @@ const attempt = async (
     return { timedOut, durationMs: Math.round(performance.now() - start) };
   } finally {
     clearTimeout(timer);
+    cancel?.removeEventListener("abort", giveUp);
+  }
+};
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Gets an answer for a permission the browser has not been given or refused
+ * yet, before anything is said about the network. The browser asks the person
+ * when a request needs the permission, so the request to the getname is made
+ * and held for as long as the person may take to answer. When the getname
+ * does not answer by itself, a request that needs the same permission and
+ * depends on no server makes the browser ask anyway.
+ *
+ * Ends with the getname's answer (no permission stood in the way), with the
+ * permission granted or denied (the caller tests the getname from scratch:
+ * the time spent on the prompt is not the getname's) or, at the deadline,
+ * with the permission still unanswered.
+ */
+const settlePermission = async (
+  healthUrl: string,
+  space: AddressSpace,
+): Promise<{ health?: IAttempt; permissions: Record<string, string> }> => {
+  const stop = new AbortController();
+  let health: IAttempt | undefined;
+  let waiting = true;
+  let probed = false;
+  let expired = false;
+
+  // the probe asks for the permission of the local network: this computer's
+  // own (loopback) is another one, which only the getname itself asks for
+  const probe = () => {
+    if (probed || stop.signal.aborted || space === "loopback") return;
+
+    probed = true;
+    void attempt(
+      PERMISSION_PROBE_URL,
+      { mode: "no-cors" },
+      PROMPT_TIMEOUT,
+      false,
+      stop.signal,
+    );
+  };
+
+  const first = attempt(
+    healthUrl,
+    { mode: "cors" },
+    PROMPT_TIMEOUT,
+    true,
+    stop.signal,
+  ).then((answer) => {
+    waiting = false;
+
+    if (answer.response) {
+      health = answer;
+    } else {
+      // no connection, or a prompt closed without an answer: ask (again)
+      probe();
+    }
+  });
+  // a getname that is there answers long before this, unless the browser is
+  // holding the request behind its prompt - which the probe then joins
+  const probeTimer = setTimeout(probe, PROBE_DELAY);
+  const deadline = setTimeout(() => {
+    expired = true;
+  }, PROMPT_TIMEOUT);
+
+  try {
+    for (;;) {
+      await (waiting
+        ? Promise.race([first, sleep(PERMISSION_POLL)])
+        : sleep(PERMISSION_POLL));
+      const permissions = await queryPermissions();
+
+      if (
+        health ||
+        permissionStateOf(permissions, space) !== "prompt" ||
+        expired
+      ) {
+        return { health, permissions };
+      }
+    }
+  } finally {
+    clearTimeout(probeTimer);
+    clearTimeout(deadline);
+    stop.abort();
   }
 };
 
@@ -508,23 +627,19 @@ export const runGetnameValidation = async (
 
   add({ id: "config", status: "passed", detail: base.origin });
 
-  // --- environment: what the browser allows before any request --------------
+  // --- environment: what the page and the address say before any request ---
   progress("environment");
   const space = addressSpaceOf(base.hostname);
   const mixedContent = isMixedContent(window.location.protocol, base, space);
   let permissions = await queryPermissions();
+  let permission = permissionStateOf(permissions, space);
   environment.targetAddressSpace = space;
   environment.permissions = permissions;
 
-  const deniedBefore = hasPermissionState(permissions, space, "denied");
   add({
     id: "environment",
-    status: mixedContent || deniedBefore ? "warning" : "passed",
-    code: mixedContent
-      ? "mixed_content_risk"
-      : deniedBefore
-        ? "local_network_denied"
-        : undefined,
+    status: mixedContent ? "warning" : "passed",
+    code: mixedContent ? "mixed_content_risk" : undefined,
   });
 
   if (options.observation) {
@@ -535,22 +650,90 @@ export const runGetnameValidation = async (
     });
   }
 
-  // --- reachability: does a request from this browser get an answer? --------
-  progress("reachability");
+  // --- permission: may this page call the local network at all? -------------
+  // Settled before the getname is judged: with the permission unanswered, a
+  // request the browser holds (or refuses) and a getname that does not answer
+  // are the same silence (or the same failure) to this page.
   const healthUrl = new URL("health", base).toString();
-  const waitingPrompt = hasPermissionState(permissions, space, "prompt");
-  if (waitingPrompt) {
+  let health: IAttempt | undefined;
+  let permissionReported = false;
+  const reportPermission = (check: Omit<ICheck, "id">) => {
+    if (!permissionReported) {
+      permissionReported = true;
+      add({ id: "permission", ...check });
+    }
+  };
+  const readPermission = async () => {
+    permissions = await queryPermissions();
+    permission = permissionStateOf(permissions, space);
+    environment.permissions = permissions;
+  };
+  // What the permission step says once the getname's fate is known and the
+  // permission is not what decided it.
+  const permissionCheck = (answered: boolean): Omit<ICheck, "id"> => {
+    if (permission === "granted") {
+      return { status: "passed", code: "permission_granted" };
+    }
+    if (permission === "denied") {
+      // blocked, and the getname answers all the same: it is not local
+      return { status: "warning", code: "local_network_denied" };
+    }
+    if (permission === "prompt" && !answered) {
+      return { status: "warning", code: "permission_pending" };
+    }
+    // a public address, a browser without this permission, or a getname that
+    // answered without the browser having to ask
+    return { status: "skipped", code: "permission_not_required" };
+  };
+
+  // (a http getname with a name is refused from a https page whatever the
+  // permission says: nothing to wait for)
+  if (
+    permission === "prompt" &&
+    !options.skipPermissionWait &&
+    !(mixedContent && space === "hostname")
+  ) {
+    progress("permission");
+    options.onPermissionPrompt?.();
+    const settled = await settlePermission(healthUrl, space);
+    health = settled.health;
+    await readPermission();
+
+    if (!health && permission === "prompt") {
+      // No answer to the prompt (or no prompt: not every browser asks before
+      // it connects). The page says how to give the permission, and offers a
+      // run that does not wait for it to whoever saw no prompt.
+      reportPermission({ status: "failed", code: "permission_pending" });
+      return finish();
+    }
+  }
+
+  if (permission === undefined || permission === "granted") {
+    reportPermission(permissionCheck(true));
+  }
+
+  // A run that does not wait for the permission (the person saw no prompt):
+  // should the browser ask after all, the page still says what to answer.
+  const unanswered = permission === "prompt";
+  if (unanswered && options.skipPermissionWait) {
     options.onPermissionPrompt?.();
   }
 
-  let health = await attempt(
-    healthUrl,
-    { mode: "cors" },
-    waitingPrompt ? PROMPT_TIMEOUT : timeoutMs,
-    true,
-  );
-  permissions = await queryPermissions();
-  environment.permissions = permissions;
+  // --- reachability: does a request from this browser get an answer? --------
+  // With the permission denied (or unanswered, in a run that does not wait for
+  // it) the step that fails is only known after the request.
+  progress(permissionReported ? "reachability" : "permission");
+  health ??= await attempt(healthUrl, { mode: "cors" }, timeoutMs, true);
+  await readPermission();
+
+  if (!health.response && unanswered && permission === "granted") {
+    // the prompt was answered while the request waited behind it: the time
+    // spent on it is not the getname's
+    reportPermission(permissionCheck(true));
+    progress("reachability");
+    health = await attempt(healthUrl, { mode: "cors" }, timeoutMs, true);
+    await readPermission();
+  }
 
   if (!health.response) {
     // every failure looks the same from here; narrow it down
@@ -558,35 +741,46 @@ export const runGetnameValidation = async (
 
     if (health.timedOut) {
       // Silence. What the browser blocks (a denied permission, mixed content)
-      // fails at once, so those are out. Left: a prompt nobody answered - the
-      // request waits behind it - or a network with no path to the getname.
-      // The browser does not say whether a prompt is showing, so the first
-      // silence with the permission still unanswered asks for it; a second one
-      // is the network's.
-      code =
-        waitingPrompt &&
-        hasPermissionState(permissions, space, "prompt") &&
-        !options.afterPendingPrompt
-          ? "permission_pending"
-          : "timeout";
+      // fails at once, so those are out: no path from this network to the
+      // getname. Unless the permission is still unanswered (a run that does
+      // not wait for it): a request held behind a prompt is the same silence,
+      // so nothing is said about the network - the getname's own tab, which
+      // needs no permission, tells the two apart ("unreachable").
+      if (permission !== "prompt") code = "timeout";
     } else {
       // It failed at once. A request that ignores CORS tells whether the
       // getname is there: an answer means it only refuses this origin. Only
       // with no answer at all is a browser block (permission, mixed content)
       // taken for the cause.
       const opaque = await attempt(healthUrl, { mode: "no-cors" }, timeoutMs);
+      await readPermission();
 
       if (opaque.response) {
         code = "cors";
       } else if (opaque.timedOut) {
-        code = "timeout";
-      } else if (hasPermissionState(permissions, space, "denied")) {
+        // A request that failed at once and now gets no answer: with the
+        // permission unanswered, this one is waiting behind the prompt. In a
+        // run that does not wait for the permission that verdict would only
+        // offer the same run again: the tab tells instead ("unreachable").
+        if (permission !== "prompt") code = "timeout";
+        else if (!options.skipPermissionWait) code = "permission_pending";
+      } else if (permission === "denied") {
         code = "local_network_denied";
       } else if (mixedContent) {
         code = "mixed_content";
       }
     }
 
+    if (
+      !permissionReported &&
+      (code === "local_network_denied" || code === "permission_pending")
+    ) {
+      // the getname was never reached: the step that failed is the permission
+      reportPermission({ status: "failed", code });
+      return finish();
+    }
+
+    reportPermission(permissionCheck(false));
     add({
       id: "reachability",
       status: "failed",
@@ -596,6 +790,9 @@ export const runGetnameValidation = async (
     });
     return finish();
   }
+
+  reportPermission(permissionCheck(true));
+  progress("reachability");
 
   let legacy = false;
   if (health.response.status === 404) {

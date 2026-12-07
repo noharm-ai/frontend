@@ -1550,29 +1550,28 @@
   },
   "getnameValidation": {
     "pageTitle": "Validação do serviço de nomes",
-    "subtitle": "Este teste verifica se este computador, neste navegador, consegue acessar o serviço de nomes (getname) do hospital. É ele que exibe os nomes dos pacientes na NoHarm.",
+    "subtitle": "Este teste verifica se este computador consegue exibir os nomes dos pacientes na NoHarm.",
     "loading": "Carregando o link de validação...",
     "hospital": "Hospital",
-    "address": "Endereço do getname",
-    "expiresAt": "Link válido até",
     "start": "Iniciar teste",
     "running": "Testando...",
+    "progress": "Testando. Isso pode levar alguns segundos.",
     "again": "Testar novamente",
     "copy": "Copiar comprovante",
     "copied": "Comprovante copiado",
     "saving": "Registrando o resultado...",
-    "savedWithTicket": "Resultado registrado e enviado à equipe NoHarm no chamado {{ticket}}.",
-    "savedWithoutTicket": "Resultado registrado para a equipe NoHarm.",
-    "saveError": "Não foi possível registrar o resultado. Copie o comprovante e envie à equipe NoHarm.",
-    "saveRetry": "Tentar registrar de novo",
+    "savedWithTicket": "Resultado enviado à equipe NoHarm (chamado {{ticket}}).",
+    "savedWithoutTicket": "Resultado enviado à equipe NoHarm.",
+    "saveError": "Não foi possível enviar o resultado à equipe NoHarm. Tente de novo ou copie o comprovante e envie para a NoHarm.",
+    "saveRetry": "Tentar de novo",
     "spent": "Este link atingiu o limite de testes. Peça um novo link à equipe NoHarm para testar novamente.",
     "before": {
       "title": "Antes de começar",
-      "description": "Faça o teste em um computador da rede do hospital, no mesmo navegador que será usado no dia a dia. Se o navegador perguntar se a NoHarm pode acessar dispositivos da rede local, clique em Permitir. Nenhum dado de paciente é consultado."
+      "description": "Faça o teste em um computador da rede do hospital, no navegador usado no dia a dia. Se o navegador pedir uma permissão, clique em Permitir. Nenhum dado de paciente é consultado."
     },
     "permissionPrompt": {
       "title": "Seu navegador pode pedir uma permissão",
-      "description": "Se aparecer uma pergunta sobre acesso à rede local ou a dispositivos da rede, clique em Permitir. O teste continua em seguida."
+      "description": "Se aparecer uma pergunta do navegador, clique em Permitir. O teste continua assim que você responder."
     },
     "invalid": {
       "title": "Link de validação inválido",
@@ -1584,210 +1583,87 @@
       "title": "Não foi possível carregar o link",
       "description": "Ocorreu um erro ao consultar a NoHarm. Verifique a conexão com a internet e recarregue a página."
     },
-    "checks": {
-      "config": "Configuração do getname",
-      "environment": "Navegador e tipo de rede",
-      "reachability": "Acesso ao getname",
-      "health": "Serviço em funcionamento",
-      "database": "Banco de dados do hospital",
-      "auth_config": "Autenticação",
-      "lookup": "Consulta de nome",
-      "manual": "O que apareceu ao abrir o getname",
-      "lookup_multiple": "Consulta de nomes em lote (listas)"
+    "verdict": {
+      "passed": {
+        "title": "Tudo certo!",
+        "description": "Os nomes dos pacientes aparecem na NoHarm neste computador."
+      },
+      "passedWithNote": {
+        "title": "Funcionou neste computador",
+        "description": "A equipe NoHarm avisa se for preciso algum ajuste."
+      },
+      "notApplicable": {
+        "title": "Tudo certo!",
+        "description": "Neste hospital não há o que testar neste computador: os nomes dos pacientes já chegam pela NoHarm."
+      },
+      "failed": {
+        "title": "Os nomes dos pacientes ainda não aparecem neste computador"
+      }
     },
-    "codes": {
-      "resolved_by_backend": "Os nomes são resolvidos pelos servidores da NoHarm",
-      "not_configured": "URL do getname não configurada",
-      "mixed_content_risk": "O getname usa http e esta página usa https",
-      "local_network_denied": "Acesso à rede local bloqueado no navegador",
-      "mixed_content": "Chamada http bloqueada a partir de uma página https",
-      "unreachable": "Sem conexão com o getname",
-      "timeout": "Sem resposta do getname",
-      "cors": "O getname respondeu, mas recusa esta origem",
-      "legacy_version": "Versão antiga do getname, sem health check",
-      "http_error": "O getname respondeu com erro",
-      "not_healthy": "A resposta não é de um getname saudável",
-      "request_failed": "A consulta ao estado do getname falhou",
-      "database_timeout": "O getname não respondeu sobre o banco de dados",
-      "unhealthy": "O getname não consegue acessar o banco de dados",
-      "not_available": "Não informado por esta versão do getname",
-      "auth_disabled_on_getname": "A configuração pede autenticação, mas o getname não exige",
-      "auth_required_by_getname": "O getname exige autenticação, mas a configuração não envia",
-      "not_tested": "Não testado nesta configuração",
-      "token_unavailable": "A NoHarm não conseguiu gerar o token do getname",
-      "preflight_blocked": "O navegador bloqueou a consulta (CORS)",
-      "lookup_timeout": "A consulta não respondeu",
-      "found": "Consulta respondida",
-      "not_found_as_expected": "Consulta respondida (paciente de teste inexistente, como esperado)",
-      "token_refused": "O getname recusou o token da NoHarm",
-      "unauthorized": "O getname recusou a consulta sem autenticação",
-      "lookup_error": "A consulta retornou erro",
-      "saw_getname_page": "A página do getname abriu",
-      "saw_security_warning": "Aviso de segurança (certificado)",
-      "saw_refused": "Conexão recusada",
-      "saw_not_found": "Endereço não encontrado (DNS)",
-      "saw_timeout": "Não respondeu",
-      "permission_pending": "Sem resposta enquanto o navegador aguardava a permissão de rede local",
-      "custom_headers": "A NoHarm usa cabeçalhos próprios neste getname, que esta página não testa",
-      "answered": "Consulta respondida"
+    "handled": {
+      "saved": "Você não precisa fazer nada. A equipe NoHarm já recebeu o resultado deste teste (chamado {{ticket}}) e vai cuidar disso. Quando avisarem, abra este link de novo e repita o teste.",
+      "savedNoTicket": "Você não precisa fazer nada. A equipe NoHarm já recebeu o resultado deste teste e vai cuidar disso. Quando avisarem, abra este link de novo e repita o teste.",
+      "unsaved": "Quem cuida disso é a equipe NoHarm, mas o resultado deste teste ainda não chegou até ela.",
+      "outsideNetwork": "Se este computador estiver fora da rede do hospital (ou com a VPN desligada), conecte-o e teste novamente."
     },
     "diagnosis": {
-      "ok": {
-        "title": "Tudo certo: o getname está acessível e funcionando",
-        "description": "Este computador acessa o serviço de nomes e ele consulta o banco de dados do hospital. Os nomes dos pacientes serão exibidos na NoHarm neste navegador.",
-        "steps": []
-      },
-      "legacy_version": {
-        "title": "Funciona, mas o getname está em uma versão antiga",
-        "description": "O serviço respondeu a este computador. Por ser uma versão anterior ao health check, o acesso ao banco de dados não pôde ser confirmado.",
-        "steps": []
-      },
-      "certificate_accepted": {
-        "title": "Funciona neste computador, mas o certificado do getname não é confiável",
-        "description": "O teste passou depois que você aceitou o aviso de segurança do navegador. Essa exceção vale só para este computador: nos outros, os nomes não aparecem até que cada pessoa faça o mesmo.",
-        "steps": []
-      },
-      "not_applicable": {
-        "title": "Não há o que testar neste navegador",
-        "description": "Neste hospital os nomes dos pacientes são consultados pelos servidores da NoHarm, e não pelo navegador. O acesso deste computador à NoHarm está funcionando.",
-        "steps": []
-      },
-      "not_configured": {
-        "title": "O endereço do getname ainda não foi cadastrado na NoHarm",
-        "description": "Não há o que testar ainda: falta a configuração do lado da NoHarm.",
-        "steps": []
-      },
-      "mixed_content": {
-        "title": "O navegador bloqueou a chamada porque o getname usa http",
-        "description": "A NoHarm é aberta em https e o getname está em http. Os navegadores bloqueiam esse tipo de chamada e nenhuma configuração neste computador resolve: o getname precisa ser publicado em https.",
-        "steps": []
-      },
       "local_network_denied": {
-        "title": "Este navegador está bloqueando o acesso da NoHarm à rede do hospital",
-        "description": "O getname fica na rede interna, e a permissão \"Acesso à rede local\" está bloqueada para {{origin}} neste navegador.",
+        "title": "O navegador está bloqueando o acesso da NoHarm à rede do hospital",
         "steps": [
           "Clique no ícone à esquerda do endereço desta página (cadeado ou controles do site).",
           "Em \"Acesso à rede local\" (ou \"Dispositivos na rede local\"), escolha Permitir.",
-          "Pronto: o teste recomeça sozinho assim que a permissão for liberada.",
-          "Se a opção não aparecer ou estiver travada, não é preciso fazer mais nada: a equipe NoHarm já recebeu este resultado e vai tratar com a TI do hospital."
+          "Pronto: o teste recomeça sozinho.",
+          "Se a opção não aparecer ou estiver travada, não é preciso fazer mais nada: a equipe NoHarm cuida disso com o resultado deste teste."
         ]
       },
       "permission_pending": {
-        "title": "O navegador está aguardando a sua permissão",
-        "description": "O teste ficou sem resposta enquanto o navegador aguardava a permissão de acesso à rede local para {{origin}}.",
+        "title": "O navegador precisa da sua permissão",
         "steps": [
-          "Se o navegador mostrar uma pergunta sobre acesso à rede local (ou a dispositivos da rede), clique em Permitir: o teste recomeça sozinho.",
-          "Se nenhuma pergunta apareceu, clique em Testar novamente."
-        ]
-      },
-      "unreachable_timeout": {
-        "title": "Esta rede não chega até o servidor do getname",
-        "description": "A chamada foi enviada para {{host}} (porta {{port}}) e nenhuma resposta voltou. É o que acontece quando um firewall bloqueia o caminho ou quando o computador está fora da rede do hospital.",
-        "steps": [
-          "Se este computador estiver fora da rede do hospital (ou com a VPN desligada), conecte-o e clique em Testar novamente."
+          "Se o navegador estiver mostrando uma pergunta, clique em Permitir: o teste recomeça sozinho.",
+          "Se a pergunta foi fechada, clique em Testar novamente: ela aparece de novo."
         ]
       },
       "unreachable": {
-        "title": "Este computador não conseguiu conectar ao getname",
-        "description": "O navegador não conta à página o motivo da falha, mas mostra quando o getname é aberto diretamente. Com dois cliques descobrimos:",
-        "steps": []
-      },
-      "certificate": {
-        "title": "O certificado https do getname não é aceito por este computador",
-        "description": "O servidor está no ar e a rede chega até ele, mas o navegador recusa o certificado de {{host}}: vencido, emitido para outro endereço ou por uma autoridade que este computador não conhece.",
-        "steps": []
-      },
-      "connection_refused": {
-        "title": "O getname não está atendendo na porta {{port}}",
-        "description": "A rede chega até {{host}}, mas a conexão é recusada na porta {{port}}: o serviço está parado, está em outra porta ou um firewall rejeita a conexão.",
-        "steps": []
-      },
-      "dns": {
-        "title": "Este computador não encontra o endereço {{host}}",
-        "description": "O nome do servidor do getname não é resolvido pelo DNS que este computador usa.",
+        "title": "Precisamos de dois cliques seus para descobrir o que houve",
         "steps": []
       },
       "blocked_by_browser": {
-        "title": "O navegador abre o getname, mas bloqueia as chamadas feitas pela NoHarm",
-        "description": "O getname está no ar e este computador o acessa. Quem impede os nomes é o próprio navegador: a proteção de rede local, uma extensão (bloqueador de anúncios, antivírus) ou uma política da empresa.",
+        "title": "O navegador está impedindo a NoHarm de exibir os nomes",
         "steps": [
           "Clique no ícone à esquerda do endereço desta página e permita \"Acesso à rede local\", se a opção existir.",
-          "Teste em uma janela anônima ou com as extensões desativadas.",
-          "Se continuar, não é preciso fazer mais nada: a equipe NoHarm já recebeu este resultado e vai tratar com a TI do hospital."
+          "Teste em uma janela anônima ou com as extensões do navegador desativadas.",
+          "Se continuar, não é preciso fazer mais nada: a equipe NoHarm cuida disso com o resultado deste teste."
         ]
-      },
-      "cors": {
-        "title": "O getname não autoriza chamadas vindas de {{origin}}",
-        "description": "A rede está certa: o serviço foi alcançado e respondeu. Falta apenas incluir {{origin}} nas origens permitidas do getname (CORS).",
-        "steps": []
-      },
-      "http_error": {
-        "title": "O endereço do getname respondeu, mas não como um getname saudável",
-        "description": "Algo atendeu em {{host}} com erro ou com uma resposta que não é do serviço de nomes: outro serviço no mesmo endereço, um proxy no caminho ou o getname com falha.",
-        "steps": []
-      },
-      "unhealthy_database": {
-        "title": "O getname não consegue acessar o banco de dados do hospital",
-        "description": "O serviço está no ar e este computador o acessa. Quem não responde é o banco de dados de onde vêm os nomes.",
-        "steps": []
-      },
-      "auth_mismatch": {
-        "title": "O getname e a configuração da NoHarm discordam sobre autenticação",
-        "description": "A rede e o serviço estão corretos, mas as consultas de nome seriam recusadas. O ajuste é na configuração da NoHarm.",
-        "steps": []
-      },
-      "auth_secret_mismatch": {
-        "title": "O getname recusou a chave da NoHarm",
-        "description": "A rede e o serviço estão corretos. O segredo configurado na NoHarm é diferente do instalado no getname.",
-        "steps": []
-      },
-      "lookup_error": {
-        "title": "O getname está no ar, mas a consulta de nome falha",
-        "description": "Uma consulta de teste (de um paciente que não existe) retornou erro: a consulta SQL ou o endereço de consulta do getname está incorreto.",
-        "steps": []
       }
     },
-    "owner": {
-      "label": "Quem resolve",
-      "you": "Você, agora",
-      "it": "Equipe NoHarm, com a TI do hospital",
-      "noharm": "Equipe NoHarm"
-    },
-    "noharm": {
-      "saved": "Você não precisa fazer nada. A equipe NoHarm já recebeu este resultado no chamado {{ticket}} e vai corrigir. Quando avisarem, abra este link de novo e repita o teste.",
-      "savedNoTicket": "Você não precisa fazer nada. A equipe NoHarm já recebeu este resultado e vai corrigir. Quando avisarem, abra este link de novo e repita o teste.",
-      "unsaved": "A correção é feita pela equipe NoHarm, mas o resultado ainda não chegou até ela. Use \"Copiar comprovante\" e envie para a NoHarm."
-    },
-    "withIt": {
-      "saved": "Você não precisa fazer nada. A equipe NoHarm já recebeu este resultado no chamado {{ticket}} e vai tratar com a TI do hospital. Quando avisarem, abra este link de novo e repita o teste.",
-      "savedNoTicket": "Você não precisa fazer nada. A equipe NoHarm já recebeu este resultado e vai tratar com a TI do hospital. Quando avisarem, abra este link de novo e repita o teste.",
-      "unsaved": "Quem trata com a TI do hospital é a equipe NoHarm, mas o resultado ainda não chegou até ela. Use \"Copiar comprovante\" e envie para a NoHarm."
+    "permissionSkip": {
+      "question": "Nenhuma pergunta apareceu?",
+      "action": "Testar sem a permissão"
     },
     "guide": {
-      "step1": "Abra o getname em outra aba",
-      "open": "Abrir o getname",
+      "step1": "Abra o serviço de nomes em outra aba",
+      "open": "Abrir o serviço de nomes",
       "step2": "Volte aqui e marque o que apareceu lá",
-      "afterAnswer": "Ao marcar, o teste é repetido e a sua resposta segue junto para a equipe NoHarm.",
       "options": {
         "saw_getname_page": {
-          "label": "Abriu a página do getname",
-          "hint": "Texto \"Serviço de nomes habilitado\" ou outro conteúdo do serviço"
+          "label": "Abriu uma página",
+          "hint": "Com algum texto, sem mensagem de erro"
         },
         "saw_security_warning": {
           "label": "Um aviso de segurança",
-          "hint": "\"Sua conexão não é particular\" · NET::ERR_CERT_…"
+          "hint": "\"Sua conexão não é particular\""
         },
         "saw_refused": {
           "label": "A conexão foi recusada",
-          "hint": "\"Não é possível acessar esse site\" · ERR_CONNECTION_REFUSED"
+          "hint": "\"Não é possível acessar esse site\""
         },
         "saw_not_found": {
           "label": "Endereço não encontrado",
-          "hint": "\"Não foi possível encontrar o endereço IP do servidor\" · ERR_NAME_NOT_RESOLVED"
+          "hint": "\"Não foi possível encontrar o endereço IP do servidor\""
         },
         "saw_timeout": {
           "label": "Ficou carregando e não abriu",
-          "hint": "\"Demorou muito para responder\" · ERR_CONNECTION_TIMED_OUT"
+          "hint": "\"Demorou muito para responder\""
         }
       }
     }

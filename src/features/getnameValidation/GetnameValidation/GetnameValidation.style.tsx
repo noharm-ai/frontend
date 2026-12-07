@@ -92,6 +92,11 @@ export const ValidationCard = styled.div`
     margin-bottom: 16px;
   }
 
+  .progress {
+    margin: 0 0 4px;
+    color: ${colors.text};
+  }
+
   .actions {
     display: flex;
     flex-wrap: wrap;
@@ -106,22 +111,16 @@ export const ValidationCard = styled.div`
   }
 `;
 
-/* what to do about a verdict: who acts, in what order */
+/* what a verdict asks of the person, if anything */
 export const Resolution = styled.div`
-  margin-top: 12px;
   line-height: 1.5;
 
-  .owner {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-    color: ${colors.text};
-    font-size: 0.85rem;
-  }
-
-  .owner-notice {
+  .resolution-note {
     margin: 0 0 8px;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
   }
 
   ol {
@@ -199,59 +198,4 @@ export const Guide = styled.div`
     color: ${colors.text};
     font-size: 0.8rem;
   }
-
-  .guide-note {
-    margin: 8px 0 0;
-    color: ${colors.text};
-    font-size: 0.8rem;
-  }
-`;
-
-export const CheckList = styled.ol`
-  list-style: none;
-  margin: 20px 0 0;
-  padding: 0;
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
-
-  li {
-    display: grid;
-    grid-template-columns: 22px 1fr auto;
-    align-items: start;
-    gap: 2px 10px;
-    padding: 10px 0;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-  }
-
-  .check-label {
-    color: ${colors.primary};
-    font-weight: 500;
-  }
-
-  .check-message {
-    grid-column: 2 / 4;
-    color: ${colors.text};
-    font-size: 0.85rem;
-    word-break: break-word;
-  }
-
-  .check-time {
-    color: ${colors.text};
-    font-size: 0.8rem;
-    white-space: nowrap;
-  }
-`;
-
-const STATUS_COLORS: Record<string, string> = {
-  passed: "#52c41a",
-  failed: colors.danger,
-  warning: "#faad14",
-  skipped: colors.fifth,
-  running: colors.accentSecondary,
-  pending: colors.fifth,
-};
-
-export const CheckIcon = styled.span<{ $status: string }>`
-  color: ${(props) => STATUS_COLORS[props.$status] ?? colors.fifth};
-  font-size: 1.1rem;
-  line-height: 1.4;
 `;
