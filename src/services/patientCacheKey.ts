@@ -94,8 +94,8 @@ if (channel) {
     if (data?.type === "session") {
       // the same user and schema logged in again: the names stay. Another
       // one: they are not this session's any more
-      const own = mine();
-      if (own !== null && own !== data.session) forget();
+      // (a tab that cannot tell whose its names are drops them as well)
+      if (mine() !== data.session) forget();
       reopenFor(data.session);
       return;
     }
@@ -200,10 +200,10 @@ export function startSession(key: unknown): void {
   }
 
   const session = currentSession();
-  const own = mine();
 
-  // another user or schema: the names in memory are not this session's
-  if (!session || (own !== null && own !== session)) forget();
+  // another user or schema, or names this tab cannot tell whose they are:
+  // the names in memory are not this session's
+  if (!session || mine() !== session) forget();
 
   if (session && isCacheKey(key)) {
     held = { session, key };
