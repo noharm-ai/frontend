@@ -281,7 +281,7 @@ export default function Intervention({
       });
   };
 
-  const isInfectionControl = !!item.intervention?.idInfectionControlEvaluation;
+  const isInfectionControl = !!item.intervention?.infectionControl;
 
   const InterventionFooter = ({ handleSubmit, setFieldValue }) => {
     const isChecked = item.intervention && item.intervention.status === "s";

@@ -716,7 +716,10 @@
 
     "btnSave": "Salvar",
     "btnUndo": "Desfazer intervenção",
-    "btnCancel": "Cancelar"
+    "btnCancel": "Cancelar",
+    "btnSaveAndMark": "Salvar e marcar como {{status}}",
+    "undone": "Intervenção desfeita com sucesso!",
+    "closed": "Esta intervenção não pode ser alterada, pois já possui desfecho cadastrado"
   },
 
   "prescriptionDrugForm": {
@@ -2017,6 +2020,20 @@
       "timelineOutOfRange": "fora da referência",
       "timelineReference": "ref. {{min}} a {{max}}",
       "timelineLoadError": "Não foi possível carregar o histórico dos exames"
+    },
+    "interventions": {
+      "title": "Intervenções",
+      "register": "Registrar intervenção",
+      "empty": "Nenhuma intervenção registrada pelo controle de infecção",
+      "loadError": "Não foi possível carregar as intervenções",
+      "patient": "Paciente",
+      "fromReview": "Revisão",
+      "substitute": "Substituir por {{drugs}}",
+      "outcome": "Desfecho",
+      "viewOutcome": "Ver desfecho",
+      "undoOutcome": "Desfazer desfecho",
+      "noTarget": "Atendimento sem prescrição para registrar uma intervenção",
+      "edit": "Editar"
     },
     "cultures": {
       "title": "Culturas",

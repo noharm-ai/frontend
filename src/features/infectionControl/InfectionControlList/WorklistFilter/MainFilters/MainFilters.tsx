@@ -1,10 +1,9 @@
 import { useContext, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-// the group of the same build as the styled Checkbox, or they share no context
-import AntCheckbox from "antd/lib/checkbox";
+import { Tag } from "antd";
 
 import { useAppDispatch, useAppSelector } from "src/store";
-import { Checkbox, Select } from "components/Inputs";
+import { Select } from "components/Inputs";
 import Heading from "components/Heading";
 import { Col } from "components/Grid";
 import { AdvancedFilterContext } from "components/AdvancedFilter";
@@ -12,10 +11,13 @@ import { getSegmentDepartments } from "features/lists/ListsSlice";
 import { getUniqBy } from "utils/report";
 import { InfectionControlStatusEnum } from "models/InfectionControlEnum";
 
+import { StatusChips } from "./MainFilters.style";
+
+// each status with the class that tints its chip
 const STATUSES = [
-  InfectionControlStatusEnum.PENDING,
-  InfectionControlStatusEnum.REVISED,
-  InfectionControlStatusEnum.CLOSED,
+  { value: InfectionControlStatusEnum.PENDING, className: "pending" },
+  { value: InfectionControlStatusEnum.REVISED, className: "revised" },
+  { value: InfectionControlStatusEnum.CLOSED, className: "closed" },
 ];
 
 interface ISegmentDepartment {
@@ -69,30 +71,35 @@ export function MainFilters() {
 
   return (
     <>
-      <Col xs={24} md={7}>
+      {/* as wide as the chips, so the selects follow right after them */}
+      <Col xs={24} md={{ flex: "none" }}>
         <Heading {...({ as: "label", id: "status-label", $size: "14px" } as any)}>
           {t("infectionControl.worklist.status")}:
         </Heading>
         {/* every status in sight, a click away; none checked lists them all */}
-        <div
-          id="status"
-          role="group"
-          aria-labelledby="status-label"
-          style={{ display: "flex", alignItems: "center", minHeight: 32 }}
-        >
-          <AntCheckbox.Group
+        <StatusChips>
+          <Tag.CheckableTagGroup
+            id="status"
+            role="group"
+            aria-labelledby="status-label"
+            className="status-chips"
+            multiple
             value={values.status ?? []}
             onChange={(status) => setFieldValue({ status })}
-          >
-            {STATUSES.map((value) => (
-              <Checkbox key={value} value={value}>
-                {t(`infectionControl.followUp.status.${value}`)}
-              </Checkbox>
-            ))}
-          </AntCheckbox.Group>
-        </div>
+            options={STATUSES.map(({ value, className }) => ({
+              value,
+              className,
+              label: (
+                <>
+                  <span className="status-dot" aria-hidden />
+                  {t(`infectionControl.followUp.status.${value}`)}
+                </>
+              ),
+            }))}
+          />
+        </StatusChips>
       </Col>
-      <Col xs={24} md={6}>
+      <Col xs={24} md={{ flex: "1 1 180px" }}>
         <Heading
           {...({ as: "label", htmlFor: "segments", $size: "14px" } as any)}
         >
@@ -118,7 +125,7 @@ export function MainFilters() {
           ))}
         </Select>
       </Col>
-      <Col xs={24} md={6}>
+      <Col xs={24} md={{ flex: "1 1 180px" }}>
         <Heading
           {...({ as: "label", htmlFor: "departments", $size: "14px" } as any)}
         >

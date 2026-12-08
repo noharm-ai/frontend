@@ -920,6 +920,13 @@ api.infectionControl.followAdmission = (admissionNumber) =>
     {},
     setHeaders(),
   );
+// the interventions infection control registered for the admission, and
+// what a new one can be registered on (its running antimicrobials, the patient)
+api.infectionControl.getInterventions = (admissionNumber) =>
+  instance.get(
+    `/infection-control/admission/${admissionNumber}/interventions`,
+    setHeaders(),
+  );
 api.infectionControl.saveReview = (params = {}) =>
   instance.post(`/infection-control/review`, params, setHeaders());
 api.infectionControl.listAdmissions = (params = {}) =>

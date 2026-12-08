@@ -27,7 +27,9 @@ import { getErrorMessage } from "utils/errorHandler";
 import { Form } from "styles/Form.style";
 import { ModalFooter } from "styles/Utils.style";
 
-export default function InterventionOutcome({ ...props }) {
+// onSaved: called once an outcome is saved, for a page that keeps its own
+// list of interventions
+export default function InterventionOutcome({ onSaved, ...props }) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
   const selectedIntervention = useSelector(
@@ -102,6 +104,11 @@ export default function InterventionOutcome({ ...props }) {
             selectedIntervention.idIntervention,
             selectedIntervention.outcome,
           ),
+        );
+
+        onSaved?.(
+          selectedIntervention.idIntervention,
+          selectedIntervention.outcome,
         );
 
         onCancel();
