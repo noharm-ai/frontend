@@ -4,7 +4,11 @@ import api from "services/api";
 import appInfo from "utils/appInfo";
 import { errorHandler } from "utils";
 import { segmentsFetchListSuccess } from "features/segments/SegmentsSlice";
-import { Creators as UserCreators } from "../user";
+import {
+  logout as userLogout,
+  setLoginStart as userSetLoginStart,
+  setCurrentUser as userSetCurrentUser,
+} from "features/user/UserSlice";
 import { Creators as AuthCreators } from "./index";
 import {
   setConfig as appSetConfig,
@@ -20,7 +24,6 @@ import { fetchPendingActionTickets } from "src/features/support/SupportSlice";
 import { setNotifications } from "features/notifications/NotificationsSlice";
 import { setStorageItem, removeStorageItem } from "utils/storage";
 
-const { userLogout, userSetLoginStart, userSetCurrentUser } = UserCreators;
 const { authSetErrorIdentify, authDelIdentify } = AuthCreators;
 
 export const oauthLoginThunk = (params) => async (dispatch) => {
@@ -82,6 +85,7 @@ export const logoutThunk = () => {
   };
 };
 
+// keepMeLogged (the login checkbox) is no longer stored: nothing ever read it
 export const setUser = (userData, keepMeLogged, dispatch) => {
   const {
     userId,
@@ -153,7 +157,7 @@ export const setUser = (userData, keepMeLogged, dispatch) => {
 
   dispatch(segmentsFetchListSuccess(segments));
   dispatch(appSetCurrentVersion(appInfo.version));
-  dispatch(userSetCurrentUser(user, keepMeLogged));
+  dispatch(userSetCurrentUser(user));
   dispatch(
     appSetConfig({
       nameUrl,

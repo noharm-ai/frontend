@@ -1,3 +1,3 @@
-import Password from "containers/Password";
+import { ResetPassword } from "features/password/ResetPassword/ResetPassword";
 
-export default Password;
+export default ResetPassword;

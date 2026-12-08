@@ -5,7 +5,7 @@ import type { MockApi } from "../support/mockApi";
 
 /**
  * Password recovery, step one: the "Esqueci a senha" tab of the login screen
- * (src/components/Login/ForgotPassword + store/ducks/user/thunk).
+ * (features/password/ForgotPassword + PasswordSlice).
  *
  * GET /user/forget is a public endpoint — it carries the api key but no bearer
  * token — and the UI must never disclose whether the address exists: the same

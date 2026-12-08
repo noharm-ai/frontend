@@ -2,7 +2,7 @@ import { combineReducers } from "redux";
 
 import { appReducer } from "features/app/AppSlice";
 import authReducer from "./auth";
-import userReducer from "./user";
+import { userReducer } from "features/user/UserSlice";
 import { segmentsReducer } from "features/segments/SegmentsSlice";
 import interventionReducer from "./intervention";
 import prescriptionsReducer from "./prescriptions";
@@ -37,6 +37,7 @@ import drugGenerateScoreSlice from "features/drugs/DrugGenerateScore/DrugGenerat
 import drugSubstanceSlice from "features/drugs/DrugSubstance/DrugSubstanceSlice";
 import { userProfileReducer } from "features/user/UserProfile/UserProfileSlice";
 import { patientFormReducer } from "features/patients/PatientForm/PatientFormSlice";
+import { passwordReducer } from "features/password/PasswordSlice";
 import { drugsReducer } from "features/drugs/DrugsSlice";
 
 import adminIntegration from "features/admin/Integration/IntegrationSlice";
@@ -172,6 +173,7 @@ const rootReducer = combineReducers({
   outpatient: outpatientPrioritizationReducer,
   userProfile: userProfileReducer,
   patientForm: patientFormReducer,
+  password: passwordReducer,
   notifications: notificationsSlice,
   trainingCentral: trainingCentralSlice,
   trainingOverview: trainingOverviewSlice,

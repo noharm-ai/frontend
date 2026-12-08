@@ -1,14 +1,14 @@
 import "styled-components";
-import React from "react";
 import { UserOutlined } from "@ant-design/icons";
 import { useFormik } from "formik";
 import * as Yup from "yup";
+import { useTranslation } from "react-i18next";
 
 import notification from "components/notification";
 import Button from "components/Button";
 import { Input } from "components/Inputs";
-
-import { useTranslation } from "react-i18next";
+import { useAppDispatch, useAppSelector } from "store/index";
+import { forgotPassword } from "../PasswordSlice";
 
 const initialValues = {
   email: "",
@@ -19,8 +19,13 @@ const validationSchema = Yup.object().shape({
     .required("Você se esqueceu de inserir o seu email."),
 });
 
-export default function ForgotPassword({ forgotPassword, status }) {
-  const { isSaving } = status;
+export function ForgotPassword() {
+  const { t } = useTranslation();
+  const dispatch = useAppDispatch();
+  const isSaving = useAppSelector(
+    (state) => state.password.forgotPassword.status === "loading",
+  );
+
   const {
     values,
     errors,
@@ -32,25 +37,26 @@ export default function ForgotPassword({ forgotPassword, status }) {
   } = useFormik({
     initialValues,
     validationSchema,
-    onSubmit: (values) => {
-      forgotPassword(values.email)
-        .then((email) => {
-          notification.success({
-            message: `Se o e-mail existir na plataforma, será enviado para ${email} as instruções para alterar a senha`,
-          });
-          resetForm();
-        })
-        .catch((err) => {
-          console.error(err);
-          notification.error({
-            message: t("error.title"),
-            description: err.message || t("error.description"),
-          });
+    onSubmit: async (values) => {
+      const action = await dispatch(forgotPassword(values.email));
+
+      if (forgotPassword.rejected.match(action)) {
+        const err = action.payload;
+        console.error(err);
+        notification.error({
+          message: t("error.title"),
+          description:
+            (typeof err === "object" && err?.message) || t("error.description"),
         });
+        return;
+      }
+
+      notification.success({
+        message: `Se o e-mail existir na plataforma, será enviado para ${action.payload} as instruções para alterar a senha`,
+      });
+      resetForm();
     },
   });
-
-  const { t } = useTranslation();
 
   return (
     <>
@@ -70,7 +76,7 @@ export default function ForgotPassword({ forgotPassword, status }) {
       <Button
         type="primary"
         block
-        onClick={handleSubmit}
+        onClick={() => handleSubmit()}
         loading={isSaving}
         disabled={isSaving}
         size="large"
