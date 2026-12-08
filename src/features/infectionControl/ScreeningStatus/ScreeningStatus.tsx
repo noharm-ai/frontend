@@ -1,34 +1,22 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Spin } from "antd";
-import { ExportOutlined, WarningOutlined } from "@ant-design/icons";
-import dayjs from "dayjs";
 
 import { useAppDispatch, useAppSelector } from "src/store";
 import DefaultModal from "components/Modal";
 import HeaderButton from "components/Button";
 import Tooltip from "components/Tooltip";
-import PermissionService from "services/PermissionService";
-import Permission from "models/Permission";
 import { InfectionControlStatusEnum } from "models/InfectionControlEnum";
-import { formatDate } from "utils/date";
 import {
   trackPrescriptionAction,
   TrackedPrescriptionAction,
 } from "src/utils/tracker";
 
-import { IFollowUp } from "../InfectionControlSlice";
-import { openInfectionControlPage } from "../openInfectionControlPage";
-import { describePending } from "../followUp";
-import { InfectionControlStatusTag } from "../InfectionControlStatusTag/InfectionControlStatusTag";
-import { ReviewHistory } from "../ReviewHistory/ReviewHistory";
-import { ExamResultMatches } from "../ExamResultMatches/ExamResultMatches";
-import { PendingsBody } from "../FollowUpStatus/FollowUpStatus.style";
 import {
-  fetchScreeningSummary,
-  IScreeningSummary,
-} from "./ScreeningStatusSlice";
-import { StatusDot, StatusWrapper, SummaryBody } from "./ScreeningStatus.style";
+  ScreeningSummary,
+  ScreeningSummaryPending,
+} from "../ScreeningSummary/ScreeningSummary";
+import { fetchScreeningSummary } from "./ScreeningStatusSlice";
+import { StatusDot, StatusWrapper } from "./ScreeningStatus.style";
 
 interface ScreeningStatusProps {
   admissionNumber: number;
@@ -124,20 +112,23 @@ export function ScreeningStatus({
 
       <DefaultModal
         open={open}
-        width={640}
+        width={720}
         centered
+        // the window closes from its footer (or Esc): the status header takes
+        // the whole width
+        closable={false}
         destroyOnHidden
         onCancel={() => setOpen(false)}
         footer={null}
       >
         {summary ? (
-          <SummaryContent
+          <ScreeningSummary
             summary={summary}
             onClose={() => setOpen(false)}
             admissionNumber={admissionNumber}
           />
         ) : (
-          <SummaryPending
+          <ScreeningSummaryPending
             failed={
               summaryState.admissionNumber === admissionNumber &&
               summaryState.status === "failed"
@@ -148,199 +139,5 @@ export function ScreeningStatus({
         )}
       </DefaultModal>
     </>
-  );
-}
-
-interface SummaryPendingProps {
-  failed: boolean;
-  onRetry: () => void;
-  onClose: () => void;
-}
-
-// the details window while they load, or when they could not be loaded
-function SummaryPending({ failed, onRetry, onClose }: SummaryPendingProps) {
-  const { t } = useTranslation();
-
-  return (
-    <SummaryBody
-      data-kb="prescription.infectionControlSummary"
-      data-testid="infection-control-summary-pending"
-    >
-      <div className="summary-header">
-        <h2 className="modal-title">
-          {t("infectionControl.screeningStatus.title")}
-        </h2>
-      </div>
-
-      {failed ? (
-        <div
-          className="summary-error"
-          data-testid="infection-control-summary-error"
-        >
-          <WarningOutlined />
-          <span>{t("infectionControl.screeningStatus.loadError")}</span>
-        </div>
-      ) : (
-        <div className="summary-loading">
-          <Spin />
-        </div>
-      )}
-
-      <div className="summary-footer">
-        <Button onClick={onClose}>
-          {t("infectionControl.screeningStatus.close")}
-        </Button>
-        {failed && (
-          <Button
-            type="primary"
-            data-testid="infection-control-summary-retry"
-            onClick={onRetry}
-          >
-            {t("infectionControl.screeningStatus.retry")}
-          </Button>
-        )}
-      </div>
-    </SummaryBody>
-  );
-}
-
-interface SummaryContentProps {
-  summary: IScreeningSummary;
-  admissionNumber: number;
-  onClose: () => void;
-}
-
-function SummaryContent({
-  summary,
-  admissionNumber,
-  onClose,
-}: SummaryContentProps) {
-  const { t } = useTranslation();
-  const drugNames = summary.drugNames ?? {};
-  const pendings = summary.pendings ?? [];
-  const review = summary.lastReview;
-  const nextReviewOverdue =
-    !!summary.nextReviewDate && dayjs(summary.nextReviewDate).isBefore(dayjs());
-
-  // the review history of the page, given only the last review
-  const lastReviewFollowUp: IFollowUp | null = review
-    ? {
-        enabled: true,
-        admissionNumber,
-        reviews: [review],
-        courses: [
-          {
-            idDrug: 0,
-            start: "",
-            ongoing: false,
-            evaluation: null,
-            history: review.evaluations,
-          },
-        ],
-      }
-    : null;
-
-  return (
-    <SummaryBody
-      data-kb="prescription.infectionControlSummary"
-      data-testid="infection-control-summary"
-    >
-      <div className="summary-header">
-        <h2 className="modal-title">
-          {t("infectionControl.screeningStatus.title")}
-        </h2>
-        <InfectionControlStatusTag
-          status={summary.followed ? summary.status : null}
-        />
-        {summary.followed && summary.statusDate && (
-          <span className="summary-since">
-            {t("infectionControl.followUp.sinceAt", {
-              date: formatDate(summary.statusDate),
-              time: formatDate(summary.statusDate, "HH:mm"),
-            })}
-          </span>
-        )}
-      </div>
-
-      {summary.followed ? (
-        <div className="summary-sections">
-          <div className="summary-section">
-            <div className="summary-label">
-              {t("infectionControl.followUp.lastReview")}
-            </div>
-            {lastReviewFollowUp ? (
-              <ReviewHistory
-                followUp={lastReviewFollowUp}
-                drugNames={drugNames}
-              />
-            ) : (
-              <div>{t("infectionControl.followUp.neverReviewed")}</div>
-            )}
-          </div>
-
-          <div className="summary-section">
-            <div className="summary-label">
-              {t("infectionControl.followUp.nextReview")}
-            </div>
-            <div className={nextReviewOverdue ? "summary-overdue" : ""}>
-              {summary.nextReviewDate
-                ? formatDate(summary.nextReviewDate)
-                : t("infectionControl.followUp.noNextReview")}
-              {nextReviewOverdue &&
-                ` (${t("infectionControl.followUp.overdue")})`}
-            </div>
-          </div>
-
-          <div
-            className="summary-section"
-            data-testid="infection-control-summary-pendings"
-          >
-            <div className="summary-label">
-              {t("infectionControl.followUp.pendings")}
-            </div>
-            {pendings.length === 0 ? (
-              <div>{t("infectionControl.followUp.noPendings")}</div>
-            ) : (
-              <PendingsBody>
-                <ul>
-                  {pendings.map((pending) => (
-                    <li key={pending.id}>
-                      <WarningOutlined className="pending-icon" />
-                      <div>
-                        <div>{describePending(pending, drugNames, t)}</div>
-                        <ExamResultMatches matches={pending.details?.matches} />
-                        <div className="pending-date">
-                          {formatDate(pending.createdAt, "DD/MM/YYYY · HH:mm")}
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </PendingsBody>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="summary-hint">
-          {t("infectionControl.followUp.notFollowedHint")}
-        </div>
-      )}
-
-      <div className="summary-footer">
-        <Button onClick={onClose}>
-          {t("infectionControl.screeningStatus.close")}
-        </Button>
-        {PermissionService().has(Permission.READ_INFECTION_CONTROL) && (
-          <Button
-            type="primary"
-            icon={<ExportOutlined />}
-            data-testid="infection-control-summary-open-page"
-            onClick={() => openInfectionControlPage(admissionNumber)}
-          >
-            {t("infectionControl.screeningStatus.openPage")}
-          </Button>
-        )}
-      </div>
-    </SummaryBody>
   );
 }

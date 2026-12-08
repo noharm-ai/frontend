@@ -275,6 +275,46 @@ test("lists the reasons that keep the patient pending", async ({
   await expect(pendings).toContainText("VANCOMICINA 500 mg sem avaliação");
 });
 
+test("leads with the status, an overdue next review and the count of pendings", async ({
+  page,
+  mockApi,
+}) => {
+  mockApi.override(
+    SUMMARY,
+    summary({
+      status: 1,
+      nextReviewDate: hoursFromNow(-48),
+      pendings: [
+        {
+          id: "10",
+          type: 2,
+          origin: 2,
+          idDrug: 12,
+          idPrescription: "298",
+          details: null,
+          createdAt: hoursFromNow(-4),
+        },
+      ],
+    }),
+  );
+
+  await openScreening(page, mockApi, WITH_FEATURE, 1);
+  await ccihButton(page).click();
+
+  await expect(page.getByTestId("infection-control-summary-status")).toHaveText(
+    "Pendente",
+  );
+  await expect(
+    page.getByTestId("infection-control-summary-next-review"),
+  ).toContainText("vencida");
+  await expect(
+    page.getByTestId("infection-control-summary-pendings"),
+  ).toContainText("Pendências1");
+  await expect(
+    page.getByTestId("infection-control-summary-review"),
+  ).toContainText("Não conforme");
+});
+
 test("a closed follow-up has a grey dot", async ({ page, mockApi }) => {
   await openScreening(page, mockApi, WITH_FEATURE, 3);
 

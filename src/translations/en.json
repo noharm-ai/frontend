@@ -1960,6 +1960,8 @@
       "close": "Close",
       "loadError": "Could not load the infection control details.",
       "retry": "Try again",
+      "evaluations": "Antimicrobials evaluated",
+      "validUntil": "Valid until {{date}}",
       "filterPlaceholder": "Any status",
       "column": "Infection control"
     },

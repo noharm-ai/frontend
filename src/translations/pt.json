@@ -1970,6 +1970,8 @@
       "close": "Fechar",
       "loadError": "Não foi possível carregar os detalhes do controle de infecção.",
       "retry": "Tentar novamente",
+      "evaluations": "Antimicrobianos avaliados",
+      "validUntil": "Válida até {{date}}",
       "filterPlaceholder": "Todas as situações",
       "column": "Controle de infecção"
     },
