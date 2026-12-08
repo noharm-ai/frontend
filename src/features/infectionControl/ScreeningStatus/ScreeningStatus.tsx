@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Button } from "antd";
+import { Button } from "antd";
 import { ExportOutlined, WarningOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 
@@ -28,22 +28,23 @@ import {
   fetchScreeningSummary,
   IScreeningSummary,
 } from "./ScreeningStatusSlice";
-import { StatusBadge, SummaryBody } from "./ScreeningStatus.style";
+import { StatusDot, StatusWrapper, SummaryBody } from "./ScreeningStatus.style";
 
 interface ScreeningStatusProps {
   admissionNumber: number;
 }
 
-// the badge color of each status; a patient not followed has no badge
-const BADGE_COLORS: Record<number, string> = {
-  [InfectionControlStatusEnum.PENDING]: "orange",
-  [InfectionControlStatusEnum.REVISED]: "green",
+// the dot color of each status (antd orange-6, green-6 and a grey); a patient
+// not followed gets an empty ring
+const DOT_COLORS: Record<number, string> = {
+  [InfectionControlStatusEnum.PENDING]: "#fa8c16",
+  [InfectionControlStatusEnum.REVISED]: "#52c41a",
   [InfectionControlStatusEnum.CLOSED]: "#8c8c8c",
 };
 
 /**
  * Where the patient stands in the infection control, in the screening header:
- * the CCIH button, with a badge in the color of the status, opens the last
+ * the CCIH button, with a dot in the color of the status, opens the last
  * review, the reasons that keep the patient pending and the way to the
  * infection control page. Render it only in a schema with INFECTION_CONTROL
  */
@@ -69,7 +70,7 @@ export function ScreeningStatus({ admissionNumber }: ScreeningStatusProps) {
 
   if (status === "loading") {
     return (
-      <StatusBadge>
+      <StatusWrapper>
         <HeaderButton
           type="primary"
           ghost
@@ -79,7 +80,7 @@ export function ScreeningStatus({ admissionNumber }: ScreeningStatusProps) {
         >
           {label}
         </HeaderButton>
-      </StatusBadge>
+      </StatusWrapper>
     );
   }
 
@@ -87,7 +88,7 @@ export function ScreeningStatus({ admissionNumber }: ScreeningStatusProps) {
     // the screening goes on without it; a click tries again
     return (
       <Tooltip title={t("infectionControl.screeningStatus.loadError")}>
-        <StatusBadge>
+        <StatusWrapper>
           <HeaderButton
             type="primary"
             ghost
@@ -98,7 +99,7 @@ export function ScreeningStatus({ admissionNumber }: ScreeningStatusProps) {
           >
             {label}
           </HeaderButton>
-        </StatusBadge>
+        </StatusWrapper>
       </Tooltip>
     );
   }
@@ -112,7 +113,7 @@ export function ScreeningStatus({ admissionNumber }: ScreeningStatusProps) {
     currentStatus != null
       ? t(`infectionControl.followUp.status.${currentStatus}`)
       : t("infectionControl.followUp.notFollowed");
-  const badgeColor = currentStatus != null ? BADGE_COLORS[currentStatus] : null;
+  const dotColor = currentStatus != null ? DOT_COLORS[currentStatus] : null;
 
   return (
     <>
@@ -121,27 +122,31 @@ export function ScreeningStatus({ admissionNumber }: ScreeningStatusProps) {
           status: statusLabel,
         })}
       >
-        <StatusBadge>
-          <Badge dot={!!badgeColor} color={badgeColor ?? undefined}>
-            <HeaderButton
-              type="primary"
-              ghost
-              className="gtm-bt-infection-control-status"
-              data-testid="infection-control-status"
-              data-status={currentStatus ?? "not-followed"}
-              data-kb="prescription.infectionControlStatus"
-              aria-label={`${label}: ${statusLabel}`}
-              onClick={() => {
-                trackPrescriptionAction(
-                  TrackedPrescriptionAction.OPEN_INFECTION_CONTROL_STATUS,
-                );
-                setOpen(true);
-              }}
-            >
-              {label}
-            </HeaderButton>
-          </Badge>
-        </StatusBadge>
+        <StatusWrapper>
+          <HeaderButton
+            type="primary"
+            ghost
+            className="gtm-bt-infection-control-status"
+            data-testid="infection-control-status"
+            data-status={currentStatus ?? "not-followed"}
+            data-kb="prescription.infectionControlStatus"
+            aria-label={`${label}: ${statusLabel}`}
+            onClick={() => {
+              trackPrescriptionAction(
+                TrackedPrescriptionAction.OPEN_INFECTION_CONTROL_STATUS,
+              );
+              setOpen(true);
+            }}
+            icon={
+              <StatusDot
+                $color={dotColor}
+                data-testid="infection-control-status-dot"
+              />
+            }
+          >
+            {label}
+          </HeaderButton>
+        </StatusWrapper>
       </Tooltip>
 
       <DefaultModal

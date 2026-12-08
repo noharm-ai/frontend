@@ -1,15 +1,20 @@
 import styled from "styled-components";
 
-// the CCIH button of the screening header, with the status badge on its corner
-export const StatusBadge = styled.span`
+// the CCIH button of the screening header
+export const StatusWrapper = styled.span`
   display: inline-flex;
   margin-right: 5px;
+`;
 
-  .ant-badge-dot {
-    height: 10px;
-    min-width: 10px;
-    width: 10px;
-  }
+// the status inside the CCIH button: a dot in the status color, an empty ring
+// when the patient is not followed
+export const StatusDot = styled.span<{ $color: string | null }>`
+  border: 2px solid ${({ $color }) => $color ?? "#bfbfbf"};
+  background-color: ${({ $color }) => $color ?? "transparent"};
+  border-radius: 50%;
+  display: inline-block;
+  height: 10px;
+  width: 10px;
 `;
 
 export const SummaryBody = styled.div`

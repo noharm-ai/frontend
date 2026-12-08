@@ -6,9 +6,9 @@ import { loginWithAuth } from "../support/featureLogin";
 /**
  * Infection control status on the screening (features/infectionControl/
  * ScreeningStatus). With INFECTION_CONTROL on, the screening header has a CCIH
- * button next to "Checar", with a badge in the color of where the admission
+ * button next to "Checar", with a dot inside in the color of where the admission
  * stands (GET /infection-control/admission/:admission/summary: pending,
- * revised, closed; no badge when not followed); a click opens the last review,
+ * revised, closed; an empty ring when not followed); a click opens the last review,
  * the next one and the reasons that keep it pending, with a button to the
  * infection control page for users with READ_INFECTION_CONTROL.
  */
@@ -23,7 +23,7 @@ const BASE_PERMISSIONS = [
   "WRITE_PRESCRIPTION",
 ];
 
-// the badge colors (antd orange-6 and green-6, and a grey for closed)
+// the dot colors (antd orange-6 and green-6, and a grey for closed)
 const ORANGE = "rgb(250, 140, 22)";
 const GREEN = "rgb(82, 196, 26)";
 const GREY = "rgb(140, 140, 140)";
@@ -113,26 +113,25 @@ async function openScreening(
 
 const ccihButton = (page: Page) => page.getByTestId("infection-control-status");
 
-// the button reads CCIH; the status is in its badge, its label and data-status
+// the button reads CCIH; the status is in its dot, its label and data-status
 async function expectStatus(
   page: Page,
   status: string,
   label: string,
-  badgeColor: string | null,
+  dotColor: string | null,
 ) {
   const button = ccihButton(page);
   await expect(button).toHaveText("CCIH");
   await expect(button).toHaveAttribute("data-status", status);
   await expect(button).toHaveAttribute("aria-label", `CCIH: ${label}`);
-  const badge = page
-    .locator('[data-kb="prescription.actions"] .ant-badge')
-    .filter({ has: button })
-    .locator(".ant-badge-dot");
-  if (badgeColor) {
-    await expect(badge).toHaveCSS("background-color", badgeColor);
-  } else {
-    await expect(badge).toHaveCount(0);
-  }
+  // inside the button: filled with the status color, an empty ring when the
+  // patient is not followed
+  const dot = button.getByTestId("infection-control-status-dot");
+  await expect(dot).toBeVisible();
+  await expect(dot).toHaveCSS(
+    "background-color",
+    dotColor ?? "rgba(0, 0, 0, 0)",
+  );
 }
 
 test("shows the status and opens the last review", async ({
@@ -225,7 +224,7 @@ test("lists the reasons that keep the patient pending", async ({
   await expect(pendings).toContainText("VANCOMICINA 500 mg sem avaliação");
 });
 
-test("a closed follow-up has a grey badge", async ({ page, mockApi }) => {
+test("a closed follow-up has a grey dot", async ({ page, mockApi }) => {
   mockApi.override(SUMMARY, summary({ status: 3 }));
 
   await openScreening(page, mockApi, {
