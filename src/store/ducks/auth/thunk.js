@@ -42,13 +42,14 @@ export const oauthLoginThunk = (params) => async (dispatch) => {
       return;
     }
 
-    setUser(data.data, true, dispatch);
+    setUser(data.data, dispatch);
     resolve(data.data);
   });
 };
 
+// keepMeLogged (the login checkbox) is only kept out of the request
 export const loginThunk =
-  ({ keepMeLogged, ...userIndentify }) =>
+  ({ keepMeLogged: _keepMeLogged, ...userIndentify }) =>
   async (dispatch) => {
     return new Promise(async (resolve, reject) => {
       resetReduxState(dispatch);
@@ -65,7 +66,7 @@ export const loginThunk =
         return;
       }
 
-      setUser(data, keepMeLogged, dispatch);
+      setUser(data, dispatch);
 
       resolve(data);
     });
@@ -85,8 +86,7 @@ export const logoutThunk = () => {
   };
 };
 
-// keepMeLogged (the login checkbox) is no longer stored: nothing ever read it
-export const setUser = (userData, keepMeLogged, dispatch) => {
+export const setUser = (userData, dispatch) => {
   const {
     userId,
     userName,

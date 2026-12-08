@@ -3,14 +3,12 @@ import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import api from "services/api";
 import { errorHandler } from "utils/index";
 
-type Status = "idle" | "loading" | "failed";
-
 /** What utils/errorHandler resolves to: the backend body, or "error". */
 export type PasswordError = { message?: string } | string | null;
 
 interface RequestState {
-  status: Status;
-  error: PasswordError;
+  /** the screens read only this; the error comes with the rejected action */
+  isSaving: boolean;
 }
 
 interface PasswordState {
@@ -20,7 +18,7 @@ interface PasswordState {
   resetPassword: RequestState;
 }
 
-const initialRequest: RequestState = { status: "idle", error: null };
+const initialRequest: RequestState = { isSaving: false };
 
 const initialState: PasswordState = {
   forgotPassword: { ...initialRequest },
@@ -71,24 +69,22 @@ const passwordSlice = createSlice({
   extraReducers(builder) {
     builder
       .addCase(forgotPassword.pending, (state) => {
-        state.forgotPassword.status = "loading";
+        state.forgotPassword.isSaving = true;
       })
       .addCase(forgotPassword.fulfilled, (state) => {
-        state.forgotPassword = { ...initialRequest };
+        state.forgotPassword.isSaving = false;
       })
-      .addCase(forgotPassword.rejected, (state, action) => {
-        state.forgotPassword.status = "failed";
-        state.forgotPassword.error = action.payload ?? null;
+      .addCase(forgotPassword.rejected, (state) => {
+        state.forgotPassword.isSaving = false;
       })
       .addCase(resetPassword.pending, (state) => {
-        state.resetPassword.status = "loading";
+        state.resetPassword.isSaving = true;
       })
       .addCase(resetPassword.fulfilled, (state) => {
-        state.resetPassword = { ...initialRequest };
+        state.resetPassword.isSaving = false;
       })
-      .addCase(resetPassword.rejected, (state, action) => {
-        state.resetPassword.status = "failed";
-        state.resetPassword.error = action.payload ?? null;
+      .addCase(resetPassword.rejected, (state) => {
+        state.resetPassword.isSaving = false;
       });
   },
 });

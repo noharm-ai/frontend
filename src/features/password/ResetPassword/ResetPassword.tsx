@@ -34,7 +34,7 @@ export function ResetPassword() {
   const dispatch = useAppDispatch();
   const [passwordChanged, setPasswordChanged] = useState(false);
   const isSaving = useAppSelector(
-    (state) => state.password.resetPassword.status === "loading",
+    (state) => state.password.resetPassword.isSaving,
   );
   const initialValues = {
     token: params.token ?? "",

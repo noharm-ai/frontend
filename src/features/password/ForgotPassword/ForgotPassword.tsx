@@ -23,7 +23,7 @@ export function ForgotPassword() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const isSaving = useAppSelector(
-    (state) => state.password.forgotPassword.status === "loading",
+    (state) => state.password.forgotPassword.isSaving,
   );
 
   const {
