@@ -178,8 +178,9 @@ export const navigatePatient = createAsyncThunk(
 
       return response.data;
     } catch (err) {
+      // a network error has no response: reject with the generic error
       return thunkAPI.rejectWithValue({
-        ...err.response.data,
+        ...err.response?.data,
       });
     }
   }

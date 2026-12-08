@@ -253,7 +253,10 @@
     "responsiblePhysician": "Médico responsável",
     "pepLink": "Abrir PEP",
     "openDischargeSummary": "Abrir Sumário de Alta",
-    "navigatePatient": "Navegar Paciente"
+    "navigatePatient": "Navegar Paciente",
+    "navigateAgainTitle": "Paciente já navegado",
+    "navigateAgainContent": "Este paciente já foi copiado para a navegação anteriormente. Deseja navegar o paciente novamente?",
+    "navigateAgainOk": "Navegar mesmo assim"
   },
   "screeningBody": {
     "tabDrugs": "Medicamentos",

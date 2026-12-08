@@ -38,7 +38,7 @@ export function PrescriptionNavigate({
     phone: "",
   };
 
-  const navigate = async (params: any) => {
+  const navigate = async (params: any, force = false) => {
     setLoading(true);
 
     const navigateResponse = await dispatch(
@@ -48,12 +48,28 @@ export function PrescriptionNavigate({
         name: params.name,
         phone: params.phone,
         clinical_notes: {},
+        force,
       }),
     );
 
     setLoading(false);
 
     if (navigateResponse.error) {
+      // copied before: the user decides whether to copy it again
+      if (
+        !force &&
+        navigateResponse.payload?.code === "errors.patientAlreadyInNavigation"
+      ) {
+        DefaultModal.confirm({
+          title: t("patientCard.navigateAgainTitle"),
+          content: t("patientCard.navigateAgainContent"),
+          okText: t("patientCard.navigateAgainOk"),
+          cancelText: t("actions.cancel"),
+          onOk: () => navigate(params, true),
+        });
+        return;
+      }
+
       notification.error({
         message: getErrorMessage(navigateResponse, t),
       });
@@ -72,7 +88,7 @@ export function PrescriptionNavigate({
   return (
     <Formik
       enableReinitialize
-      onSubmit={navigate}
+      onSubmit={(values) => navigate(values)}
       initialValues={initialValues}
       validationSchema={validationSchema}
     >
