@@ -3,6 +3,7 @@ import { AxiosError } from "axios";
 
 import api from "services/api";
 import hospital from "services/hospital";
+import { getStoredSession } from "services/rateLimit";
 import { InfectionControlStatusEnum } from "models/InfectionControlEnum";
 
 import { IFollowUpPending } from "./InfectionControlSlice";
@@ -17,6 +18,10 @@ export const PAGE_SIZE = 50;
 // the worklist loads at most this many admissions and pages them in the
 // browser, where the patient names are
 export const LIST_LIMIT = 500;
+// the status refresh runs at most once in this many milliseconds: every
+// window focus asks for it, and the requests count against the user's rate
+// limit like any other
+export const REFRESH_INTERVAL_MS = 10000;
 
 const ALL_STATUSES = [
   InfectionControlStatusEnum.PENDING,
@@ -319,6 +324,14 @@ interface IInfectionControlListSlice {
   // the latest load: switching filters quickly drops the responses to the
   // earlier ones
   requestId: string | null;
+  // the session (user and schema) the list was loaded in: the token is shared
+  // by every tab, so a login or a schema switch in another one must not
+  // refresh this list with another schema's admissions
+  session: string | null;
+  // the status refresh in flight, the only one whose answer is applied
+  refreshRequestId: string | null;
+  // when the latest status refresh started (ms), to space them out
+  refreshStartedAt: number;
 }
 
 const initialState: IInfectionControlListSlice = {
@@ -330,6 +343,9 @@ const initialState: IInfectionControlListSlice = {
   filters: DEFAULT_FILTERS,
   sort: loadSort(),
   requestId: null,
+  session: null,
+  refreshRequestId: null,
+  refreshStartedAt: 0,
 };
 
 export const fetchFollowedAdmissions = createAsyncThunk(
@@ -339,6 +355,7 @@ export const fetchFollowedAdmissions = createAsyncThunk(
     thunkAPI,
   ) => {
     const { filters, sort } = params;
+    const session = getStoredSession();
     try {
       const response = await api.infectionControl.listAdmissions({
         ...filtersToRequest(filters),
@@ -367,10 +384,78 @@ export const fetchFollowedAdmissions = createAsyncThunk(
         nameHeaders: config.nameHeaders,
       }).catch(() => {});
 
-      return data;
+      return { ...data, session };
     } catch (err) {
       return thunkAPI.rejectWithValue((err as AxiosError).response?.data);
     }
+  },
+);
+
+// what a review, a manual follow or the rule changes on a worklist row
+export type IFollowedAdmissionStatus = Pick<
+  IFollowedAdmission,
+  | "admissionNumber"
+  | "status"
+  | "statusDate"
+  | "nextReviewDate"
+  | "earliestValidUntil"
+  | "pendings"
+>;
+
+/**
+ * Refreshes the status of the admissions the worklist shows, with one small
+ * request and no filter: the patient page opens in a new tab, so a patient
+ * reviewed there would still show as pending. The rows keep their place (one
+ * reviewed stays listed, now revised, until the list loads again; a
+ * discharged one closed). Skipped while the list loads or failed, while a
+ * refresh is in flight, within REFRESH_INTERVAL_MS of the last one, and when
+ * the stored session is no longer the one the list was loaded in; a failure
+ * leaves the list as it is
+ */
+export const refreshFollowedAdmissionsStatus = createAsyncThunk<
+  {
+    requestId: string | null;
+    session: string | null;
+    admissions: IFollowedAdmissionStatus[];
+  },
+  void,
+  { pendingMeta: { startedAt: number } }
+>(
+  "infectionControlList/refreshFollowedAdmissionsStatus",
+  async (_: void, thunkAPI) => {
+    const { list, requestId } = (thunkAPI.getState() as any)
+      .infectionControlList as IInfectionControlListSlice;
+    // the session the request goes with
+    const session = getStoredSession();
+    try {
+      const response = await api.infectionControl.listAdmissionsStatus(
+        list.map((admission) => admission.admissionNumber),
+      );
+
+      return {
+        // the load the refreshed list came from
+        requestId,
+        session,
+        admissions: response.data.data as IFollowedAdmissionStatus[],
+      };
+    } catch (err) {
+      return thunkAPI.rejectWithValue((err as AxiosError).response?.data);
+    }
+  },
+  {
+    condition: (_, { getState }) => {
+      const { status, list, session, refreshRequestId, refreshStartedAt } = (
+        getState() as any
+      ).infectionControlList as IInfectionControlListSlice;
+      return (
+        status === "succeeded" &&
+        list.length > 0 &&
+        !refreshRequestId &&
+        Date.now() - refreshStartedAt >= REFRESH_INTERVAL_MS &&
+        getStoredSession() === session
+      );
+    },
+    getPendingMeta: () => ({ startedAt: Date.now() }),
   },
 );
 
@@ -632,6 +717,7 @@ const infectionControlListSlice = createSlice({
         state.list = action.payload.admissions;
         state.count = action.payload.count;
         state.countLimited = action.payload.countLimited ?? false;
+        state.session = action.payload.session;
       })
       .addCase(fetchFollowedAdmissions.rejected, (state, action) => {
         if (state.requestId !== action.meta.requestId) return;
@@ -640,6 +726,34 @@ const infectionControlListSlice = createSlice({
         state.count = 0;
         state.countLimited = false;
         state.errorCode = (action.payload as any)?.code ?? null;
+      })
+      .addCase(refreshFollowedAdmissionsStatus.pending, (state, action) => {
+        state.refreshRequestId = action.meta.requestId;
+        state.refreshStartedAt = action.meta.startedAt;
+      })
+      .addCase(refreshFollowedAdmissionsStatus.rejected, (state, action) => {
+        if (state.refreshRequestId === action.meta.requestId)
+          state.refreshRequestId = null;
+      })
+      .addCase(refreshFollowedAdmissionsStatus.fulfilled, (state, action) => {
+        if (state.refreshRequestId !== action.meta.requestId) return;
+        state.refreshRequestId = null;
+        // a load that started meanwhile brings its own status, and another
+        // session's answer is about another schema's admissions
+        if (
+          state.status !== "succeeded" ||
+          state.requestId !== action.payload.requestId ||
+          state.session !== action.payload.session ||
+          !action.payload.admissions?.length
+        )
+          return;
+        const byAdmission = new Map(
+          action.payload.admissions.map((row) => [row.admissionNumber, row]),
+        );
+        state.list = state.list.map((admission) => {
+          const row = byAdmission.get(admission.admissionNumber);
+          return row ? { ...admission, ...row } : admission;
+        });
       });
   },
 });

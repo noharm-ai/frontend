@@ -4182,6 +4182,160 @@ test.describe("worklist", () => {
     await patientPage.close();
   });
 
+  test("refreshes the status of the patients shown when it gets the focus back", async ({
+    page,
+    mockApi,
+  }) => {
+    const admissions = Array.from({ length: 60 }, (_, index) => ({
+      ...admission,
+      admissionNumber: ADMISSION + index,
+    }));
+    const reviewed = ADMISSION + 55;
+    mockApi.override(LIST, {
+      json: { status: "success", data: { count: 60, admissions } },
+    });
+    // reviewed in the patient's tab meanwhile; the others answer nothing here
+    // (the backend answers every followed one, closed included)
+    mockApi.override("POST /infection-control/admissions/status", {
+      json: {
+        status: "success",
+        data: [
+          {
+            admissionNumber: reviewed,
+            status: 2,
+            statusDate: hoursFromNow(-1),
+            nextReviewDate: null,
+            earliestValidUntil: hoursFromNow(7 * 24),
+            pendings: [],
+          },
+        ],
+      },
+    });
+    const statusLists = () =>
+      mockApi.requests
+        .filter((r) => r.path === "/infection-control/admissions/status")
+        .map((r) => JSON.parse(r.postData!));
+
+    await page.clock.install();
+    await page.goto("/controle-infeccao");
+    const rows = page.locator(".ant-table-tbody tr.ant-table-row");
+    await expect(rows).toHaveCount(50, { timeout: 15000 });
+    await page
+      .locator(".ant-table-pagination")
+      .getByTitle("2", { exact: true })
+      .click();
+    const row = page.getByRole("row", { name: new RegExp(`${reviewed}`) });
+    await expect(row).toContainText("Pendente");
+    const listsBefore = lists(mockApi).length;
+    expect(statusLists()).toHaveLength(0);
+
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+    // the admissions loaded, every page of them, in one small request
+    await expect.poll(() => statusLists().length).toBe(1);
+    expect(statusLists()[0]).toEqual({
+      admissionNumbers: admissions.map((a) => a.admissionNumber),
+    });
+    await expect(row).toContainText("Revisado");
+    await expect(row).not.toContainText("MEROPENEM 1 g SOL INJ sem avaliação");
+    // the others as they were, on the page the user was on
+    await expect(
+      page.getByRole("row", { name: new RegExp(`${ADMISSION + 54}`) }),
+    ).toContainText("Pendente");
+    await expect(
+      page
+        .locator(".ant-table-pagination")
+        .locator(".ant-pagination-item-active"),
+    ).toHaveText("2");
+    // the list is not loaded again
+    expect(lists(mockApi).length).toBe(listsBefore);
+
+    // the refreshes count against the rate limit: one every 10 seconds at
+    // most, however often the window gets the focus
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.waitForTimeout(300);
+    expect(statusLists()).toHaveLength(1);
+    await page.clock.fastForward(10000);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect.poll(() => statusLists().length).toBe(2);
+  });
+
+  test("leaves the list alone after a login or a schema switch in another tab", async ({
+    page,
+    mockApi,
+  }) => {
+    mockApi.override(LIST, {
+      json: { status: "success", data: { count: 1, admissions: [admission] } },
+    });
+
+    await page.goto("/controle-infeccao");
+    const row = page.getByRole("row", { name: new RegExp(`${ADMISSION}`) });
+    await expect(row).toContainText("Pendente", { timeout: 15000 });
+
+    // the tokens are shared by the tabs: another one switched schema
+    await page.evaluate(() => {
+      const b64 = (value: object) =>
+        btoa(JSON.stringify(value))
+          .replace(/\+/g, "-")
+          .replace(/\//g, "_")
+          .replace(/=+$/, "");
+      const token = [
+        b64({ alg: "HS256", typ: "JWT" }),
+        b64({
+          sub: "999",
+          schema: "outro_schema",
+          type: "access",
+          exp: Math.floor(Date.now() / 1000) + 3600,
+        }),
+        "e2e-fake-signature",
+      ].join(".");
+
+      localStorage.setItem("ac1", token.substring(0, 10));
+      localStorage.setItem("ac2", token.substring(10));
+    });
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+    // these admission numbers are the old schema's: not sent with the new
+    // session
+    await page.waitForTimeout(500);
+    expect(
+      mockApi.requests.filter(
+        (r) => r.path === "/infection-control/admissions/status",
+      ),
+    ).toHaveLength(0);
+    await expect(row).toContainText("Pendente");
+  });
+
+  test("keeps the list as it is when the status refresh fails", async ({
+    page,
+    mockApi,
+  }) => {
+    mockApi.override(LIST, {
+      json: { status: "success", data: { count: 1, admissions: [admission] } },
+    });
+    mockApi.override("POST /infection-control/admissions/status", {
+      status: 500,
+      json: { status: "error", message: "Erro" },
+    });
+
+    await page.goto("/controle-infeccao");
+    const row = page.getByRole("row", { name: new RegExp(`${ADMISSION}`) });
+    await expect(row).toContainText("Pendente", { timeout: 15000 });
+
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+    await expect
+      .poll(
+        () =>
+          mockApi.requests.filter(
+            (r) => r.path === "/infection-control/admissions/status",
+          ).length,
+      )
+      .toBe(1);
+    await expect(row).toContainText("Pendente");
+    await expect(row).toContainText("MEROPENEM 1 g SOL INJ sem avaliação");
+  });
+
   test("orders by the global score, either way, keeping the order in the browser", async ({
     page,
     mockApi,
