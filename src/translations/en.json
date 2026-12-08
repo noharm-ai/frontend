@@ -253,6 +253,7 @@
     "responsiblePhysician": "Responsible physician",
     "pepLink": "Open PEP",
     "openDischargeSummary": "Open Discharge Summary",
+    "openInfectionControl": "Open Infection Control",
     "navigatePatient": "Navigate Patient",
     "navigateAgainTitle": "Patient already navigated",
     "navigateAgainContent": "This patient was already copied to navigation. Do you want to navigate the patient again?",

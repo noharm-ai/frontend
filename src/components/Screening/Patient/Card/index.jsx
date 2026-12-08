@@ -43,6 +43,9 @@ import {
 } from "src/utils/tracker";
 import PermissionService from "src/services/PermissionService";
 import Permission from "src/models/Permission";
+import Feature from "models/Feature";
+import CustomIcon from "components/Icon";
+import { IconBacteria } from "components/Icon/svgs/IconBacteria";
 
 import PatientNameCache from "components/PatientName/PatientNameCache";
 import { usePatientName } from "hooks/usePatientName";
@@ -227,6 +230,12 @@ export default function PatientCard({
     window.open(`/sumario-alta/${prescription.admissionNumber}`);
   };
 
+  const openInfectionControl = () => {
+    trackPrescriptionAction(TrackedPrescriptionAction.OPEN_INFECTION_CONTROL);
+
+    window.open(`/controle-infeccao/${prescription.admissionNumber}`);
+  };
+
   const openPep = (idPrescription) => {
     trackPrescriptionAction(TrackedPrescriptionAction.OPEN_PEP);
 
@@ -290,6 +299,10 @@ export default function PatientCard({
 
       case "dischargeSummary":
         openDischargeSummary();
+        break;
+
+      case "infectionControl":
+        openInfectionControl();
         break;
 
       case "navigatePatient":
@@ -359,6 +372,18 @@ export default function PatientCard({
         label: t("patientCard.openDischargeSummary"),
         id: "gtm-bt-dischargesummary",
         icon: <FileDoneOutlined />,
+      });
+    }
+
+    if (
+      featureService.hasFeature(Feature.INFECTION_CONTROL) &&
+      PermissionService().has(Permission.READ_INFECTION_CONTROL)
+    ) {
+      items.push({
+        key: "infectionControl",
+        label: t("patientCard.openInfectionControl"),
+        id: "gtm-bt-infection-control",
+        icon: <CustomIcon component={IconBacteria} />,
       });
     }
 
