@@ -1969,6 +1969,7 @@
       "openPage": "Abrir controle de infecção",
       "close": "Fechar",
       "loadError": "Não foi possível carregar o controle de infecção. Clique para tentar novamente.",
+      "filterPlaceholder": "Todas as situações",
       "column": "Controle de infecção"
     },
     "alerts": {

@@ -89,6 +89,12 @@ export default function Filter({
         substanceClasses: filter.substanceClasses,
         patientStatus: filter.patientStatus,
         patientReviewType: filter.patientReviewType,
+        // 0 is a patient the infection control doesn't follow; the backend
+        // applies it only to the patient prioritization with INFECTION_CONTROL
+        infectionControlStatus:
+          prioritizationType === "patient" || prioritizationType === "cards"
+            ? filter.infectionControlStatus
+            : [],
         idPatient: filter.idPatient,
         idPatientByNameList: filter.idPatientByNameList,
         idIcdList: filter.idIcdList,
@@ -164,6 +170,7 @@ export default function Filter({
       filter.substances,
       filter.substanceClasses,
       filter.patientReviewType,
+      filter.infectionControlStatus,
       filter.idPatient,
       filter.idPatientByNameList,
       filter.idIcdList,
@@ -275,6 +282,7 @@ export default function Filter({
       substanceClasses: [],
       patientStatus: null,
       patientReviewType: null,
+      infectionControlStatus: [],
       idPatient: [],
       idPatientByNameList: [],
       idIcdList: [],
