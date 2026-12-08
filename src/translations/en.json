@@ -1954,7 +1954,7 @@
   "infectionControl": {
     "screeningStatus": {
       "button": "IPC",
-      "hint": "Infection Prevention and Control: {{status}}. Click to see the last review.",
+      "hint": "Infection Control: {{status}}",
       "title": "Infection Control",
       "openPage": "Open infection control",
       "close": "Close",

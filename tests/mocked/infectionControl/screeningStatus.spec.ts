@@ -281,6 +281,15 @@ test("a closed follow-up has a grey dot", async ({ page, mockApi }) => {
   await expectStatus(page, "3", "Encerrado", GREY);
 });
 
+test("the tooltip says the status in words", async ({ page, mockApi }) => {
+  await openScreening(page, mockApi, WITH_FEATURE, 1);
+
+  await ccihButton(page).hover();
+  await expect(page.getByRole("tooltip")).toHaveText(
+    "Controle de Infecção: Pendente",
+  );
+});
+
 test("tells a patient the infection control doesn't follow", async ({
   page,
   mockApi,

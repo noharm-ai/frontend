@@ -1964,7 +1964,7 @@
   "infectionControl": {
     "screeningStatus": {
       "button": "CCIH",
-      "hint": "Comissão de Controle de Infecção Hospitalar: {{status}}. Clique para ver a última revisão.",
+      "hint": "Controle de Infecção: {{status}}",
       "title": "Controle de Infecção",
       "openPage": "Abrir controle de infecção",
       "close": "Fechar",
