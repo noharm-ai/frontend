@@ -50,11 +50,18 @@ export default function InterventionOutcome({ onSaved, ...props }) {
   const isLocked = !!outcomeData?.header?.locked;
   const isInfectionControl = !!outcomeData?.header?.infectionControl;
 
+  // a closed outcome being changed (editAlert, out of the view: the economy
+  // report views with editAlert too) is read again for its edit; the backend
+  // reads any edit param as true, so it is sent only then
+  const isEditing =
+    !!selectedIntervention.editAlert && !selectedIntervention.view;
+
   useEffect(() => {
     if (selectedIntervention.open) {
       dispatch(
         fetchInterventionOutcomeData({
           idIntervention: selectedIntervention.idIntervention,
+          ...(isEditing ? { edit: true } : {}),
         }),
       ).then((response) => {
         if (response.error) {
@@ -70,6 +77,7 @@ export default function InterventionOutcome({ onSaved, ...props }) {
     dispatch,
     selectedIntervention.open,
     selectedIntervention.idIntervention,
+    isEditing,
     t,
   ]);
 
@@ -164,6 +172,7 @@ export default function InterventionOutcome({ onSaved, ...props }) {
       },
     ];
 
+    // read again for its edit by the effect above
     const onMenuClick = ({ key }) => {
       dispatch(
         setSelectedIntervention({
@@ -172,13 +181,6 @@ export default function InterventionOutcome({ onSaved, ...props }) {
           outcome: key,
           view: false,
           editAlert: true,
-        }),
-      );
-
-      dispatch(
-        fetchInterventionOutcomeData({
-          idIntervention: selectedIntervention.idIntervention,
-          edit: true,
         }),
       );
     };
