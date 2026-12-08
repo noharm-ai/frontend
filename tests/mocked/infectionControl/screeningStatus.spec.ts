@@ -5,9 +5,10 @@ import { loginWithAuth } from "../support/featureLogin";
 
 /**
  * Infection control status on the screening (features/infectionControl/
- * ScreeningStatus). With INFECTION_CONTROL on, the patient card shows where
- * the admission stands (GET /infection-control/admission/:admission/summary:
- * pending, revised, closed or not followed); a click opens the last review,
+ * ScreeningStatus). With INFECTION_CONTROL on, the screening header has a CCIH
+ * button next to "Checar", with a badge in the color of where the admission
+ * stands (GET /infection-control/admission/:admission/summary: pending,
+ * revised, closed; no badge when not followed); a click opens the last review,
  * the next one and the reasons that keep it pending, with a button to the
  * infection control page for users with READ_INFECTION_CONTROL.
  */
@@ -21,6 +22,11 @@ const BASE_PERMISSIONS = [
   "READ_PRESCRIPTION",
   "WRITE_PRESCRIPTION",
 ];
+
+// the badge colors (antd orange-6 and green-6, and a grey for closed)
+const ORANGE = "rgb(250, 140, 22)";
+const GREEN = "rgb(82, 196, 26)";
+const GREY = "rgb(140, 140, 140)";
 
 const hoursFromNow = (hours: number) =>
   new Date(Date.now() + hours * 60 * 60 * 1000).toISOString().slice(0, 19);
@@ -105,7 +111,29 @@ async function openScreening(
   ).toBeVisible({ timeout: 15000 });
 }
 
-const statusChip = (page: Page) => page.getByTestId("infection-control-status");
+const ccihButton = (page: Page) => page.getByTestId("infection-control-status");
+
+// the button reads CCIH; the status is in its badge, its label and data-status
+async function expectStatus(
+  page: Page,
+  status: string,
+  label: string,
+  badgeColor: string | null,
+) {
+  const button = ccihButton(page);
+  await expect(button).toHaveText("CCIH");
+  await expect(button).toHaveAttribute("data-status", status);
+  await expect(button).toHaveAttribute("aria-label", `CCIH: ${label}`);
+  const badge = page
+    .locator('[data-kb="prescription.actions"] .ant-badge')
+    .filter({ has: button })
+    .locator(".ant-badge-dot");
+  if (badgeColor) {
+    await expect(badge).toHaveCSS("background-color", badgeColor);
+  } else {
+    await expect(badge).toHaveCount(0);
+  }
+}
 
 test("shows the status and opens the last review", async ({
   page,
@@ -118,14 +146,17 @@ test("shows the status and opens the last review", async ({
     permissions: [...BASE_PERMISSIONS, "READ_INFECTION_CONTROL"],
   });
 
-  await expect(statusChip(page)).toHaveText("Revisado");
+  // in the header, right after "Checar"
+  const actions = page.locator('[data-kb="prescription.actions"]');
+  await expect(actions.getByRole("button", { name: "Checar" })).toBeVisible();
+  await expectStatus(page, "2", "Revisado", GREEN);
   expect(
     mockApi.requests.filter(
       (r) => r.path === `/infection-control/admission/${ADMISSION}/summary`,
     ),
   ).toHaveLength(1);
 
-  await statusChip(page).click();
+  await ccihButton(page).click();
 
   const modal = page.getByTestId("infection-control-summary");
   await expect(modal).toBeVisible();
@@ -183,8 +214,8 @@ test("lists the reasons that keep the patient pending", async ({
     permissions: [...BASE_PERMISSIONS, "READ_INFECTION_CONTROL"],
   });
 
-  await expect(statusChip(page)).toHaveText("Pendente");
-  await statusChip(page).click();
+  await expectStatus(page, "1", "Pendente", ORANGE);
+  await ccihButton(page).click();
 
   const modal = page.getByTestId("infection-control-summary");
   await expect(modal).toContainText("Nunca revisado");
@@ -192,6 +223,17 @@ test("lists the reasons that keep the patient pending", async ({
   const pendings = page.getByTestId("infection-control-summary-pendings");
   await expect(pendings).toContainText("Paciente ainda não revisado");
   await expect(pendings).toContainText("VANCOMICINA 500 mg sem avaliação");
+});
+
+test("a closed follow-up has a grey badge", async ({ page, mockApi }) => {
+  mockApi.override(SUMMARY, summary({ status: 3 }));
+
+  await openScreening(page, mockApi, {
+    features: ["INFECTION_CONTROL"],
+    permissions: [...BASE_PERMISSIONS, "READ_INFECTION_CONTROL"],
+  });
+
+  await expectStatus(page, "3", "Encerrado", GREY);
 });
 
 test("tells a patient the infection control doesn't follow", async ({
@@ -215,8 +257,8 @@ test("tells a patient the infection control doesn't follow", async ({
     permissions: [...BASE_PERMISSIONS, "READ_INFECTION_CONTROL"],
   });
 
-  await expect(statusChip(page)).toHaveText("Não acompanhado");
-  await statusChip(page).click();
+  await expectStatus(page, "not-followed", "Não acompanhado", null);
+  await ccihButton(page).click();
 
   await expect(page.getByTestId("infection-control-summary")).toContainText(
     "Este atendimento ainda não está no acompanhamento do controle de infecção.",
@@ -234,7 +276,7 @@ test("shows the last review without the way to the page to a user who can't open
     permissions: BASE_PERMISSIONS,
   });
 
-  await statusChip(page).click();
+  await ccihButton(page).click();
   await expect(page.getByTestId("infection-control-summary")).toContainText(
     "Paciente estável, reavaliar em 48h",
   );
@@ -252,7 +294,7 @@ test("is not shown without the infection control feature", async ({
     permissions: [...BASE_PERMISSIONS, "READ_INFECTION_CONTROL"],
   });
 
-  await expect(statusChip(page)).toHaveCount(0);
+  await expect(ccihButton(page)).toHaveCount(0);
   expect(
     mockApi.requests.filter((r) => r.path.endsWith("/summary")),
   ).toHaveLength(0);
@@ -272,9 +314,9 @@ test("a failure to load doesn't stop the screening, and a click tries again", as
     permissions: [...BASE_PERMISSIONS, "READ_INFECTION_CONTROL"],
   });
 
-  await expect(statusChip(page)).toHaveText("Controle de infecção");
+  await expect(ccihButton(page)).toHaveAttribute("data-status", "failed");
 
   mockApi.override(SUMMARY, summary({}));
-  await statusChip(page).click();
-  await expect(statusChip(page)).toHaveText("Revisado");
+  await ccihButton(page).click();
+  await expectStatus(page, "2", "Revisado", GREEN);
 });

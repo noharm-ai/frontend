@@ -1953,8 +1953,8 @@
   },
   "infectionControl": {
     "screeningStatus": {
-      "short": "Infection control",
-      "hint": "Infection control: {{status}}. Click to see the last review.",
+      "button": "IPC",
+      "hint": "Infection Prevention and Control: {{status}}. Click to see the last review.",
       "title": "Infection Control",
       "openPage": "Open infection control",
       "close": "Close",

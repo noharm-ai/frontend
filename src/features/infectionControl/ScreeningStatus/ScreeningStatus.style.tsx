@@ -1,23 +1,14 @@
 import styled from "styled-components";
 
-// the chip in the patient card header: the status tag, clickable
-export const StatusButton = styled.button`
-  background: none;
-  border: 0;
-  cursor: pointer;
+// the CCIH button of the screening header, with the status badge on its corner
+export const StatusBadge = styled.span`
   display: inline-flex;
-  margin-right: 6px;
-  padding: 0;
+  margin-right: 5px;
 
-  .ant-tag {
-    align-items: center;
-    display: inline-flex;
-    gap: 4px;
-    margin: 0;
-  }
-
-  &:focus-visible .ant-tag {
-    outline: 2px solid #70bdc3;
+  .ant-badge-dot {
+    height: 10px;
+    min-width: 10px;
+    width: 10px;
   }
 `;
 

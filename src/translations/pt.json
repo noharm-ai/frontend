@@ -1963,8 +1963,8 @@
   },
   "infectionControl": {
     "screeningStatus": {
-      "short": "Controle de infecção",
-      "hint": "Controle de infecção: {{status}}. Clique para ver a última revisão.",
+      "button": "CCIH",
+      "hint": "Comissão de Controle de Infecção Hospitalar: {{status}}. Clique para ver a última revisão.",
       "title": "Controle de Infecção",
       "openPage": "Abrir controle de infecção",
       "close": "Fechar",

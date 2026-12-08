@@ -50,7 +50,6 @@ import { IconBacteria } from "components/Icon/svgs/IconBacteria";
 import PatientNameCache from "components/PatientName/PatientNameCache";
 import { usePatientName } from "hooks/usePatientName";
 import { PrescriptionNavigate } from "features/prescription/PrescriptionNavigate/PrescriptionNavigate";
-import { ScreeningStatus as InfectionControlScreeningStatus } from "features/infectionControl/ScreeningStatus/ScreeningStatus";
 import { openInfectionControlPage } from "features/infectionControl/openInfectionControlPage";
 
 import PatientTab from "./PatientTab";
@@ -565,11 +564,6 @@ export default function PatientCard({
           {dischargeMessage(dischargeFormated, dischargeReason)}
         </div>
         <div className="patient-header-action">
-          {featureService.hasFeature(Feature.INFECTION_CONTROL) && (
-            <InfectionControlScreeningStatus
-              admissionNumber={prescription.admissionNumber}
-            />
-          )}
           {prevIntervention && (
             <Tooltip title="Possui intervenção anterior (consulte a aba Intervenções)">
               <WarningOutlined

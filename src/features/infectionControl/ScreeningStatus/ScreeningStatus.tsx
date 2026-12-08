@@ -1,17 +1,16 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Spin } from "antd";
+import { Badge, Button } from "antd";
 import { ExportOutlined, WarningOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 
 import { useAppDispatch, useAppSelector } from "src/store";
 import DefaultModal from "components/Modal";
-import Tag from "components/Tag";
+import HeaderButton from "components/Button";
 import Tooltip from "components/Tooltip";
-import CustomIcon from "components/Icon";
-import { IconBacteria } from "components/Icon/svgs/IconBacteria";
 import PermissionService from "services/PermissionService";
 import Permission from "models/Permission";
+import { InfectionControlStatusEnum } from "models/InfectionControlEnum";
 import { formatDate } from "utils/date";
 import {
   trackPrescriptionAction,
@@ -29,17 +28,24 @@ import {
   fetchScreeningSummary,
   IScreeningSummary,
 } from "./ScreeningStatusSlice";
-import { StatusButton, SummaryBody } from "./ScreeningStatus.style";
+import { StatusBadge, SummaryBody } from "./ScreeningStatus.style";
 
 interface ScreeningStatusProps {
   admissionNumber: number;
 }
 
+// the badge color of each status; a patient not followed has no badge
+const BADGE_COLORS: Record<number, string> = {
+  [InfectionControlStatusEnum.PENDING]: "orange",
+  [InfectionControlStatusEnum.REVISED]: "green",
+  [InfectionControlStatusEnum.CLOSED]: "#8c8c8c",
+};
+
 /**
- * Where the patient stands in the infection control, on the screening: a
- * chip with the status that opens the last review, the reasons that keep the
- * patient pending and the way to the infection control page. Render it only
- * in a schema with INFECTION_CONTROL
+ * Where the patient stands in the infection control, in the screening header:
+ * the CCIH button, with a badge in the color of the status, opens the last
+ * review, the reasons that keep the patient pending and the way to the
+ * infection control page. Render it only in a schema with INFECTION_CONTROL
  */
 export function ScreeningStatus({ admissionNumber }: ScreeningStatusProps) {
   const { t } = useTranslation();
@@ -59,64 +65,83 @@ export function ScreeningStatus({ admissionNumber }: ScreeningStatusProps) {
     }
   }, [admissionNumber]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (status === "idle" || !data?.enabled) {
-    if (status === "loading") {
-      return (
-        <StatusButton as="span" data-testid="infection-control-status">
-          <Tag>
-            <Spin size="small" />
-          </Tag>
-        </StatusButton>
-      );
-    }
+  const label = t("infectionControl.screeningStatus.button");
 
-    if (status === "failed") {
-      // the screening goes on without it; a click tries again
-      return (
-        <Tooltip title={t("infectionControl.screeningStatus.loadError")}>
-          <StatusButton
-            type="button"
+  if (status === "loading") {
+    return (
+      <StatusBadge>
+        <HeaderButton
+          type="primary"
+          ghost
+          loading
+          data-testid="infection-control-status"
+          data-status="loading"
+        >
+          {label}
+        </HeaderButton>
+      </StatusBadge>
+    );
+  }
+
+  if (status === "failed") {
+    // the screening goes on without it; a click tries again
+    return (
+      <Tooltip title={t("infectionControl.screeningStatus.loadError")}>
+        <StatusBadge>
+          <HeaderButton
+            type="primary"
+            ghost
+            icon={<WarningOutlined />}
             data-testid="infection-control-status"
+            data-status="failed"
             onClick={load}
           >
-            <Tag icon={<WarningOutlined />}>
-              {t("infectionControl.screeningStatus.short")}
-            </Tag>
-          </StatusButton>
-        </Tooltip>
-      );
-    }
+            {label}
+          </HeaderButton>
+        </StatusBadge>
+      </Tooltip>
+    );
+  }
 
+  if (!data?.enabled) {
     return null;
   }
+
+  const currentStatus = data.followed ? data.status : null;
+  const statusLabel =
+    currentStatus != null
+      ? t(`infectionControl.followUp.status.${currentStatus}`)
+      : t("infectionControl.followUp.notFollowed");
+  const badgeColor = currentStatus != null ? BADGE_COLORS[currentStatus] : null;
 
   return (
     <>
       <Tooltip
         title={t("infectionControl.screeningStatus.hint", {
-          status:
-            data.status != null
-              ? t(`infectionControl.followUp.status.${data.status}`)
-              : t("infectionControl.followUp.notFollowed"),
+          status: statusLabel,
         })}
       >
-        <StatusButton
-          type="button"
-          className="gtm-bt-infection-control-status"
-          data-testid="infection-control-status"
-          data-kb="prescription.infectionControlStatus"
-          onClick={() => {
-            trackPrescriptionAction(
-              TrackedPrescriptionAction.OPEN_INFECTION_CONTROL_STATUS,
-            );
-            setOpen(true);
-          }}
-        >
-          <InfectionControlStatusTag
-            status={data.followed ? data.status : null}
-            icon={<CustomIcon component={IconBacteria} />}
-          />
-        </StatusButton>
+        <StatusBadge>
+          <Badge dot={!!badgeColor} color={badgeColor ?? undefined}>
+            <HeaderButton
+              type="primary"
+              ghost
+              className="gtm-bt-infection-control-status"
+              data-testid="infection-control-status"
+              data-status={currentStatus ?? "not-followed"}
+              data-kb="prescription.infectionControlStatus"
+              aria-label={`${label}: ${statusLabel}`}
+              onClick={() => {
+                trackPrescriptionAction(
+                  TrackedPrescriptionAction.OPEN_INFECTION_CONTROL_STATUS,
+                );
+                setOpen(true);
+              }}
+            >
+              {label}
+            </HeaderButton>
+          </Badge>
+        </StatusBadge>
       </Tooltip>
 
       <DefaultModal

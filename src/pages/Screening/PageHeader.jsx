@@ -35,6 +35,7 @@ import FormClinicalAlert from "containers/Forms/ClinicalAlert";
 import { getErrorMessageFromException } from "utils/errorHandler";
 import pageTimer from "utils/pageTimer";
 import FeatureService from "services/features";
+import Feature from "models/Feature";
 import PermissionService from "src/services/PermissionService";
 import Permission from "src/models/Permission";
 import {
@@ -46,6 +47,7 @@ import {
   TrackedPrescriptionAction,
 } from "src/utils/tracker";
 import PatientNameCache from "src/components/PatientName/PatientNameCache";
+import { ScreeningStatus as InfectionControlScreeningStatus } from "features/infectionControl/ScreeningStatus/ScreeningStatus";
 
 import { ScreeningHeader } from "components/Screening/index.style";
 
@@ -423,6 +425,12 @@ export default function PageHeader({
                 </Tooltip>
               </>
             )}
+            {featureService.hasFeature(Feature.INFECTION_CONTROL) &&
+              !!prescription.content.admissionNumber && (
+                <InfectionControlScreeningStatus
+                  admissionNumber={prescription.content.admissionNumber}
+                />
+              )}
             {featureService.hasPatientRevision() &&
               prescription.content.agg && (
                 <Popover
@@ -515,18 +523,19 @@ export default function PageHeader({
                 </Button>
               )}
 
-            {hasPrimaryCare && PermissionService().has(Permission.WRITE_NAV) && (
-              <Button
-                type="primary"
-                className="gtm-bt-care-plan"
-                icon={<MedicineBoxOutlined />}
-                ghost
-                onClick={() => dispatch(setCarePlanOpen(true))}
-                style={{ marginRight: "5px" }}
-              >
-                {t("carePlan.btnOpen")}
-              </Button>
-            )}
+            {hasPrimaryCare &&
+              PermissionService().has(Permission.WRITE_NAV) && (
+                <Button
+                  type="primary"
+                  className="gtm-bt-care-plan"
+                  icon={<MedicineBoxOutlined />}
+                  ghost
+                  onClick={() => dispatch(setCarePlanOpen(true))}
+                  style={{ marginRight: "5px" }}
+                >
+                  {t("carePlan.btnOpen")}
+                </Button>
+              )}
 
             <SchemaParamsButton />
 
