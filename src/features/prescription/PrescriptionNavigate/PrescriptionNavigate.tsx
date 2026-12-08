@@ -61,10 +61,9 @@ export function PrescriptionNavigate({
         navigateResponse.payload?.code === "errors.patientAlreadyInNavigation"
       ) {
         DefaultModal.confirm({
-          title: "Paciente já navegado",
-          content:
-            "Este paciente já foi copiado para a navegação anteriormente. Deseja navegar o paciente novamente?",
-          okText: "Navegar mesmo assim",
+          title: t("patientCard.navigateAgainTitle"),
+          content: t("patientCard.navigateAgainContent"),
+          okText: t("patientCard.navigateAgainOk"),
           cancelText: t("actions.cancel"),
           onOk: () => navigate(params, true),
         });
