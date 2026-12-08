@@ -165,7 +165,7 @@ export function SwitchSchema() {
       } else {
         if (response.payload.data) {
           resetReduxState(dispatch);
-          setUser(response.payload.data, true, dispatch);
+          setUser(response.payload.data, dispatch);
 
           navigate("/");
         }

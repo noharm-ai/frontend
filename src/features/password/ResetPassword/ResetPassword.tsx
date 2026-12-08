@@ -1,5 +1,5 @@
 import "styled-components";
-import React, { useState } from "react";
+import { useState } from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import { useTranslation } from "react-i18next";
@@ -10,8 +10,14 @@ import notification from "components/notification";
 import Button from "components/Button";
 import { Input } from "components/Inputs";
 import appInfo from "utils/appInfo";
-import { passwordValidation } from "utils";
-import { Brand, LoginContainer, FieldError } from "../Login/Login.style";
+import { passwordValidation } from "utils/index";
+import {
+  Brand,
+  LoginContainer,
+  FieldError,
+} from "components/Login/Login.style";
+import { useAppDispatch, useAppSelector } from "store/index";
+import { resetPassword } from "../PasswordSlice";
 
 const validationSchema = Yup.object().shape({
   newpassword: Yup.string()
@@ -22,13 +28,16 @@ const validationSchema = Yup.object().shape({
     .oneOf([Yup.ref("newpassword")], "Senhas não conferem"),
 });
 
-export default function Password({ resetPassword, status }) {
+export function ResetPassword() {
   const params = useParams();
   const { t } = useTranslation();
+  const dispatch = useAppDispatch();
   const [passwordChanged, setPasswordChanged] = useState(false);
-  const { isSaving } = status;
+  const isSaving = useAppSelector(
+    (state) => state.password.resetPassword.isSaving,
+  );
   const initialValues = {
-    token: params.token,
+    token: params.token ?? "",
     newpassword: "",
     confirmPassword: "",
   };
@@ -37,21 +46,27 @@ export default function Password({ resetPassword, status }) {
     useFormik({
       initialValues,
       validationSchema,
-      onSubmit: (values) => {
-        resetPassword(values.token, values.newpassword)
-          .then(() => {
-            notification.success({
-              message: "Uhu! Senha alterada com sucesso! :)",
-            });
-            setPasswordChanged(true);
-          })
-          .catch((err) => {
-            console.error(err);
-            notification.error({
-              message: t("error.title"),
-              description: err?.message || t("error.description"),
-            });
+      onSubmit: async (values) => {
+        const action = await dispatch(
+          resetPassword({ token: values.token, password: values.newpassword }),
+        );
+
+        if (resetPassword.rejected.match(action)) {
+          const err = action.payload;
+          console.error(err);
+          notification.error({
+            message: t("error.title"),
+            description:
+              (typeof err === "object" && err?.message) ||
+              t("error.description"),
           });
+          return;
+        }
+
+        notification.success({
+          message: "Uhu! Senha alterada com sucesso! :)",
+        });
+        setPasswordChanged(true);
       },
     });
 
@@ -99,7 +114,7 @@ export default function Password({ resetPassword, status }) {
                 className="gtm-btn-login"
                 htmlType="submit"
                 block
-                onClick={handleSubmit}
+                onClick={() => handleSubmit()}
                 loading={isSaving}
                 disabled={isSaving}
               >

@@ -6,7 +6,7 @@ import { Textarea } from "components/Inputs";
 import Button from "components/Button";
 import notification from "components/notification";
 import { useAppDispatch, useAppSelector } from "store/index";
-import { Creators as UserCreators } from "store/ducks/user";
+import { setAccountField } from "features/user/UserSlice";
 import { SIGNATURE_MEMORY_TYPE } from "utils/memory";
 
 import { saveSignature, resetSignatureSave } from "../UserProfileSlice";
@@ -29,7 +29,7 @@ export function Signature() {
 
   useEffect(() => {
     if (saveStatus === "succeeded") {
-      dispatch(UserCreators.userSetAccountField({ signature }));
+      dispatch(setAccountField({ signature }));
       notification.success({
         message: "Uhu! Assinatura salva com sucesso! :)",
       });

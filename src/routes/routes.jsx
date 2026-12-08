@@ -15,7 +15,7 @@ import DrugDashboard from "pages/DrugDashboard";
 import Reports from "pages/Reports";
 import InterventionList from "pages/InterventionList";
 import UserProfilePage from "pages/UserProfile/UserProfilePage";
-import Password from "pages/Password";
+import { PasswordPage } from "pages/Password/PasswordPage";
 import Conciliation from "pages/Conciliation";
 import UserAdmin from "pages/UserAdmin";
 import { OutpatientPrioritizationPage } from "pages/OutpatientPrioritization/OutpatientPrioritizationPage";
@@ -86,7 +86,7 @@ const routes = [
   {
     exact: true,
     path: "/reset/:token",
-    element: <WithAuth component={Password} isLogoutPage={true} />,
+    element: <WithAuth component={PasswordPage} isLogoutPage={true} />,
   },
   {
     exact: true,

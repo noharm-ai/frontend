@@ -6,7 +6,7 @@ import { ThunderboltOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 
 import { useAppDispatch, useAppSelector } from "src/store";
-import { Creators as UserCreators } from "store/ducks/user";
+import { setAccountField } from "features/user/UserSlice";
 import { articlePath } from "features/knowledgeBase/articleContent";
 import { usePreparedArticle } from "features/knowledgeBase/usePreparedArticle";
 import { ArticleBody } from "features/knowledgeBase/KnowledgeBaseArticle/KnowledgeBaseArticle.style";
@@ -79,7 +79,7 @@ export function NewsPage() {
   // the news have been seen: the menu badge goes away until the next login
   useEffect(() => {
     if (recentNews) {
-      dispatch(UserCreators.userSetAccountField({ recentNews: 0 }));
+      dispatch(setAccountField({ recentNews: 0 }));
     }
   }, [dispatch, recentNews]);
 

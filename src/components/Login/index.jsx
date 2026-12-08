@@ -17,7 +17,7 @@ import Spin from "components/Spin";
 import notification from "components/notification";
 import { generateRandomString, getCodeChallenge } from "utils/auth";
 
-import ForgotPassword from "containers/Login/ForgotPassword";
+import { ForgotPassword } from "features/password/ForgotPassword/ForgotPassword";
 import api from "services/api";
 import { getStorageItem, setStorageItem } from "utils/storage";
 import {

@@ -41,11 +41,6 @@ interface IMemoryTextProps {
   variableGroups?: IMemoryTextVariableGroup[] | null;
 }
 
-// the user duck is still untyped JS
-interface IUserState {
-  account: { userId: number | string };
-}
-
 // until the first fetch starts the texts count as loading
 const NOT_LOADED = {
   isFetching: true,
@@ -64,9 +59,7 @@ export function MemoryText({
   const dispatch = useAppDispatch();
   const [saveModalOpen, setSaveModalOpen] = useState(false);
   const [configModalOpen, setConfigModalOpen] = useState(false);
-  const userId = useAppSelector(
-    (state) => (state.user as unknown as IUserState).account.userId,
-  );
+  const userId = useAppSelector((state) => state.user.account.userId);
   const { isFetching, list } =
     (useAppSelector((state) => state.memoryText.stores[storeId]) as
       | typeof NOT_LOADED
