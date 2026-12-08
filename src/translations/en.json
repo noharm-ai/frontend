@@ -1191,7 +1191,8 @@
     "not_validated": "Not Validated",
     "tube": "Feeding Tube",
     "no_dosemax": "No Maximum Dose",
-    "no_allergy_alert": "No Allergy Alert"
+    "no_allergy_alert": "No Allergy Alert",
+    "no_unitconversion": "No Unit Conversion"
   },
 
   "protocolType": {
