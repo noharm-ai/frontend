@@ -1199,7 +1199,8 @@
     "not_validated": "Sem validação",
     "tube": "Sonda",
     "no_dosemax": "Sem dose máxima",
-    "no_allergy_alert": "Sem alerta de alergia"
+    "no_allergy_alert": "Sem alerta de alergia",
+    "no_unitconversion": "Sem conversão de unidade"
   },
 
   "protocolType": {

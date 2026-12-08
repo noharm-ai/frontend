@@ -11,6 +11,7 @@ export class SubstanceTagEnum {
   static TUBE = "tube";
   static NO_DOSEMAX = "no_dosemax";
   static NO_ALLERGY_ALERT = "no_allergy_alert";
+  static NO_UNITCONVERSION = "no_unitconversion";
 
   static getSubstanceTags = (t: (key: string) => string) => {
     const enumValues = SubstanceTagEnum as unknown as Record<string, unknown>;
