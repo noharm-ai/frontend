@@ -114,7 +114,8 @@ export function InfectionControlList() {
 
   // the patient page opens in a new tab: back here, the status of the
   // patients shown is asked again (one small request, as the prescription
-  // prioritization does), so the ones reviewed there show as reviewed
+  // prioritization does), so the ones reviewed there show as reviewed. The
+  // thunk spaces the refreshes out and skips them after a session change
   useEffect(() => {
     const refreshStatus = () => {
       dispatch(refreshFollowedAdmissionsStatus());
@@ -143,11 +144,15 @@ export function InfectionControlList() {
     setHiddenColumns(hidden);
   };
 
-  // back to the first page when the list loads again or the search changes;
-  // a status refresh keeps the page
-  const [pagedFor, setPagedFor] = useState({ requestId, search });
-  if (pagedFor.requestId !== requestId || pagedFor.search !== search) {
-    setPagedFor({ requestId, search });
+  // back to the first page when a new list arrives or the search changes; a
+  // status refresh keeps the page
+  const loadedId = status === "succeeded" ? requestId : null;
+  const [pagedFor, setPagedFor] = useState({ loadedId, search });
+  if (
+    (loadedId && pagedFor.loadedId !== loadedId) ||
+    pagedFor.search !== search
+  ) {
+    setPagedFor({ loadedId: loadedId ?? pagedFor.loadedId, search });
     setPage(1);
   }
 

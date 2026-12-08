@@ -4194,8 +4194,8 @@ test.describe("worklist", () => {
     mockApi.override(LIST, {
       json: { status: "success", data: { count: 60, admissions } },
     });
-    // reviewed in the patient's tab meanwhile; the ones not followed anymore
-    // are left out of the answer
+    // reviewed in the patient's tab meanwhile; the others answer nothing here
+    // (the backend answers every followed one, closed included)
     mockApi.override("POST /infection-control/admissions/status", {
       json: {
         status: "success",
@@ -4216,6 +4216,7 @@ test.describe("worklist", () => {
         .filter((r) => r.path === "/infection-control/admissions/status")
         .map((r) => JSON.parse(r.postData!));
 
+    await page.clock.install();
     await page.goto("/controle-infeccao");
     const rows = page.locator(".ant-table-tbody tr.ant-table-row");
     await expect(rows).toHaveCount(50, { timeout: 15000 });
@@ -4248,6 +4249,61 @@ test.describe("worklist", () => {
     ).toHaveText("2");
     // the list is not loaded again
     expect(lists(mockApi).length).toBe(listsBefore);
+
+    // the refreshes count against the rate limit: one every 10 seconds at
+    // most, however often the window gets the focus
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.waitForTimeout(300);
+    expect(statusLists()).toHaveLength(1);
+    await page.clock.fastForward(10000);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect.poll(() => statusLists().length).toBe(2);
+  });
+
+  test("leaves the list alone after a login or a schema switch in another tab", async ({
+    page,
+    mockApi,
+  }) => {
+    mockApi.override(LIST, {
+      json: { status: "success", data: { count: 1, admissions: [admission] } },
+    });
+
+    await page.goto("/controle-infeccao");
+    const row = page.getByRole("row", { name: new RegExp(`${ADMISSION}`) });
+    await expect(row).toContainText("Pendente", { timeout: 15000 });
+
+    // the tokens are shared by the tabs: another one switched schema
+    await page.evaluate(() => {
+      const b64 = (value: object) =>
+        btoa(JSON.stringify(value))
+          .replace(/\+/g, "-")
+          .replace(/\//g, "_")
+          .replace(/=+$/, "");
+      const token = [
+        b64({ alg: "HS256", typ: "JWT" }),
+        b64({
+          sub: "999",
+          schema: "outro_schema",
+          type: "access",
+          exp: Math.floor(Date.now() / 1000) + 3600,
+        }),
+        "e2e-fake-signature",
+      ].join(".");
+
+      localStorage.setItem("ac1", token.substring(0, 10));
+      localStorage.setItem("ac2", token.substring(10));
+    });
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+    // these admission numbers are the old schema's: not sent with the new
+    // session
+    await page.waitForTimeout(500);
+    expect(
+      mockApi.requests.filter(
+        (r) => r.path === "/infection-control/admissions/status",
+      ),
+    ).toHaveLength(0);
+    await expect(row).toContainText("Pendente");
   });
 
   test("keeps the list as it is when the status refresh fails", async ({

@@ -114,6 +114,14 @@ const getStoredToken = (): string | null => {
   return ac1 && ac2 ? ac1 + ac2 : null;
 };
 
+/**
+ * The session (user and schema) of the token stored now; null without one.
+ * Shared by every tab: compare it with the one a screen loaded with to tell
+ * a login or a schema switch made in another tab.
+ */
+export const getStoredSession = (): string | null =>
+  getSession(getStoredToken());
+
 const getSentToken = (config: InternalAxiosRequestConfig): string | null => {
   const header = config.headers.Authorization;
 
