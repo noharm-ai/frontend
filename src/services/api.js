@@ -524,7 +524,11 @@ const updatePassword = (bearerToken, { ...params }) => {
 };
 
 const completeOnboarding = () => {
-  return instance.post(`${endpoints.user}/complete-onboarding`, {}, setHeaders());
+  return instance.post(
+    `${endpoints.user}/complete-onboarding`,
+    {},
+    setHeaders(),
+  );
 };
 
 const resetPassword = (token, password) => {
@@ -908,6 +912,11 @@ api.infectionControl.getAntimicrobialTimeline = (admissionNumber) =>
   });
 api.infectionControl.getAdmission = (admissionNumber) =>
   instance.get(`/infection-control/admission/${admissionNumber}`, {
+    ...setHeaders(),
+  });
+// status and last review of the admission, for the screening
+api.infectionControl.getAdmissionSummary = (admissionNumber) =>
+  instance.get(`/infection-control/admission/${admissionNumber}/summary`, {
     ...setHeaders(),
   });
 api.infectionControl.getRecentCultures = (admissionNumber) =>

@@ -193,6 +193,7 @@ export enum TrackedPrescriptionAction {
   CLICK_DRUG_UNIT_CONVERSION = "abrir-conversao-unidade",
   NAVIGATE_PATIENT = "navegar-paciente",
   OPEN_INFECTION_CONTROL = "abrir-controle-infeccao",
+  OPEN_INFECTION_CONTROL_STATUS = "abrir-status-controle-infeccao",
 }
 
 export enum TrackedInterventionAction {

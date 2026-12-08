@@ -101,6 +101,11 @@ export function defaultHandlers(): Record<string, Handler> {
     "GET /infection-control/admission/:admissionNumber": {
       json: { status: "success", data: { enabled: false, admissionNumber: 0 } },
     },
+    // the status and last review the screening shows: off unless a test
+    // turns it on
+    "GET /infection-control/admission/:admissionNumber/summary": {
+      json: { status: "success", data: { enabled: false, admissionNumber: 0 } },
+    },
     // the recent cultures, loaded apart from the timeline: none by default
     "GET /infection-control/admission/:admissionNumber/cultures": {
       json: {

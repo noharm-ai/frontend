@@ -50,6 +50,8 @@ import { IconBacteria } from "components/Icon/svgs/IconBacteria";
 import PatientNameCache from "components/PatientName/PatientNameCache";
 import { usePatientName } from "hooks/usePatientName";
 import { PrescriptionNavigate } from "features/prescription/PrescriptionNavigate/PrescriptionNavigate";
+import { ScreeningStatus as InfectionControlScreeningStatus } from "features/infectionControl/ScreeningStatus/ScreeningStatus";
+import { openInfectionControlPage } from "features/infectionControl/openInfectionControlPage";
 
 import PatientTab from "./PatientTab";
 import AdmissionTab from "./AdmissionData";
@@ -230,12 +232,6 @@ export default function PatientCard({
     window.open(`/sumario-alta/${prescription.admissionNumber}`);
   };
 
-  const openInfectionControl = () => {
-    trackPrescriptionAction(TrackedPrescriptionAction.OPEN_INFECTION_CONTROL);
-
-    window.open(`/controle-infeccao/${prescription.admissionNumber}`);
-  };
-
   const openPep = (idPrescription) => {
     trackPrescriptionAction(TrackedPrescriptionAction.OPEN_PEP);
 
@@ -302,7 +298,7 @@ export default function PatientCard({
         break;
 
       case "infectionControl":
-        openInfectionControl();
+        openInfectionControlPage(prescription.admissionNumber);
         break;
 
       case "navigatePatient":
@@ -569,6 +565,11 @@ export default function PatientCard({
           {dischargeMessage(dischargeFormated, dischargeReason)}
         </div>
         <div className="patient-header-action">
+          {featureService.hasFeature(Feature.INFECTION_CONTROL) && (
+            <InfectionControlScreeningStatus
+              admissionNumber={prescription.admissionNumber}
+            />
+          )}
           {prevIntervention && (
             <Tooltip title="Possui intervenção anterior (consulte a aba Intervenções)">
               <WarningOutlined

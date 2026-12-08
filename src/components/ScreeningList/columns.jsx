@@ -13,6 +13,9 @@ import Tooltip from "components/Tooltip";
 import Table from "components/Table";
 import Tag from "components/Tag";
 import PatientNameCache from "components/PatientName/PatientNameCache";
+import { FeatureService } from "services/FeatureService";
+import Feature from "models/Feature";
+import { InfectionControlStatusTag } from "features/infectionControl/InfectionControlStatusTag/InfectionControlStatusTag";
 import * as patientCache from "utils/patientCache";
 
 const setDataIndex = (list) =>
@@ -575,6 +578,28 @@ const columns = (sortedInfo, filteredInfo, t, bag) => {
         }
       },
     },
+    // the backend sends the status (null when not followed) only in the
+    // patient prioritization of a schema with INFECTION_CONTROL
+    ...(bag.prioritizationType === "patient" &&
+    FeatureService.has(Feature.INFECTION_CONTROL)
+      ? [
+          {
+            title: t("infectionControl.screeningStatus.column"),
+            key: "infectionControlStatus",
+            width: 0,
+            align: "center",
+            render: (text, prescription) =>
+              prescription.infectionControlStatus === undefined ? (
+                "-"
+              ) : (
+                <InfectionControlStatusTag
+                  status={prescription.infectionControlStatus}
+                  style={{ marginRight: 0 }}
+                />
+              ),
+          },
+        ]
+      : []),
     {
       title: () => {
         if (bag.selectedRowsActive) {

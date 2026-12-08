@@ -1962,6 +1962,15 @@
     }
   },
   "infectionControl": {
+    "screeningStatus": {
+      "short": "Controle de infecção",
+      "hint": "Controle de infecção: {{status}}. Clique para ver a última revisão.",
+      "title": "Controle de Infecção",
+      "openPage": "Abrir controle de infecção",
+      "close": "Fechar",
+      "loadError": "Não foi possível carregar o controle de infecção. Clique para tentar novamente.",
+      "column": "Controle de infecção"
+    },
     "alerts": {
       "title": "Alertas da triagem",
       "show": "Mostrar",

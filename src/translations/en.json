@@ -1952,6 +1952,15 @@
     }
   },
   "infectionControl": {
+    "screeningStatus": {
+      "short": "Infection control",
+      "hint": "Infection control: {{status}}. Click to see the last review.",
+      "title": "Infection Control",
+      "openPage": "Open infection control",
+      "close": "Close",
+      "loadError": "Could not load the infection control. Click to try again.",
+      "column": "Infection control"
+    },
     "alerts": {
       "title": "Screening alerts",
       "show": "Show",
