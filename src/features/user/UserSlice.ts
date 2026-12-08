@@ -82,8 +82,9 @@ export const { logout, setLoginStart, setCurrentUser, setAccountField } =
 
 /**
  * The legacy duck also persisted `keepMeLogged` and `isLogged`, which nothing
- * reads. Drop them from the `persist:user` entry so they are not merged back
- * into the state on rehydration.
+ * reads (and blacklisted `save`, dropped too in case an entry kept it). Drop
+ * them from the `persist:user` entry so they are not merged back into the
+ * state on rehydration.
  */
 const migrations: MigrationManifest = {
   0: (persisted) =>
