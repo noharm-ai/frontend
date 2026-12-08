@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Dropdown, Empty, Spin, Tag } from "antd";
+import { Button, Dropdown, Empty, Spin } from "antd";
 import type { MenuProps } from "antd";
 import {
+  CloseOutlined,
   DownOutlined,
   PlusOutlined,
-  EditOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
 
@@ -23,10 +23,8 @@ import {
   reset as resetOutcome,
   setSelectedIntervention,
 } from "features/intervention/InterventionOutcome/InterventionOutcomeSlice";
-import InterventionStatus from "models/InterventionStatus";
 import Permission from "models/Permission";
 import PermissionService from "services/PermissionService";
-import { formatDateTime } from "utils/date";
 import {
   trackInfectionControlAction,
   TrackedInfectionControlAction,
@@ -39,7 +37,18 @@ import {
   IInterventionDrugTarget,
   IInterventionTargets,
 } from "../InfectionControlSlice";
-import { OUTCOMES } from "../interventions";
+import {
+  countByFilter,
+  groupInterventions,
+  INTERVENTION_FILTERS,
+  InterventionFilter,
+  matchesFilter,
+} from "../interventions";
+import { InterventionCard } from "./InterventionCard/InterventionCard";
+import {
+  InterventionRow,
+  OutcomeAction,
+} from "./InterventionRow/InterventionRow";
 import { InterventionsBody } from "./InterventionsModal.style";
 
 interface InterventionsModalProps {
@@ -178,21 +187,24 @@ export function InterventionsModal({
     if (open) load();
   }, [open, admissionNumber]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the outcome form: on a pending one; on a closed one, to change its
+  // outcome (read again for its edit), to view it or to undo it
   const openOutcome = (
     intervention: IInfectionControlIntervention,
+    action: OutcomeAction,
     outcome: string,
-    view = false,
   ) => {
     trackInfectionControlAction(
       TrackedInfectionControlAction.OPEN_INTERVENTION_OUTCOME,
-      { outcome: view ? "view" : outcome },
+      { outcome: action === "view" ? "view" : outcome },
     );
     dispatch(
       setSelectedIntervention({
         open: true,
         idIntervention: intervention.idIntervention,
         outcome,
-        view,
+        view: action === "view",
+        ...(action === "change" ? { editAlert: true } : {}),
       }),
     );
   };
@@ -235,65 +247,24 @@ export function InterventionsModal({
   };
   const hasTarget = targets.drugs.length > 0 || !!targets.patient;
 
-  const outcomeAction = (intervention: IInfectionControlIntervention) => {
-    if (intervention.status === "s") {
-      if (!canSetOutcome) return null;
+  const [filter, setFilter] = useState<InterventionFilter>("all");
+  const counts = useMemo(() => countByFilter(list), [list]);
+  const groups = useMemo(() => groupInterventions(list), [list]);
 
-      const menu: MenuProps = {
-        items: OUTCOMES.map((outcome) => ({
-          key: outcome,
-          label: t(`interventionStatus.${outcome}`),
-        })),
-        onClick: ({ key }) => openOutcome(intervention, key),
-      };
+  // each opening starts on all of them (set while rendering, as React
+  // advises for state that follows a prop)
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setFilter("all");
+  }
 
-      return (
-        <Dropdown trigger={["click"]} menu={menu}>
-          <Button
-            size="small"
-            data-testid="intervention-outcome"
-            icon={<DownOutlined />}
-            iconPlacement="end"
-          >
-            {t("infectionControl.interventions.outcome")}
-          </Button>
-        </Dropdown>
-      );
-    }
-
-    if (!canViewOutcome) return null;
-
-    const menu: MenuProps = {
-      items: [
-        {
-          key: "view",
-          label: t("infectionControl.interventions.viewOutcome"),
-        },
-        ...(canSetOutcome
-          ? [
-              {
-                key: "undo",
-                danger: true,
-                label: t("infectionControl.interventions.undoOutcome"),
-              },
-            ]
-          : []),
-      ],
-      onClick: ({ key }) => openOutcome(intervention, "s", key === "view"),
-    };
-
-    return (
-      <Dropdown trigger={["click"]} menu={menu}>
-        <Button
-          size="small"
-          data-testid="intervention-outcome"
-          icon={<DownOutlined />}
-          iconPlacement="end"
-        >
-          {t("infectionControl.interventions.outcome")}
-        </Button>
-      </Dropdown>
+  const changeFilter = (next: InterventionFilter) => {
+    trackInfectionControlAction(
+      TrackedInfectionControlAction.FILTER_INTERVENTIONS,
+      { filter: next },
     );
+    setFilter(next);
   };
 
   const body = () => {
@@ -330,77 +301,60 @@ export function InterventionsModal({
       );
     }
 
-    return (
-      <ul className="interventions-list">
-        {list.map((intervention) => {
-          const statusTag = InterventionStatus.translate(
-            intervention.status,
-            t,
-          );
+    const visible = groups
+      .map((group) => ({
+        group,
+        interventions: group.interventions.filter((intervention) =>
+          matchesFilter(intervention, filter),
+        ),
+      }))
+      .filter(({ interventions }) => interventions.length > 0);
 
-          return (
-            <li key={intervention.idIntervention} data-testid="ic-intervention">
-              <div className="intervention-main">
-                <div className="intervention-target">
-                  {intervention.id === "0"
-                    ? t("infectionControl.interventions.patient")
-                    : intervention.drugName}
-                  {intervention.idInfectionControlEvaluation && (
-                    <Tag className="intervention-origin">
-                      {t("infectionControl.interventions.fromReview")}
-                    </Tag>
-                  )}
-                </div>
-                <div className="intervention-reasons">
-                  {intervention.reasonDescription}
-                </div>
-                {intervention.interactionsDescription && (
-                  <div className="intervention-substitute">
-                    {t("infectionControl.interventions.substitute", {
-                      drugs: intervention.interactionsDescription,
-                    })}
-                  </div>
-                )}
-                {intervention.observation && (
-                  <div className="intervention-notes">
-                    {intervention.observation}
-                  </div>
-                )}
-                <div className="intervention-meta">
-                  {formatDateTime(intervention.date)}
-                  {intervention.user && ` · ${intervention.user}`}
-                </div>
-              </div>
-              <div className="intervention-side">
-                <Tag
-                  color={statusTag.color ?? undefined}
-                  data-testid="intervention-status"
-                >
-                  {statusTag.label}
-                </Tag>
-                <div className="intervention-actions">
-                  {canRegister && intervention.status === "s" && (
-                    <Button
-                      size="small"
-                      icon={<EditOutlined />}
-                      data-testid="intervention-edit"
-                      onClick={() =>
-                        openForm(
-                          interventionItem(intervention),
-                          !!intervention.idInfectionControlEvaluation,
-                        )
-                      }
-                    >
-                      {t("infectionControl.interventions.edit")}
-                    </Button>
-                  )}
-                  {outcomeAction(intervention)}
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+    if (visible.length === 0) {
+      return (
+        <div
+          className="interventions-state"
+          data-testid="ic-interventions-empty-filter"
+        >
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={t("infectionControl.interventions.emptyFilter")}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div className="interventions-cards">
+        {visible.map(({ group, interventions }) => (
+          <InterventionCard
+            key={group.key}
+            patient={group.patient}
+            drugName={group.drugName}
+            total={group.interventions.length}
+            pending={group.pending}
+          >
+            {interventions.map((intervention) => (
+              <InterventionRow
+                key={intervention.idIntervention}
+                intervention={intervention}
+                canEdit={canRegister}
+                canSetOutcome={canSetOutcome}
+                canViewOutcome={canViewOutcome}
+                onEdit={() =>
+                  openForm(
+                    interventionItem(intervention),
+                    !!intervention.idInfectionControlEvaluation,
+                  )
+                }
+                onOutcome={(action, outcome) =>
+                  openOutcome(intervention, action, outcome)
+                }
+              />
+            ))}
+          </InterventionCard>
+        ))}
+      </div>
     );
   };
 
@@ -408,11 +362,29 @@ export function InterventionsModal({
     <>
       <DefaultModal
         open={open}
-        width={760}
+        width={880}
         centered
         destroyOnHidden
         onCancel={onClose}
         footer={null}
+        closable={false}
+        // the whole height of the screen; only the cards scroll
+        styles={{
+          container: {
+            padding: 0,
+            overflow: "hidden",
+            height: "calc(100dvh - 48px)",
+            display: "flex",
+            flexDirection: "column",
+          },
+          body: {
+            padding: 0,
+            flex: 1,
+            minHeight: 0,
+            display: "flex",
+            flexDirection: "column",
+          },
+        }}
       >
         <InterventionsBody
           data-kb="infectionControl.interventions"
@@ -422,36 +394,80 @@ export function InterventionsModal({
             <h2 className="section-title">
               {t("infectionControl.interventions.title")}
               {status === "succeeded" && list.length > 0 && (
-                <span className="interventions-count">{list.length}</span>
+                <span
+                  className="interventions-count"
+                  data-testid="ic-interventions-count"
+                >
+                  {list.length}
+                </span>
               )}
               <KnowledgeBaseIcon
                 anchor="infectionControl.interventions.articles"
                 label="Intervenções do controle de infecção"
               />
             </h2>
-            {canRegister && (
-              <Dropdown
-                trigger={["click"]}
-                menu={registerMenu}
-                disabled={status !== "succeeded" || !hasTarget}
-              >
-                <Button
-                  icon={<PlusOutlined />}
-                  data-kb="infectionControl.interventions.register"
-                  data-testid="intervention-register"
+            <div className="interventions-actions">
+              {canRegister && (
+                <Dropdown
+                  trigger={["click"]}
+                  menu={registerMenu}
                   disabled={status !== "succeeded" || !hasTarget}
-                  title={
-                    status === "succeeded" && !hasTarget
-                      ? t("infectionControl.interventions.noTarget")
-                      : undefined
-                  }
                 >
-                  {t("infectionControl.interventions.register")}
-                  <DownOutlined />
-                </Button>
-              </Dropdown>
-            )}
+                  <Button
+                    type="primary"
+                    className="register-button"
+                    icon={<PlusOutlined />}
+                    data-kb="infectionControl.interventions.register"
+                    data-testid="intervention-register"
+                    disabled={status !== "succeeded" || !hasTarget}
+                    title={
+                      status === "succeeded" && !hasTarget
+                        ? t("infectionControl.interventions.noTarget")
+                        : undefined
+                    }
+                  >
+                    {t("infectionControl.interventions.register")}
+                    <DownOutlined />
+                  </Button>
+                </Dropdown>
+              )}
+              <Button
+                type="text"
+                icon={<CloseOutlined />}
+                aria-label={t("infectionControl.interventions.close")}
+                data-testid="ic-interventions-close"
+                onClick={onClose}
+              />
+            </div>
           </header>
+          {status === "succeeded" && list.length > 0 && (
+            <div
+              className="interventions-filters"
+              data-kb="infectionControl.interventions.filter"
+              role="group"
+              aria-label={t("infectionControl.interventions.filter")}
+            >
+              {INTERVENTION_FILTERS.map((option) => (
+                <Button
+                  key={option}
+                  size="small"
+                  className={
+                    option === filter
+                      ? "interventions-filter active"
+                      : "interventions-filter"
+                  }
+                  aria-pressed={option === filter}
+                  data-testid={`ic-interventions-filter-${option}`}
+                  onClick={() => changeFilter(option)}
+                >
+                  {t(`infectionControl.interventions.filters.${option}`)}
+                  <span className="interventions-filter-count">
+                    {counts[option]}
+                  </span>
+                </Button>
+              ))}
+            </div>
+          )}
           <div className="interventions-body">{body()}</div>
         </InterventionsBody>
       </DefaultModal>

@@ -1,26 +1,30 @@
 import styled from "styled-components";
 
-const muted = "#898685";
-const border = "#f0f0f0";
+import { get } from "styles/utils";
 
-// the content of the interventions modal: the title and the register action
-// over the list
+// the content of the interventions modal: the title, the register action and
+// the filter over the cards, one per drug
 export const InterventionsBody = styled.div`
+  /* fills the modal: the header and the filter stay, the cards scroll */
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+
   .interventions-header {
     align-items: center;
-    border-bottom: 1px solid ${border};
+    flex: none;
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     justify-content: space-between;
-    /* clear of the modal's close button */
-    padding: 0 32px 12px 0;
+    padding: 20px 16px 12px 24px;
   }
 
   /* the page's section title, as the timeline's */
   .section-title {
     align-items: center;
-    color: #2e3c5a;
+    color: ${get("colors.primary")};
     display: flex;
     font-size: 18px;
     font-weight: 600;
@@ -29,18 +33,69 @@ export const InterventionsBody = styled.div`
   }
 
   .interventions-count {
-    background: ${border};
+    background: var(--ant-color-fill-secondary, #f0f0f0);
     border-radius: 10px;
-    color: #595959;
+    color: ${get("colors.primary")};
     font-size: 12px;
-    font-weight: 500;
+    font-weight: 600;
     padding: 0 8px;
   }
 
-  /* long lists scroll within the modal */
+  .interventions-actions {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+  }
+
+  /* teal with white text */
+  && .register-button:not(:disabled),
+  && .register-button:not(:disabled):hover {
+    background: ${get("colors.accentSecondary")};
+    border-color: ${get("colors.accentSecondary")};
+    box-shadow: none;
+    color: ${get("colors.commonLighter")};
+    font-weight: 600;
+  }
+
+  && .register-button:not(:disabled):hover {
+    filter: brightness(0.95);
+  }
+
+  .interventions-filters {
+    flex: none;
+    border-bottom: 1px solid ${get("colors.detail")};
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0 24px 12px;
+  }
+
+  .interventions-filter-count {
+    font-weight: 600;
+    margin-left: 6px;
+  }
+
+  && .interventions-filter.active,
+  && .interventions-filter.active:hover {
+    background: ${get("colors.accentSecondary")};
+    border-color: ${get("colors.accentSecondary")};
+    color: ${get("colors.commonLighter")};
+    font-weight: 600;
+  }
+
+  /* only the cards scroll, within the modal */
   .interventions-body {
-    max-height: 60vh;
+    background: var(--ant-color-bg-layout, #f5f5f5);
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    padding: 16px 24px;
+  }
+
+  .interventions-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
   }
 
   .interventions-state {
@@ -48,90 +103,21 @@ export const InterventionsBody = styled.div`
     text-align: center;
   }
 
-  .interventions-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-
-    > li {
-      border-bottom: 1px solid ${border};
-      display: flex;
-      gap: 16px;
-      justify-content: space-between;
-      padding: 12px 0;
-
-      &:last-child {
-        border-bottom: 0;
-      }
-    }
-  }
-
-  .intervention-main {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .intervention-target {
-    align-items: center;
-    color: #2e3c5a;
-    display: flex;
-    font-weight: 600;
-    gap: 8px;
-  }
-
-  .intervention-origin {
-    font-weight: 400;
-    margin: 0;
-  }
-
-  .intervention-reasons {
-    margin-top: 2px;
-  }
-
-  .intervention-substitute {
-    color: #595959;
-    font-size: 13px;
-  }
-
-  .intervention-notes {
-    color: #595959;
-    font-size: 13px;
-    margin-top: 4px;
-    white-space: pre-wrap;
-  }
-
-  .intervention-meta {
-    color: ${muted};
-    font-size: 12px;
-    margin-top: 4px;
-  }
-
-  .intervention-side {
-    align-items: flex-end;
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    gap: 8px;
-
-    .ant-tag {
-      margin: 0;
-    }
-  }
-
-  .intervention-actions {
-    display: flex;
-    gap: 6px;
+  /* a visible focus on every action */
+  && .ant-btn:focus-visible {
+    outline: 2px solid ${get("colors.primary")};
+    outline-offset: 2px;
   }
 
   @media (max-width: 576px) {
-    .interventions-list > li {
-      flex-direction: column;
-      gap: 8px;
+    .interventions-header {
+      padding-left: 16px;
     }
 
-    .intervention-side {
-      align-items: center;
-      flex-direction: row;
+    .interventions-filters,
+    .interventions-body {
+      padding-left: 12px;
+      padding-right: 12px;
     }
   }
 `;

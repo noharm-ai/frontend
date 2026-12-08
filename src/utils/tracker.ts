@@ -288,4 +288,5 @@ export enum TrackedInfectionControlAction {
   OPEN_INTERVENTIONS = "abrir-intervencoes",
   OPEN_INTERVENTION_FORM = "abrir-registro-intervencao",
   OPEN_INTERVENTION_OUTCOME = "abrir-desfecho-intervencao",
+  FILTER_INTERVENTIONS = "filtrar-intervencoes",
 }

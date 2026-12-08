@@ -2031,12 +2031,36 @@
       "loadError": "Não foi possível carregar as intervenções",
       "patient": "Paciente",
       "fromReview": "Revisão",
-      "substitute": "Substituir por {{drugs}}",
+      "substitute": "Substituir por",
       "outcome": "Desfecho",
       "viewOutcome": "Ver desfecho",
       "undoOutcome": "Desfazer desfecho",
       "noTarget": "Atendimento sem prescrição para registrar uma intervenção",
-      "edit": "Editar"
+      "edit": "Editar",
+      "close": "Fechar",
+      "filter": "Filtrar intervenções",
+      "filters": {
+        "all": "Todas",
+        "pending": "Pendentes",
+        "accepted": "Aceitas",
+        "notAccepted": "Não aceitas"
+      },
+      "emptyFilter": "Nenhuma intervenção neste filtro.",
+      "drug": "Medicamento",
+      "onPatient": "Intervenções no paciente",
+      "count_one": "{{count}} intervenção",
+      "count_other": "{{count}} intervenções",
+      "waiting_one": "{{count}} aguardando",
+      "waiting_other": "{{count}} aguardando",
+      "pending": "Aguardando desfecho",
+      "outcomeLabel": "Desfecho:",
+      "changeOutcome": "Alterar desfecho",
+      "outcomes": {
+        "a": "Aceita",
+        "n": "Não aceita",
+        "j": "Não aceita com justificativa",
+        "x": "Não se aplica"
+      }
     },
     "cultures": {
       "title": "Culturas",

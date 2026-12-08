@@ -236,14 +236,24 @@ const mockPage = (mockApi: MockApi, interventions: unknown[] = []) => {
   });
 };
 
-const mockOutcomeData = (mockApi: MockApi) =>
+/**
+ * The outcome form's read; edits takes the edit param of each one (null when
+ * not sent)
+ */
+const mockOutcomeData = (
+  mockApi: MockApi,
+  header: Record<string, unknown> = {},
+  edits: (string | null)[] = [],
+) =>
   mockApi.override("GET /intervention/outcome-data", (route) => {
+    edits.push(new URL(route.request().url()).searchParams.get("edit"));
     const fixture = loadFixture<{
       data: { idIntervention: number; header: Record<string, unknown> };
     }>("interventions/outcome-data-null.json");
     fixture.data.idIntervention = Number(PENDING.idIntervention);
     fixture.data.header.infectionControl = true;
     fixture.data.header.locked = false;
+    Object.assign(fixture.data.header, header);
     return route.fulfill({ status: 200, json: fixture });
   });
 
@@ -328,11 +338,16 @@ test.describe("with WRITE_INFECTION_CONTROL", () => {
     const items = area(page).getByTestId("ic-intervention");
     await expect(items).toHaveCount(3, { timeout: 15000 });
 
-    await expect(items.nth(0)).toContainText("MEROPENEM 1 g SOL INJ");
+    // the drug on its card, the reasons on the row
+    const cardsOf = area(page).getByTestId("ic-intervention-card");
+    await expect(cardsOf.nth(0)).toContainText("MEROPENEM 1 g SOL INJ");
+    await expect(items.nth(0)).toContainText(
+      "Antimicrobiano - Espectro inadequado",
+    );
     await expect(items.nth(0)).toContainText("Descalonar conforme cultura");
     await expect(items.nth(0)).toContainText("Maria Teste");
     await expect(items.nth(0).getByTestId("intervention-status")).toHaveText(
-      "Pendente",
+      "Aguardando desfecho",
     );
     await expect(items.nth(0)).not.toContainText("Revisão");
 
@@ -343,7 +358,7 @@ test.describe("with WRITE_INFECTION_CONTROL", () => {
     );
 
     // on the patient, with a substitute
-    await expect(items.nth(2)).toContainText("Paciente");
+    await expect(cardsOf.nth(1)).toContainText("Paciente");
     await expect(items.nth(2)).toContainText(
       "Substituir por VANCOMICINA 500 mg SOL INJ",
     );
@@ -644,11 +659,7 @@ test.describe("with WRITE_INFECTION_CONTROL", () => {
     const followUps = requestsTo(mockApi, "GET", /\/admission\/\d+$/).length;
 
     mockApi.override(LIST, listOf([{ ...PENDING, status: "a" }]));
-    await pickMenuItem(
-      page,
-      item.getByTestId("intervention-outcome"),
-      "Aceita",
-    );
+    await item.getByTestId("intervention-outcome-a").click();
 
     const modal = page.locator(".ant-modal", {
       hasText: "Aceitar Intervenção",
@@ -665,6 +676,440 @@ test.describe("with WRITE_INFECTION_CONTROL", () => {
     await expect
       .poll(() => requestsTo(mockApi, "GET", /\/admission\/\d+$/).length)
       .toBe(followUps + 1);
+  });
+});
+
+const VANCOMYCIN = {
+  id: "299002",
+  idDrug: "12",
+  drugName: "VANCOMICINA 500 mg SOL INJ",
+};
+
+// two drugs; the vancomycin ones on two prescribed items of the same drug
+const ON_TWO_DRUGS = [
+  intervention({
+    idIntervention: "801",
+    status: "a",
+    date: hoursFromNow(-1),
+    reasonDescription: "Aprazamento",
+    user: "Ciclano de Tal",
+  }),
+  intervention({
+    idIntervention: "802",
+    status: "s",
+    date: hoursFromNow(-50),
+    reasonDescription: "Alergias",
+  }),
+  intervention({
+    idIntervention: "803",
+    status: "n",
+    date: hoursFromNow(-20),
+    reasonDescription: "Tempo de tratamento",
+    idInfectionControlEvaluation: "503",
+  }),
+  intervention({
+    idIntervention: "804",
+    status: "j",
+    date: hoursFromNow(-10),
+    reasonDescription: "Dose",
+    ...VANCOMYCIN,
+  }),
+  intervention({
+    idIntervention: "805",
+    status: "x",
+    date: hoursFromNow(-5),
+    reasonDescription: "Via de administração",
+    ...VANCOMYCIN,
+    id: "299003",
+  }),
+  intervention({
+    idIntervention: "806",
+    status: "a",
+    date: hoursFromNow(-3),
+    reasonDescription: "Diluição",
+    ...VANCOMYCIN,
+  }),
+];
+
+const cards = (page: Page) => area(page).getByTestId("ic-intervention-card");
+
+const filterButton = (page: Page, filter: string) =>
+  area(page).getByTestId(`ic-interventions-filter-${filter}`);
+
+const outcomeModal = (page: Page, title: string) =>
+  page.locator(".ant-modal", { hasText: title });
+
+const outcomeSaves = (mockApi: MockApi) =>
+  requestsTo(mockApi, "POST", /\/intervention\/set-outcome$/).map((request) =>
+    JSON.parse(request.postData ?? "{}"),
+  );
+
+test.describe("cards and filter", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test.beforeEach(async ({ page, mockApi }) => {
+    await loginWithPermissions(page, mockApi, [
+      ...BASE_PERMISSIONS,
+      "WRITE_INFECTION_CONTROL",
+    ]);
+  });
+
+  test("groups by drug, pending first then the newest", async ({
+    page,
+    mockApi,
+  }) => {
+    mockPage(mockApi, ON_TWO_DRUGS);
+
+    await page.goto(PAGE_URL);
+    await openInterventions(page);
+
+    await expect(area(page).getByTestId("ic-interventions-count")).toHaveText(
+      "6",
+    );
+    await expect(cards(page)).toHaveCount(2, { timeout: 15000 });
+
+    // the card with a pending one first
+    const meropenem = cards(page).nth(0);
+    await expect(meropenem.getByTestId("ic-intervention-card-name")).toHaveText(
+      "MEROPENEM 1 g SOL INJ",
+    );
+    await expect(
+      meropenem.getByTestId("ic-intervention-card-summary"),
+    ).toHaveText("3 intervenções · 1 aguardando");
+    const meropenemRows = meropenem.getByTestId("ic-intervention");
+    // pending, though the oldest; then the newest first
+    await expect(meropenemRows.nth(0)).toContainText("Alergias");
+    await expect(meropenemRows.nth(1)).toContainText("Aprazamento");
+    await expect(meropenemRows.nth(1)).toContainText("Ciclano de Tal");
+    await expect(meropenemRows.nth(2)).toContainText("Tempo de tratamento");
+    await expect(meropenemRows.nth(2)).toContainText("Revisão");
+
+    // both prescribed items of the drug in one card
+    const vancomycin = cards(page).nth(1);
+    await expect(
+      vancomycin.getByTestId("ic-intervention-card-name"),
+    ).toHaveText("VANCOMICINA 500 mg SOL INJ");
+    await expect(
+      vancomycin.getByTestId("ic-intervention-card-summary"),
+    ).toHaveText("3 intervenções");
+    const vancomycinRows = vancomycin.getByTestId("ic-intervention");
+    await expect(vancomycinRows.nth(0)).toContainText("Diluição");
+    await expect(vancomycinRows.nth(1)).toContainText("Via de administração");
+    await expect(vancomycinRows.nth(2)).toContainText("Dose");
+
+    // each status in words
+    await expect(
+      meropenemRows.nth(0).getByTestId("intervention-status"),
+    ).toHaveText("Aguardando desfecho");
+    await expect(
+      meropenemRows.nth(2).getByTestId("intervention-status"),
+    ).toHaveText("Não aceita");
+    await expect(
+      vancomycinRows.nth(1).getByTestId("intervention-status"),
+    ).toHaveText("Não se aplica");
+    await expect(
+      vancomycinRows.nth(2).getByTestId("intervention-status"),
+    ).toHaveText("Não aceita com justificativa");
+
+    // the outcomes on the pending one; changing them on the closed ones
+    await expect(
+      meropenemRows.nth(0).getByTestId("intervention-outcome-panel"),
+    ).toBeVisible();
+    await expect(
+      meropenemRows.nth(1).getByTestId("intervention-outcome-panel"),
+    ).toHaveCount(0);
+    await expect(
+      meropenemRows.nth(1).getByTestId("intervention-change-outcome"),
+    ).toBeVisible();
+  });
+
+  test("filters by status, with the count of each", async ({
+    page,
+    mockApi,
+  }) => {
+    mockPage(mockApi, ON_TWO_DRUGS);
+
+    await page.goto(PAGE_URL);
+    await openInterventions(page);
+    await expect(cards(page)).toHaveCount(2, { timeout: 15000 });
+
+    await expect(filterButton(page, "all")).toHaveText("Todas6");
+    await expect(filterButton(page, "pending")).toHaveText("Pendentes1");
+    await expect(filterButton(page, "accepted")).toHaveText("Aceitas2");
+    // with the justified ones; "does not apply" only in all of them
+    await expect(filterButton(page, "notAccepted")).toHaveText("Não aceitas2");
+    await expect(filterButton(page, "all")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await filterButton(page, "pending").click();
+    await expect(filterButton(page, "pending")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(filterButton(page, "all")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    // the card without a pending one is hidden
+    await expect(cards(page)).toHaveCount(1);
+    await expect(area(page).getByTestId("ic-intervention")).toHaveCount(1);
+    await expect(area(page).getByTestId("ic-intervention")).toContainText(
+      "Alergias",
+    );
+    // the card still counts all of its own
+    await expect(
+      cards(page).getByTestId("ic-intervention-card-summary"),
+    ).toHaveText("3 intervenções · 1 aguardando");
+
+    await filterButton(page, "accepted").click();
+    await expect(cards(page)).toHaveCount(2);
+    await expect(area(page).getByTestId("ic-intervention")).toHaveCount(2);
+
+    await filterButton(page, "notAccepted").click();
+    const rows = area(page).getByTestId("ic-intervention");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText("Tempo de tratamento");
+    await expect(rows.nth(1)).toContainText("Dose");
+
+    // opened again, it shows all of them
+    await page.keyboard.press("Escape");
+    await expect(area(page)).toBeHidden();
+    await openInterventions(page);
+    await expect(filterButton(page, "all")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(area(page).getByTestId("ic-intervention")).toHaveCount(6);
+  });
+
+  test("tells when none is in the filter", async ({ page, mockApi }) => {
+    mockPage(mockApi, [FROM_REVIEW]);
+
+    await page.goto(PAGE_URL);
+    await openInterventions(page);
+    await expect(filterButton(page, "pending")).toHaveText("Pendentes0", {
+      timeout: 15000,
+    });
+
+    await filterButton(page, "pending").click();
+
+    await expect(cards(page)).toHaveCount(0);
+    await expect(area(page)).toContainText("Nenhuma intervenção neste filtro.");
+  });
+
+  test("has its patient card", async ({ page, mockApi }) => {
+    // a name with what markup reads as tags: shown as it is
+    mockPage(mockApi, [
+      {
+        ...ON_PATIENT,
+        interactionsDescription: "VANCOMICINA 50 mg/mL <SOL> INJ",
+      },
+    ]);
+
+    await page.goto(PAGE_URL);
+    await openInterventions(page);
+
+    await expect(
+      cards(page).getByTestId("ic-intervention-card-name"),
+    ).toHaveText("Intervenções no paciente", { timeout: 15000 });
+    await expect(cards(page)).toContainText("Paciente");
+    await expect(cards(page)).toContainText(
+      "Substituir por VANCOMICINA 50 mg/mL <SOL> INJ",
+    );
+  });
+
+  test("closes with its close button", async ({ page, mockApi }) => {
+    mockPage(mockApi, [PENDING]);
+
+    await page.goto(PAGE_URL);
+    await openInterventions(page);
+
+    await area(page).getByRole("button", { name: "Fechar" }).click();
+    await expect(area(page)).toBeHidden();
+  });
+});
+
+test.describe("outcome", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test.beforeEach(async ({ page, mockApi }) => {
+    await loginWithPermissions(page, mockApi, [
+      ...BASE_PERMISSIONS,
+      "WRITE_INFECTION_CONTROL",
+    ]);
+    mockApi.override("POST /intervention/set-outcome", {
+      json: { status: "success", data: true },
+    });
+  });
+
+  test("sets not accepted with justification on a pending one", async ({
+    page,
+    mockApi,
+  }) => {
+    mockPage(mockApi, [PENDING]);
+    const edits: (string | null)[] = [];
+    mockOutcomeData(mockApi, {}, edits);
+
+    await page.goto(PAGE_URL);
+    await openInterventions(page);
+    const item = area(page).getByTestId("ic-intervention");
+    await expect(item).toHaveCount(1, { timeout: 15000 });
+
+    mockApi.override(LIST, listOf([{ ...PENDING, status: "j" }]));
+    await item.getByTestId("intervention-outcome-j").click();
+
+    const title = "Não Aceitar Intervenção (com Justificativa)";
+    const modal = outcomeModal(page, title);
+    await modal.getByRole("button", { name: title }).click();
+
+    await expect(item.getByTestId("intervention-status")).toHaveText(
+      "Não aceita com justificativa",
+    );
+    expect(outcomeSaves(mockApi)).toEqual([
+      expect.objectContaining({ idIntervention: 701, outcome: "j" }),
+    ]);
+    // a pending one is read as it is
+    expect(edits).toEqual([null]);
+    // closed, it is changed from "Alterar desfecho"
+    await expect(item.getByTestId("intervention-outcome-panel")).toHaveCount(0);
+    await expect(item.getByTestId("intervention-change-outcome")).toBeVisible();
+  });
+
+  test("cancelling the outcome form saves nothing", async ({
+    page,
+    mockApi,
+  }) => {
+    mockPage(mockApi, [PENDING]);
+    mockOutcomeData(mockApi);
+
+    await page.goto(PAGE_URL);
+    await openInterventions(page);
+    const item = area(page).getByTestId("ic-intervention");
+    await item.getByTestId("intervention-outcome-n").click();
+
+    const modal = outcomeModal(page, "Não Aceitar Intervenção");
+    await expect(modal).toBeVisible();
+    await modal.getByRole("button", { name: "Cancelar" }).click();
+
+    await expect(modal).toBeHidden();
+    expect(outcomeSaves(mockApi)).toHaveLength(0);
+    await expect(item.getByTestId("intervention-status")).toHaveText(
+      "Aguardando desfecho",
+    );
+    await expect(item.getByTestId("intervention-outcome-panel")).toBeVisible();
+  });
+
+  test("changes the outcome of a closed one", async ({ page, mockApi }) => {
+    mockPage(mockApi, [FROM_REVIEW]);
+    const edits: (string | null)[] = [];
+    mockOutcomeData(mockApi, { status: "a" }, edits);
+
+    await page.goto(PAGE_URL);
+    await openInterventions(page);
+    const item = area(page).getByTestId("ic-intervention");
+    const change = item.getByTestId("intervention-change-outcome");
+    await expect(change).toHaveAttribute("aria-expanded", "false", {
+      timeout: 15000,
+    });
+
+    // opened and closed again: nothing asked
+    await change.click();
+    await expect(change).toHaveAttribute("aria-expanded", "true");
+    const panel = item.getByTestId("intervention-outcome-panel");
+    await expect(panel).toBeVisible();
+    await change.click();
+    await expect(panel).toHaveCount(0);
+    expect(edits).toEqual([]);
+
+    await change.click();
+    // the outcome it has, pressed
+    await expect(panel.getByTestId("intervention-outcome-a")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(panel.getByTestId("intervention-outcome-n")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    mockApi.override(LIST, listOf([{ ...FROM_REVIEW, status: "n" }]));
+    await panel.getByTestId("intervention-outcome-n").click();
+    await expect(panel).toHaveCount(0);
+
+    const modal = outcomeModal(page, "Não Aceitar Intervenção");
+    await expect(modal).toContainText(
+      "Alterações feitas na intervenção só estarão disponíveis no relatório do dia seguinte.",
+    );
+    // read once, for its edit
+    expect(edits).toEqual(["true"]);
+    await modal
+      .getByRole("button", { name: "Não Aceitar Intervenção" })
+      .click();
+
+    await expect(item.getByTestId("intervention-status")).toHaveText(
+      "Não aceita",
+    );
+    expect(outcomeSaves(mockApi)).toEqual([
+      expect.objectContaining({ outcome: "n" }),
+    ]);
+  });
+
+  test("views and undoes the outcome of a closed one", async ({
+    page,
+    mockApi,
+  }) => {
+    mockPage(mockApi, [FROM_REVIEW]);
+    const edits: (string | null)[] = [];
+    mockOutcomeData(mockApi, { status: "a" }, edits);
+
+    await page.goto(PAGE_URL);
+    await openInterventions(page);
+    const item = area(page).getByTestId("ic-intervention");
+    const change = item.getByTestId("intervention-change-outcome");
+
+    await change.click();
+    await item.getByTestId("intervention-view-outcome").click();
+    const details = outcomeModal(page, "Detalhes da Intervenção");
+    await expect(details).toBeVisible();
+    // viewed as it is
+    await expect.poll(() => edits).toEqual([null]);
+
+    // changed from the details: read again for its edit. Its menu opens on
+    // hover and closes when the pointer crosses the modal, so the item is
+    // clicked where it is
+    await details.getByRole("button", { name: "Alterar" }).hover();
+    const changeTo = page.getByRole("menuitem", {
+      name: "Alterar e marcar como Não Aceita",
+      exact: true,
+    });
+    await expect(changeTo).toBeVisible();
+    await changeTo.dispatchEvent("click");
+    const changing = outcomeModal(page, "Não Aceitar Intervenção");
+    await expect(changing).toBeVisible();
+    await expect.poll(() => edits).toEqual([null, "true"]);
+    await changing.getByRole("button", { name: "Cancelar" }).click();
+    await expect(changing).toBeHidden();
+    expect(outcomeSaves(mockApi)).toHaveLength(0);
+
+    await change.click();
+    mockApi.override(LIST, listOf([{ ...FROM_REVIEW, status: "s" }]));
+    await item.getByTestId("intervention-undo-outcome").click();
+    const undo = outcomeModal(page, "Desfazer desfecho");
+    await undo
+      .locator(".ant-modal-footer")
+      .getByRole("button", { name: "Desfazer desfecho" })
+      .click();
+
+    await expect(item.getByTestId("intervention-status")).toHaveText(
+      "Aguardando desfecho",
+    );
+    expect(outcomeSaves(mockApi)).toEqual([
+      expect.objectContaining({ outcome: "s" }),
+    ]);
+    // the undo is not read for an edit
+    expect(edits).toEqual([null, "true", null]);
   });
 });
 
@@ -719,11 +1164,7 @@ test.describe("with WRITE_INFECTION_CONTROL, after a change", () => {
 
     await page.goto(PAGE_URL);
     await openInterventions(page);
-    await pickMenuItem(
-      page,
-      area(page).getByTestId("intervention-outcome"),
-      "Aceita",
-    );
+    await area(page).getByTestId("intervention-outcome-a").click();
     const outcome = page.locator(".ant-modal", {
       hasText: "Aceitar Intervenção",
     });
@@ -801,19 +1242,28 @@ test.describe("with READ_INFECTION_CONTROL only", () => {
     page,
     mockApi,
   }) => {
-    mockPage(mockApi, [PENDING]);
+    mockPage(mockApi, [PENDING, FROM_REVIEW]);
 
     await page.goto(PAGE_URL);
     await openInterventions(page);
 
-    await expect(area(page).getByTestId("ic-intervention")).toHaveCount(1, {
+    await expect(area(page).getByTestId("ic-intervention")).toHaveCount(2, {
       timeout: 15000,
     });
     await expect(area(page).getByTestId("intervention-register")).toHaveCount(
       0,
     );
-    await expect(area(page).getByTestId("intervention-outcome")).toHaveCount(0);
+    await expect(
+      area(page).getByTestId("intervention-outcome-panel"),
+    ).toHaveCount(0);
+    await expect(
+      area(page).getByTestId("intervention-change-outcome"),
+    ).toHaveCount(0);
     await expect(area(page).getByTestId("intervention-edit")).toHaveCount(0);
+    // a closed one is still read with the screening's read
+    await expect(
+      area(page).getByTestId("intervention-view-outcome"),
+    ).toHaveCount(1);
   });
 });
 
