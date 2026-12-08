@@ -1,14 +1,16 @@
 import styled from "styled-components";
 
 // the details window of the CCIH button: a status header in the status tone,
-// then the sections, then the actions
+// edge to edge (the modal has no padding of its own), then the sections, then
+// the actions
 export const SummaryBody = styled.div`
+  --summary-gutter: 24px;
+
   --summary-text: #2e3c5a;
   --summary-muted: #8c8c8c;
   --summary-line: #f0f0f0;
 
   color: var(--summary-text);
-  margin: -8px -4px 0;
 
   /* the status header: the tone of the status, the next review at the right */
   .summary-hero {
@@ -19,11 +21,9 @@ export const SummaryBody = styled.div`
 
     align-items: center;
     background: var(--tone-bg);
-    border: 1px solid var(--tone-border);
-    border-radius: 12px;
     display: flex;
     gap: 16px;
-    padding: 16px 20px;
+    padding: 20px var(--summary-gutter);
 
     &.tone-pending {
       --tone-bg: #fff7e6;
@@ -112,7 +112,7 @@ export const SummaryBody = styled.div`
   .summary-sections {
     max-height: 60vh;
     overflow-y: auto;
-    padding-right: 4px;
+    padding: 0 var(--summary-gutter) 4px;
   }
 
   .summary-section {
@@ -307,7 +307,7 @@ export const SummaryBody = styled.div`
 
   .summary-hint {
     color: #595959;
-    padding: 20px 0 4px;
+    padding: 20px var(--summary-gutter) 4px;
   }
 
   .summary-loading {
@@ -321,7 +321,7 @@ export const SummaryBody = styled.div`
     color: #d4380d;
     display: flex;
     gap: 8px;
-    padding: 24px 0 8px;
+    padding: 24px var(--summary-gutter) 8px;
   }
 
   .summary-footer {
@@ -330,6 +330,6 @@ export const SummaryBody = styled.div`
     gap: 8px;
     justify-content: flex-end;
     margin-top: 20px;
-    padding-top: 16px;
+    padding: 16px var(--summary-gutter) 20px;
   }
 `;

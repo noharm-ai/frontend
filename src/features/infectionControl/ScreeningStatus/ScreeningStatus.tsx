@@ -117,6 +117,8 @@ export function ScreeningStatus({
         // the window closes from its footer (or Esc): the status header takes
         // the whole width
         closable={false}
+        // the status header bleeds to the edges: the window pads the rest
+        styles={{ container: { overflow: "hidden", padding: 0 } }}
         destroyOnHidden
         onCancel={() => setOpen(false)}
         footer={null}
