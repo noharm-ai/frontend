@@ -2,15 +2,18 @@ import type { Page } from "@playwright/test";
 
 import { test, expect, type MockApi } from "../support/mockApi";
 import { loginWithAuth } from "../support/featureLogin";
+import { loadFixture } from "../support/defaultHandlers";
 
 /**
  * Infection control status on the screening (features/infectionControl/
  * ScreeningStatus). With INFECTION_CONTROL on, the screening header has a CCIH
- * button next to "Checar", with a dot inside in the color of where the admission
- * stands (GET /infection-control/admission/:admission/summary: pending,
- * revised, closed; an empty ring when not followed); a click opens the last review,
- * the next one and the reasons that keep it pending, with a button to the
- * infection control page for users with READ_INFECTION_CONTROL.
+ * button next to "Checar", with a dot inside in the color of where the
+ * admission stands, as the prescription brings it (infectionControlStatus:
+ * pending, revised, closed; an empty ring when not followed). Nothing else is
+ * read on load: a click reads the details
+ * (GET /infection-control/admission/:admission/summary) and opens the last
+ * review, the next one and the reasons that keep it pending, with a button to
+ * the infection control page for users with READ_INFECTION_CONTROL.
  */
 
 const SUMMARY = "GET /infection-control/admission/:admissionNumber/summary";
@@ -98,11 +101,27 @@ test.beforeEach(async ({ page }) => {
 const opened = (page: Page) =>
   page.evaluate(() => (window as unknown as { __opened: string[] }).__opened);
 
+const prescriptionFixture = loadFixture<any>("prescriptions/single-199.json");
+
+// the prescription 199, with the status of its admission (undefined: the key
+// is absent, as the backend sends it without the feature)
 async function openScreening(
   page: Page,
   mockApi: MockApi,
   auth: { features: string[]; permissions: string[] },
+  prescriptionStatus?: number | null,
 ) {
+  if (prescriptionStatus !== undefined) {
+    mockApi.override("GET /prescriptions/:id", {
+      json: {
+        ...prescriptionFixture,
+        data: {
+          ...prescriptionFixture.data,
+          infectionControlStatus: prescriptionStatus,
+        },
+      },
+    });
+  }
   await loginWithAuth(page, mockApi, auth);
 
   await page.goto("/prescricao/199");
@@ -110,6 +129,16 @@ async function openScreening(
     page.getByRole("heading", { name: "Prescrição nº 199 Liberada em" }),
   ).toBeVisible({ timeout: 15000 });
 }
+
+const WITH_FEATURE = {
+  features: ["INFECTION_CONTROL"],
+  permissions: [...BASE_PERMISSIONS, "READ_INFECTION_CONTROL"],
+};
+
+const summaryRequests = (mockApi: MockApi) =>
+  mockApi.requests.filter(
+    (r) => r.path === `/infection-control/admission/${ADMISSION}/summary`,
+  );
 
 const ccihButton = (page: Page) => page.getByTestId("infection-control-status");
 
@@ -134,31 +163,26 @@ async function expectStatus(
   );
 }
 
-test("shows the status and opens the last review", async ({
+test("shows the status the prescription brings and reads the details on click", async ({
   page,
   mockApi,
 }) => {
   mockApi.override(SUMMARY, summary({}));
 
-  await openScreening(page, mockApi, {
-    features: ["INFECTION_CONTROL"],
-    permissions: [...BASE_PERMISSIONS, "READ_INFECTION_CONTROL"],
-  });
+  await openScreening(page, mockApi, WITH_FEATURE, 2);
 
   // in the header, right after "Checar"
   const actions = page.locator('[data-kb="prescription.actions"]');
   await expect(actions.getByRole("button", { name: "Checar" })).toBeVisible();
   await expectStatus(page, "2", "Revisado", GREEN);
-  expect(
-    mockApi.requests.filter(
-      (r) => r.path === `/infection-control/admission/${ADMISSION}/summary`,
-    ),
-  ).toHaveLength(1);
+  // nothing else is read on load
+  expect(summaryRequests(mockApi)).toHaveLength(0);
 
   await ccihButton(page).click();
 
   const modal = page.getByTestId("infection-control-summary");
   await expect(modal).toBeVisible();
+  expect(summaryRequests(mockApi)).toHaveLength(1);
   await expect(modal).toContainText("Paciente estável, reavaliar em 48h");
   await expect(modal).toContainText("Maria Teste");
   await expect(modal).toContainText("VANCOMICINA 500 mg");
@@ -173,6 +197,36 @@ test("shows the status and opens the last review", async ({
   await expect
     .poll(() => opened(page))
     .toEqual([`/controle-infeccao/${ADMISSION}`]);
+});
+
+test("reads the details again on every open", async ({ page, mockApi }) => {
+  mockApi.override(SUMMARY, summary({}));
+
+  await openScreening(page, mockApi, WITH_FEATURE, 2);
+
+  await ccihButton(page).click();
+  await expect(page.getByTestId("infection-control-summary")).toBeVisible();
+  await page.getByRole("button", { name: "Fechar" }).last().click();
+  await expect(page.getByTestId("infection-control-summary")).toHaveCount(0);
+
+  await ccihButton(page).click();
+  await expect(page.getByTestId("infection-control-summary")).toBeVisible();
+  expect(summaryRequests(mockApi)).toHaveLength(2);
+});
+
+test("the dot follows the details, fresher than the prescription", async ({
+  page,
+  mockApi,
+}) => {
+  // reviewed since the prescription was loaded
+  mockApi.override(SUMMARY, summary({ status: 2 }));
+
+  await openScreening(page, mockApi, WITH_FEATURE, 1);
+  await expectStatus(page, "1", "Pendente", ORANGE);
+
+  await ccihButton(page).click();
+  await expect(page.getByTestId("infection-control-summary")).toBeVisible();
+  await expectStatus(page, "2", "Revisado", GREEN);
 });
 
 test("lists the reasons that keep the patient pending", async ({
@@ -208,10 +262,7 @@ test("lists the reasons that keep the patient pending", async ({
     }),
   );
 
-  await openScreening(page, mockApi, {
-    features: ["INFECTION_CONTROL"],
-    permissions: [...BASE_PERMISSIONS, "READ_INFECTION_CONTROL"],
-  });
+  await openScreening(page, mockApi, WITH_FEATURE, 1);
 
   await expectStatus(page, "1", "Pendente", ORANGE);
   await ccihButton(page).click();
@@ -225,12 +276,7 @@ test("lists the reasons that keep the patient pending", async ({
 });
 
 test("a closed follow-up has a grey dot", async ({ page, mockApi }) => {
-  mockApi.override(SUMMARY, summary({ status: 3 }));
-
-  await openScreening(page, mockApi, {
-    features: ["INFECTION_CONTROL"],
-    permissions: [...BASE_PERMISSIONS, "READ_INFECTION_CONTROL"],
-  });
+  await openScreening(page, mockApi, WITH_FEATURE, 3);
 
   await expectStatus(page, "3", "Encerrado", GREY);
 });
@@ -251,10 +297,7 @@ test("tells a patient the infection control doesn't follow", async ({
     }),
   );
 
-  await openScreening(page, mockApi, {
-    features: ["INFECTION_CONTROL"],
-    permissions: [...BASE_PERMISSIONS, "READ_INFECTION_CONTROL"],
-  });
+  await openScreening(page, mockApi, WITH_FEATURE, null);
 
   await expectStatus(page, "not-followed", "Não acompanhado", null);
   await ccihButton(page).click();
@@ -270,10 +313,12 @@ test("shows the last review without the way to the page to a user who can't open
 }) => {
   mockApi.override(SUMMARY, summary({}));
 
-  await openScreening(page, mockApi, {
-    features: ["INFECTION_CONTROL"],
-    permissions: BASE_PERMISSIONS,
-  });
+  await openScreening(
+    page,
+    mockApi,
+    { features: ["INFECTION_CONTROL"], permissions: BASE_PERMISSIONS },
+    2,
+  );
 
   await ccihButton(page).click();
   await expect(page.getByTestId("infection-control-summary")).toContainText(
@@ -294,12 +339,25 @@ test("is not shown without the infection control feature", async ({
   });
 
   await expect(ccihButton(page)).toHaveCount(0);
-  expect(
-    mockApi.requests.filter((r) => r.path.endsWith("/summary")),
-  ).toHaveLength(0);
+  expect(summaryRequests(mockApi)).toHaveLength(0);
 });
 
-test("a failure to load doesn't stop the screening, and a click tries again", async ({
+test("is not shown while the prescription doesn't bring the status", async ({
+  page,
+  mockApi,
+}) => {
+  // a backend that doesn't send it yet
+  await openScreening(page, mockApi, WITH_FEATURE);
+
+  await expect(
+    page.locator('[data-kb="prescription.actions"]').getByRole("button", {
+      name: "Checar",
+    }),
+  ).toBeVisible();
+  await expect(ccihButton(page)).toHaveCount(0);
+});
+
+test("a failure to load the details says so, and tries again", async ({
   page,
   mockApi,
 }) => {
@@ -308,14 +366,18 @@ test("a failure to load doesn't stop the screening, and a click tries again", as
     json: { status: "error", message: "erro" },
   });
 
-  await openScreening(page, mockApi, {
-    features: ["INFECTION_CONTROL"],
-    permissions: [...BASE_PERMISSIONS, "READ_INFECTION_CONTROL"],
-  });
+  await openScreening(page, mockApi, WITH_FEATURE, 2);
+  await ccihButton(page).click();
 
-  await expect(ccihButton(page)).toHaveAttribute("data-status", "failed");
+  await expect(page.getByTestId("infection-control-summary-error")).toHaveText(
+    "Não foi possível carregar os detalhes do controle de infecção.",
+  );
+  // the dot keeps the prescription's status
+  await expectStatus(page, "2", "Revisado", GREEN);
 
   mockApi.override(SUMMARY, summary({}));
-  await ccihButton(page).click();
-  await expectStatus(page, "2", "Revisado", GREEN);
+  await page.getByTestId("infection-control-summary-retry").click();
+  await expect(page.getByTestId("infection-control-summary")).toContainText(
+    "Paciente estável, reavaliar em 48h",
+  );
 });

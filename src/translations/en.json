@@ -1958,7 +1958,8 @@
       "title": "Infection Control",
       "openPage": "Open infection control",
       "close": "Close",
-      "loadError": "Could not load the infection control. Click to try again.",
+      "loadError": "Could not load the infection control details.",
+      "retry": "Try again",
       "filterPlaceholder": "Any status",
       "column": "Infection control"
     },

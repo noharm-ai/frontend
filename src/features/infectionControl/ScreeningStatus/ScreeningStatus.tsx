@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "antd";
+import { Button, Spin } from "antd";
 import { ExportOutlined, WarningOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 
@@ -32,6 +32,10 @@ import { StatusDot, StatusWrapper, SummaryBody } from "./ScreeningStatus.style";
 
 interface ScreeningStatusProps {
   admissionNumber: number;
+  // where the admission stands, as the prescription brought it
+  // (infectionControlStatus): InfectionControlStatusEnum, null when not
+  // followed
+  status: number | null;
 }
 
 // the dot color of each status (antd orange-6, green-6 and a grey); a patient
@@ -44,15 +48,19 @@ const DOT_COLORS: Record<number, string> = {
 
 /**
  * Where the patient stands in the infection control, in the screening header:
- * the CCIH button, with a dot in the color of the status, opens the last
- * review, the reasons that keep the patient pending and the way to the
- * infection control page. Render it only in a schema with INFECTION_CONTROL
+ * the CCIH button, with a dot in the color of the status the prescription
+ * brought. A click loads and opens the details: the last review, the reasons
+ * that keep the patient pending and the way to the infection control page.
+ * Render it only in a schema with INFECTION_CONTROL
  */
-export function ScreeningStatus({ admissionNumber }: ScreeningStatusProps) {
+export function ScreeningStatus({
+  admissionNumber,
+  status: prescriptionStatus,
+}: ScreeningStatusProps) {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const [open, setOpen] = useState(false);
-  const { status, data } = useAppSelector(
+  const summaryState = useAppSelector(
     (state) => state.infectionControlScreeningStatus,
   );
 
@@ -60,55 +68,18 @@ export function ScreeningStatus({ admissionNumber }: ScreeningStatusProps) {
     dispatch(fetchScreeningSummary({ admissionNumber }));
   };
 
-  useEffect(() => {
-    if (admissionNumber) {
-      load();
-    }
-  }, [admissionNumber]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  // the details of this admission, once loaded: fresher than the prescription
+  const summary =
+    summaryState.admissionNumber === admissionNumber &&
+    summaryState.status === "succeeded"
+      ? summaryState.data
+      : null;
+  const currentStatus = summary?.enabled
+    ? summary.followed
+      ? (summary.status ?? null)
+      : null
+    : prescriptionStatus;
   const label = t("infectionControl.screeningStatus.button");
-
-  if (status === "loading") {
-    return (
-      <StatusWrapper>
-        <HeaderButton
-          type="primary"
-          ghost
-          loading
-          data-testid="infection-control-status"
-          data-status="loading"
-        >
-          {label}
-        </HeaderButton>
-      </StatusWrapper>
-    );
-  }
-
-  if (status === "failed") {
-    // the screening goes on without it; a click tries again
-    return (
-      <Tooltip title={t("infectionControl.screeningStatus.loadError")}>
-        <StatusWrapper>
-          <HeaderButton
-            type="primary"
-            ghost
-            icon={<WarningOutlined />}
-            data-testid="infection-control-status"
-            data-status="failed"
-            onClick={load}
-          >
-            {label}
-          </HeaderButton>
-        </StatusWrapper>
-      </Tooltip>
-    );
-  }
-
-  if (!data?.enabled) {
-    return null;
-  }
-
-  const currentStatus = data.followed ? data.status : null;
   const statusLabel =
     currentStatus != null
       ? t(`infectionControl.followUp.status.${currentStatus}`)
@@ -135,6 +106,8 @@ export function ScreeningStatus({ admissionNumber }: ScreeningStatusProps) {
               trackPrescriptionAction(
                 TrackedPrescriptionAction.OPEN_INFECTION_CONTROL_STATUS,
               );
+              // the details are read when asked for, fresh on every open
+              load();
               setOpen(true);
             }}
             icon={
@@ -157,13 +130,77 @@ export function ScreeningStatus({ admissionNumber }: ScreeningStatusProps) {
         onCancel={() => setOpen(false)}
         footer={null}
       >
-        <SummaryContent
-          summary={data}
-          onClose={() => setOpen(false)}
-          admissionNumber={admissionNumber}
-        />
+        {summary ? (
+          <SummaryContent
+            summary={summary}
+            onClose={() => setOpen(false)}
+            admissionNumber={admissionNumber}
+          />
+        ) : (
+          <SummaryPending
+            failed={
+              summaryState.admissionNumber === admissionNumber &&
+              summaryState.status === "failed"
+            }
+            onRetry={load}
+            onClose={() => setOpen(false)}
+          />
+        )}
       </DefaultModal>
     </>
+  );
+}
+
+interface SummaryPendingProps {
+  failed: boolean;
+  onRetry: () => void;
+  onClose: () => void;
+}
+
+// the details window while they load, or when they could not be loaded
+function SummaryPending({ failed, onRetry, onClose }: SummaryPendingProps) {
+  const { t } = useTranslation();
+
+  return (
+    <SummaryBody
+      data-kb="prescription.infectionControlSummary"
+      data-testid="infection-control-summary-pending"
+    >
+      <div className="summary-header">
+        <h2 className="modal-title">
+          {t("infectionControl.screeningStatus.title")}
+        </h2>
+      </div>
+
+      {failed ? (
+        <div
+          className="summary-error"
+          data-testid="infection-control-summary-error"
+        >
+          <WarningOutlined />
+          <span>{t("infectionControl.screeningStatus.loadError")}</span>
+        </div>
+      ) : (
+        <div className="summary-loading">
+          <Spin />
+        </div>
+      )}
+
+      <div className="summary-footer">
+        <Button onClick={onClose}>
+          {t("infectionControl.screeningStatus.close")}
+        </Button>
+        {failed && (
+          <Button
+            type="primary"
+            data-testid="infection-control-summary-retry"
+            onClick={onRetry}
+          >
+            {t("infectionControl.screeningStatus.retry")}
+          </Button>
+        )}
+      </div>
+    </SummaryBody>
   );
 }
 

@@ -42,6 +42,20 @@ export const SummaryBody = styled.div`
     color: #595959;
   }
 
+  .summary-loading {
+    display: flex;
+    justify-content: center;
+    padding: 32px 0;
+  }
+
+  .summary-error {
+    align-items: center;
+    color: #d4380d;
+    display: flex;
+    gap: 8px;
+    padding: 16px 0;
+  }
+
   .summary-section + .summary-section {
     border-top: 1px solid #f0f0f0;
     margin-top: 12px;

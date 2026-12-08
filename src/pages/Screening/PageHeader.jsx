@@ -426,9 +426,12 @@ export default function PageHeader({
               </>
             )}
             {featureService.hasFeature(Feature.INFECTION_CONTROL) &&
-              !!prescription.content.admissionNumber && (
+              !!prescription.content.admissionNumber &&
+              // brought by the prescription only with the feature
+              prescription.content.infectionControlStatus !== undefined && (
                 <InfectionControlScreeningStatus
                   admissionNumber={prescription.content.admissionNumber}
+                  status={prescription.content.infectionControlStatus}
                 />
               )}
             {featureService.hasPatientRevision() &&

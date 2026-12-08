@@ -1968,7 +1968,8 @@
       "title": "Controle de Infecção",
       "openPage": "Abrir controle de infecção",
       "close": "Fechar",
-      "loadError": "Não foi possível carregar o controle de infecção. Clique para tentar novamente.",
+      "loadError": "Não foi possível carregar os detalhes do controle de infecção.",
+      "retry": "Tentar novamente",
       "filterPlaceholder": "Todas as situações",
       "column": "Controle de infecção"
     },
