@@ -32,6 +32,7 @@ import {
 import {
   fetchFollowedAdmissions,
   filtersToSearch,
+  refreshFollowedAdmissionsStatus,
   IFollowedAdmission,
   LIST_LIMIT,
   listsClosed,
@@ -87,8 +88,16 @@ export function InfectionControlList() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const isMobile = useIsMobile();
-  const { status, list, count, countLimited, errorCode, filters, sort } =
-    useAppSelector((state) => state.infectionControlList);
+  const {
+    status,
+    list,
+    count,
+    countLimited,
+    errorCode,
+    filters,
+    sort,
+    requestId,
+  } = useAppSelector((state) => state.infectionControlList);
   const [hiddenColumns, setHiddenColumns] =
     useState<WorklistColumn[]>(loadHiddenColumns);
   const [searchText, setSearchText] = useState("");
@@ -102,6 +111,20 @@ export function InfectionControlList() {
   useEffect(() => {
     load();
   }, [filters, sort]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the patient page opens in a new tab: back here, the status of the
+  // patients shown is asked again (one small request, as the prescription
+  // prioritization does), so the ones reviewed there show as reviewed
+  useEffect(() => {
+    const refreshStatus = () => {
+      dispatch(refreshFollowedAdmissionsStatus());
+    };
+    window.addEventListener("focus", refreshStatus);
+
+    return () => {
+      window.removeEventListener("focus", refreshStatus);
+    };
+  }, [dispatch]);
 
   // the backend orders the list before its limit cuts it, so a new order
   // loads it again
@@ -120,10 +143,11 @@ export function InfectionControlList() {
     setHiddenColumns(hidden);
   };
 
-  // back to the first page when the list or the search changes
-  const [pagedFor, setPagedFor] = useState({ list, search });
-  if (pagedFor.list !== list || pagedFor.search !== search) {
-    setPagedFor({ list, search });
+  // back to the first page when the list loads again or the search changes;
+  // a status refresh keeps the page
+  const [pagedFor, setPagedFor] = useState({ requestId, search });
+  if (pagedFor.requestId !== requestId || pagedFor.search !== search) {
+    setPagedFor({ requestId, search });
     setPage(1);
   }
 

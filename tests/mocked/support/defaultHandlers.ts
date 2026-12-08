@@ -132,6 +132,10 @@ export function defaultHandlers(): Record<string, Handler> {
     "POST /infection-control/admissions": {
       json: { status: "success", data: { count: 0, admissions: [] } },
     },
+    // the worklist's status refresh, when it gets the focus back
+    "POST /infection-control/admissions/status": {
+      json: { status: "success", data: [] },
+    },
     // the infection control settings (Configuração, on the worklist): no
     // antimicrobial exempt from review, and the default timeline exams
     "GET /infection-control/review-exceptions": {

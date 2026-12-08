@@ -374,6 +374,52 @@ export const fetchFollowedAdmissions = createAsyncThunk(
   },
 );
 
+// what a review, a manual follow or the rule changes on a worklist row
+export type IFollowedAdmissionStatus = Pick<
+  IFollowedAdmission,
+  | "admissionNumber"
+  | "status"
+  | "statusDate"
+  | "nextReviewDate"
+  | "earliestValidUntil"
+  | "pendings"
+>;
+
+/**
+ * Refreshes the status of the admissions the worklist shows, with one small
+ * request and no filter: the patient page opens in a new tab, so a patient
+ * reviewed there would still show as pending. The rows keep their place (one
+ * reviewed stays listed, now revised, until the list loads again). Skipped
+ * while the list loads or failed; a failure leaves the list as it is
+ */
+export const refreshFollowedAdmissionsStatus = createAsyncThunk(
+  "infectionControlList/refreshFollowedAdmissionsStatus",
+  async (_: void, thunkAPI) => {
+    const { list, requestId } = (thunkAPI.getState() as any)
+      .infectionControlList as IInfectionControlListSlice;
+    try {
+      const response = await api.infectionControl.listAdmissionsStatus(
+        list.map((admission) => admission.admissionNumber),
+      );
+
+      return {
+        // the load the refreshed list came from
+        requestId,
+        admissions: response.data.data as IFollowedAdmissionStatus[],
+      };
+    } catch (err) {
+      return thunkAPI.rejectWithValue((err as AxiosError).response?.data);
+    }
+  },
+  {
+    condition: (_, { getState }) => {
+      const { status, list } = (getState() as any)
+        .infectionControlList as IInfectionControlListSlice;
+      return status === "succeeded" && list.length > 0;
+    },
+  },
+);
+
 /**
  * The pending admission after `admissionNumber` in the worklist order (the
  * ones pending longest first, or the highest global score first), within the
@@ -640,6 +686,22 @@ const infectionControlListSlice = createSlice({
         state.count = 0;
         state.countLimited = false;
         state.errorCode = (action.payload as any)?.code ?? null;
+      })
+      .addCase(refreshFollowedAdmissionsStatus.fulfilled, (state, action) => {
+        // a load that started meanwhile brings its own status
+        if (
+          state.status !== "succeeded" ||
+          state.requestId !== action.payload.requestId ||
+          !action.payload.admissions?.length
+        )
+          return;
+        const byAdmission = new Map(
+          action.payload.admissions.map((row) => [row.admissionNumber, row]),
+        );
+        state.list = state.list.map((admission) => {
+          const row = byAdmission.get(admission.admissionNumber);
+          return row ? { ...admission, ...row } : admission;
+        });
       });
   },
 });

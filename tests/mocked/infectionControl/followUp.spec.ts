@@ -4182,6 +4182,104 @@ test.describe("worklist", () => {
     await patientPage.close();
   });
 
+  test("refreshes the status of the patients shown when it gets the focus back", async ({
+    page,
+    mockApi,
+  }) => {
+    const admissions = Array.from({ length: 60 }, (_, index) => ({
+      ...admission,
+      admissionNumber: ADMISSION + index,
+    }));
+    const reviewed = ADMISSION + 55;
+    mockApi.override(LIST, {
+      json: { status: "success", data: { count: 60, admissions } },
+    });
+    // reviewed in the patient's tab meanwhile; the ones not followed anymore
+    // are left out of the answer
+    mockApi.override("POST /infection-control/admissions/status", {
+      json: {
+        status: "success",
+        data: [
+          {
+            admissionNumber: reviewed,
+            status: 2,
+            statusDate: hoursFromNow(-1),
+            nextReviewDate: null,
+            earliestValidUntil: hoursFromNow(7 * 24),
+            pendings: [],
+          },
+        ],
+      },
+    });
+    const statusLists = () =>
+      mockApi.requests
+        .filter((r) => r.path === "/infection-control/admissions/status")
+        .map((r) => JSON.parse(r.postData!));
+
+    await page.goto("/controle-infeccao");
+    const rows = page.locator(".ant-table-tbody tr.ant-table-row");
+    await expect(rows).toHaveCount(50, { timeout: 15000 });
+    await page
+      .locator(".ant-table-pagination")
+      .getByTitle("2", { exact: true })
+      .click();
+    const row = page.getByRole("row", { name: new RegExp(`${reviewed}`) });
+    await expect(row).toContainText("Pendente");
+    const listsBefore = lists(mockApi).length;
+    expect(statusLists()).toHaveLength(0);
+
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+    // the admissions loaded, every page of them, in one small request
+    await expect.poll(() => statusLists().length).toBe(1);
+    expect(statusLists()[0]).toEqual({
+      admissionNumbers: admissions.map((a) => a.admissionNumber),
+    });
+    await expect(row).toContainText("Revisado");
+    await expect(row).not.toContainText("MEROPENEM 1 g SOL INJ sem avaliação");
+    // the others as they were, on the page the user was on
+    await expect(
+      page.getByRole("row", { name: new RegExp(`${ADMISSION + 54}`) }),
+    ).toContainText("Pendente");
+    await expect(
+      page
+        .locator(".ant-table-pagination")
+        .locator(".ant-pagination-item-active"),
+    ).toHaveText("2");
+    // the list is not loaded again
+    expect(lists(mockApi).length).toBe(listsBefore);
+  });
+
+  test("keeps the list as it is when the status refresh fails", async ({
+    page,
+    mockApi,
+  }) => {
+    mockApi.override(LIST, {
+      json: { status: "success", data: { count: 1, admissions: [admission] } },
+    });
+    mockApi.override("POST /infection-control/admissions/status", {
+      status: 500,
+      json: { status: "error", message: "Erro" },
+    });
+
+    await page.goto("/controle-infeccao");
+    const row = page.getByRole("row", { name: new RegExp(`${ADMISSION}`) });
+    await expect(row).toContainText("Pendente", { timeout: 15000 });
+
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+    await expect
+      .poll(
+        () =>
+          mockApi.requests.filter(
+            (r) => r.path === "/infection-control/admissions/status",
+          ).length,
+      )
+      .toBe(1);
+    await expect(row).toContainText("Pendente");
+    await expect(row).toContainText("MEROPENEM 1 g SOL INJ sem avaliação");
+  });
+
   test("orders by the global score, either way, keeping the order in the browser", async ({
     page,
     mockApi,
