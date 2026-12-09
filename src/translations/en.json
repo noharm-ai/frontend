@@ -799,6 +799,8 @@
   },
 
   "messages": {
+    "multipleCheckSkipped": "{{count}} selected prescription(s) already checked were skipped.",
+    "multipleCheckNothingToCheck": "All selected prescriptions are already checked. Nothing to check.",
     "protocolDescriptionUnavailable": "The description of this protocol is not available.",
     "draftApplied": "Draft applied",
     "rateLimitWaiting": "Request limit reached. The operation resumes by itself in about {{seconds}} second(s)."

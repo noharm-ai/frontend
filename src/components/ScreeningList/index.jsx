@@ -132,6 +132,7 @@ export default function ScreeningList({
     (state) => state.prescriptionv2.selectedRows.active,
   );
   const [multipleCheckModal, setMultipleCheckModal] = useState(false);
+  const [multipleCheckSkipped, setMultipleCheckSkipped] = useState(0);
   const [expandedRows, setExpandedRows] = useState([]);
   const [sortOrder, setSortOrder] = useState({
     order: null,
@@ -247,9 +248,22 @@ export default function ScreeningList({
         dispatch(setSelectedRowsActive(false));
         break;
       case "checkPrescription": {
-        const cheklist = list.filter(
+        const selectedList = list.filter(
           (item) => selectedRows.indexOf(item.idPrescription) !== -1,
         );
+        // already checked prescriptions are rejected by the API
+        // ("Prescrição já está checada"): never send them
+        const cheklist = selectedList.filter((item) => item.status !== "s");
+        const skipped = selectedList.length - cheklist.length;
+
+        if (cheklist.length === 0) {
+          notification.warning({
+            message: t("messages.multipleCheckNothingToCheck"),
+          });
+          break;
+        }
+
+        setMultipleCheckSkipped(skipped);
         dispatch(setMultipleCheckList(cheklist));
         setMultipleCheckModal(true);
 
@@ -792,6 +806,7 @@ export default function ScreeningList({
       <MultipleCheck
         open={multipleCheckModal}
         setOpen={setMultipleCheckModal}
+        skippedCount={multipleCheckSkipped}
       />
     </>
   );
