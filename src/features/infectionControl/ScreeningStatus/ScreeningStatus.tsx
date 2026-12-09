@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAppDispatch, useAppSelector } from "src/store";
@@ -15,7 +15,10 @@ import {
   ScreeningSummary,
   ScreeningSummaryPending,
 } from "../ScreeningSummary/ScreeningSummary";
-import { fetchScreeningSummary } from "./ScreeningStatusSlice";
+import {
+  fetchScreeningSummary,
+  resetScreeningSummary,
+} from "./ScreeningStatusSlice";
 import { StatusDot, StatusWrapper } from "./ScreeningStatus.style";
 
 interface ScreeningStatusProps {
@@ -47,7 +50,13 @@ export function ScreeningStatus({
 }: ScreeningStatusProps) {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  // whether the window is open, for the effect below (set with the state)
+  const openRef = useRef(false);
+  const setOpen = (value: boolean) => {
+    openRef.current = value;
+    setOpenState(value);
+  };
   const summaryState = useAppSelector(
     (state) => state.infectionControlScreeningStatus,
   );
@@ -55,6 +64,20 @@ export function ScreeningStatus({
   const load = () => {
     dispatch(fetchScreeningSummary({ admissionNumber }));
   };
+
+  // the details override the prescription only for the opening that read
+  // them: a screening (or a reload of its prescription) starts from the status
+  // it brought, and leaving forgets them. The window, if open, reads again
+  useEffect(() => {
+    dispatch(resetScreeningSummary());
+    if (openRef.current) {
+      dispatch(fetchScreeningSummary({ admissionNumber }));
+    }
+
+    return () => {
+      dispatch(resetScreeningSummary());
+    };
+  }, [dispatch, admissionNumber, prescriptionStatus]);
 
   // the details of this admission, the last ones read (kept while a reload
   // runs): fresher than the prescription. Without INFECTION_CONTROL (turned

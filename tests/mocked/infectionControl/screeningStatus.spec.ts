@@ -228,6 +228,31 @@ test("the dot follows the details, fresher than the prescription", async ({
   await expectStatus(page, "2", "Revisado", GREEN);
 });
 
+test("the details stay with the opening that read them", async ({
+  page,
+  mockApi,
+}) => {
+  // reviewed since the prescription was loaded
+  mockApi.override(SUMMARY, summary({ status: 2 }));
+
+  await openScreening(page, mockApi, WITH_FEATURE, 1);
+  await ccihButton(page).click();
+  await expect(page.getByTestId("infection-control-summary")).toBeVisible();
+  await expectStatus(page, "2", "Revisado", GREEN);
+  await page.getByRole("button", { name: "Fechar" }).last().click();
+
+  // leaving and opening the screening again: it starts from what its
+  // prescription brings, not from an earlier click (nor, after a schema
+  // switch, from another hospital's admission with the same number)
+  await page.goto("/priorizacao/pacientes");
+  await page.goto("/prescricao/199");
+  await expect(
+    page.getByRole("heading", { name: "Prescrição nº 199 Liberada em" }),
+  ).toBeVisible({ timeout: 15000 });
+  await expectStatus(page, "1", "Pendente", ORANGE);
+  expect(summaryRequests(mockApi)).toHaveLength(1);
+});
+
 test("the dot doesn't step back while the details are read again", async ({
   page,
   mockApi,
