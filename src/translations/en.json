@@ -1033,7 +1033,8 @@
     "originSubstanceClassParent": "SUBSTANCE PARENT CLASS (ORIGIN)",
     "dischargeReason": "DISCHARGE REASON",
     "prescriptionAtDischargeDate": "PRESCRIPTION AT DISCHARGE DATE",
-    "age": "AGE"
+    "age": "AGE",
+    "infectionControl": "INFECTION CONTROL"
   },
 
   "reportcsvCulture": {

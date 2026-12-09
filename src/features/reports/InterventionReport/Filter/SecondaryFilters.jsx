@@ -1,5 +1,6 @@
 import React, { useContext } from "react";
 import { useSelector } from "react-redux";
+import { useTranslation } from "react-i18next";
 
 import Heading from "components/Heading";
 import { Col, Row } from "components/Grid";
@@ -10,6 +11,7 @@ import { HIDDEN_NAME } from "utils/report";
 import { Select, Radio, SelectCustom } from "components/Inputs";
 
 export default function SecondaryFilters() {
+  const { t } = useTranslation();
   const { values, setFieldValue } = useContext(AdvancedFilterContext);
   const hideNames = FeatureService.has(Feature.HIDE_NAMES);
   const responsibles = useSelector(
@@ -110,6 +112,27 @@ export default function SecondaryFilters() {
           optionType="button"
         />
       </Col>
+      {FeatureService.has(Feature.INFECTION_CONTROL) && (
+        <Col
+          md={24}
+          xl={16}
+          xxl={14}
+          data-kb="reports.intervention.infectionControlFilter"
+        >
+          <Heading as="label" $size="14px">
+            {t("labels.recordedByInfectionControl")}?
+          </Heading>
+          <Radio.Group
+            style={{ marginTop: "5px" }}
+            options={yesNoAllOptions}
+            onChange={({ target: { value } }) =>
+              setFieldValue({ infectionControl: value })
+            }
+            value={values.infectionControl}
+            optionType="button"
+          />
+        </Col>
+      )}
       <Col md={24} xl={16} xxl={14}>
         <Heading as="label" $size="14px">
           Responsável:

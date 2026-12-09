@@ -119,6 +119,17 @@ const filterDatasource = (datasource, filters) => {
       return true;
     })
     .filter((i) => {
+      if (
+        filters.infectionControl === true ||
+        filters.infectionControl === false
+      ) {
+        // empty in files built before the flag: not infection control
+        return !!i.infectionControl === filters.infectionControl;
+      }
+
+      return true;
+    })
+    .filter((i) => {
       if (filters.prescriberList.length) {
         return filters.prescriberList.indexOf(i.prescriber) !== -1;
       }

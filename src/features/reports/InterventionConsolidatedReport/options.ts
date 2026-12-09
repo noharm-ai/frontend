@@ -30,6 +30,13 @@ export const describeFilters = (apiParams: any) => ({
   status: apiParams.status?.length
     ? apiParams.status.map((v: string) => labelOf(v))
     : [],
+  infection_control:
+    apiParams.infection_control === true ||
+    apiParams.infection_control === false
+      ? apiParams.infection_control
+        ? "Sim"
+        : "Não"
+      : null,
 });
 
 /** Interventions that already have an outcome (accepted, justified or not accepted). */
