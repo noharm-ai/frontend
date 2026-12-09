@@ -2,6 +2,7 @@ import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { AxiosError } from "axios";
 
 import api from "services/api";
+import type { IRootState } from "src/store";
 
 import {
   IAntimicrobialEvaluation,
@@ -21,12 +22,12 @@ export interface IScreeningSummaryReview {
 /**
  * Where an admission stands in the infection control, as the screening shows
  * it (backend infection_control_service.get_admission_summary): no course,
- * only the status, the open reasons and the last review. Only `enabled` and
- * `admissionNumber` come when the schema has not turned the feature on.
+ * only the status, the open reasons and the last review. Only `enabled`
+ * comes when the schema has not turned the feature on. It doesn't carry the
+ * admission number: the state keeps the one it asked for.
  */
 export interface IScreeningSummary {
   enabled: boolean;
-  admissionNumber: number;
   followed?: boolean;
   // InfectionControlStatusEnum, null when the admission is not followed
   status?: number | null;
@@ -68,7 +69,7 @@ export const fetchScreeningSummary = createAsyncThunk(
     // the same admission already asked for (a screening rendered again):
     // its answer is on the way
     condition: (params, { getState }) => {
-      const state = (getState() as any).infectionControlScreeningStatus;
+      const state = (getState() as IRootState).infectionControlScreeningStatus;
       return !(
         state.status === "loading" &&
         state.admissionNumber === params.admissionNumber

@@ -64,7 +64,6 @@ const summary = (data: Record<string, unknown>) => ({
     status: "success",
     data: {
       enabled: true,
-      admissionNumber: ADMISSION,
       followed: true,
       status: 2,
       statusDate: hoursFromNow(-30),
