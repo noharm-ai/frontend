@@ -81,6 +81,9 @@ export function usePatientNamesLoad(
     setRunning(true);
     setProgress({ current: 0, total: 0 });
 
+    // the run takes what it can from the app's name cache: have it open
+    await hospital.unlockPatientCache();
+
     const result = await loadPatientNames({
       ids,
       known,

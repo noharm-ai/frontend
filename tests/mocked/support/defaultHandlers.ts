@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { Handler } from "./mockApi";
+import { cacheKey } from "./patientCache";
 import { fakeJwt } from "./token";
 
 const FIXTURES_DIR = fileURLToPath(new URL("../fixtures", import.meta.url));
@@ -11,6 +12,7 @@ const FIXTURES_DIR = fileURLToPath(new URL("../fixtures", import.meta.url));
  * Loads a fixture JSON, replacing date/token placeholders so the data is
  * always "fresh" relative to the moment the test runs:
  *   __FAKE_JWT__         a well-formed JWT with a far-future exp
+ *   __NAMES_CACHE_KEY__  the key of the encrypted names cache (an object)
  *   __DATE_NOW__         2 hours ago (prescription release date)
  *   __DATE_EXPIRE__      22 hours from now (prescription expiration)
  *   __DATE_ADMISSION__   5 days ago
@@ -24,6 +26,7 @@ export function loadFixture<T = unknown>(relativePath: string): T {
 
   const hydrated = raw
     .replaceAll("__FAKE_JWT__", fakeJwt())
+    .replaceAll('"__NAMES_CACHE_KEY__"', JSON.stringify(cacheKey()))
     .replaceAll("__DATE_NOW__", hoursFromNow(-2))
     .replaceAll("__DATE_EXPIRE__", hoursFromNow(22))
     .replaceAll("__DATE_ADMISSION__", hoursFromNow(-5 * 24))
@@ -53,6 +56,8 @@ export function defaultHandlers(): Record<string, Handler> {
     // getname service (proxy mode, see src/services/hospital.js)
     "POST /names": json("names/multiple.json"),
     "GET /names/:idPatient": json("names/single.json"),
+    // key of the encrypted names cache (support/patientCache.ts reads it back)
+    "GET /names/cache-key": { json: { status: "success", data: cacheKey() } },
 
     // password recovery (public endpoints: api key only, no bearer token)
     "GET /user/forget": { json: { status: "success" } },

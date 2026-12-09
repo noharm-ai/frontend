@@ -36,5 +36,6 @@
   "signature": "",
   "preferences": null,
   "onboardingStatus": null,
-  "training": { "mandatoryTotal": 0, "mandatoryFinished": 0 }
+  "training": { "mandatoryTotal": 0, "mandatoryFinished": 0 },
+  "namesCacheKey": "__NAMES_CACHE_KEY__"
 }

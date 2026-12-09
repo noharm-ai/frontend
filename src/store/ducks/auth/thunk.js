@@ -23,6 +23,7 @@ import {
 import { fetchPendingActionTickets } from "src/features/support/SupportSlice";
 import { setNotifications } from "features/notifications/NotificationsSlice";
 import { setStorageItem, removeStorageItem } from "utils/storage";
+import { lockPatientCache, startSession } from "services/patientCacheKey";
 
 const { authSetErrorIdentify, authDelIdentify } = AuthCreators;
 
@@ -77,6 +78,8 @@ export const logoutThunk = () => {
     return new Promise(async (resolve) => {
       removeStorageItem("ac1");
       removeStorageItem("ac2");
+      // names and key leave the memory; the encrypted cache stays on disk
+      lockPatientCache();
 
       dispatch(userLogout());
       dispatch(authDelIdentify());
@@ -110,6 +113,7 @@ export const setUser = (userData, dispatch) => {
     onboardingStatus,
     training,
     recentNews,
+    namesCacheKey,
     ...identify
   } = userData;
   const user = {
@@ -143,6 +147,10 @@ export const setUser = (userData, dispatch) => {
 
   setStorageItem("ac1", identify.access_token.substring(0, 10));
   setStorageItem("ac2", identify.access_token.substring(10));
+  // the key of the names cache comes with the login and stays in memory:
+  // never in the store, which is persisted. The names of another user or
+  // schema leave the memory here, in this tab and in the others
+  startSession(namesCacheKey);
 
   user.features = [...features, ...userFeatures];
   // the schema's own, for what a user feature must not turn on

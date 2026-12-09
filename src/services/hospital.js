@@ -3,6 +3,7 @@ import moment from "moment";
 
 import { FeatureService } from "services/FeatureService";
 import api from "services/api";
+import { loadCacheKey, onSessionStarted } from "services/patientCacheKey";
 import { store } from "store/index";
 import * as patientCache from "utils/patientCache";
 import { getStorageItem } from "utils/storage";
@@ -36,6 +37,28 @@ const resolveNameHeaders = async ({ nameHeaders, proxy }) => {
 };
 
 /**
+ * Opens the stored (encrypted) names cache of the logged-in user, with the
+ * key of the session (services/patientCacheKey). Call it at will: the cache
+ * is opened once per page load. Never rejects. Await it before deciding which
+ * names to request.
+ */
+const unlockPatientCache = () => {
+  if (FeatureService.has("DISABLE_GETNAME")) {
+    // no names here, so no cache is ever opened: what an older version left
+    // in plain text is dropped now
+    patientCache.sweepLegacyCache();
+    return Promise.resolve();
+  }
+
+  return patientCache.unlock(loadCacheKey);
+};
+
+// a login made in another tab: this one opens the cache of that session
+onSessionStarted(() => {
+  unlockPatientCache();
+});
+
+/**
  * Fetches patient names and stores results in patientCache.
  * Absence from cache means the patient name was not found.
  *
@@ -54,6 +77,20 @@ const getPatients = async (requestConfig) => {
   if (FeatureService.has("DISABLE_GETNAME")) {
     console.log("bypass name resolution");
     return;
+  }
+
+  // The names stored by a previous page load are only known once the cache is
+  // open: until then the patients show as loading, not as unnamed.
+  if (!patientCache.isOpen()) {
+    // only the ones this call marks: the others are another call's, which
+    // may already be requesting them
+    const waitingIds = listToRequest
+      .map((p) => p.idPatient)
+      .filter((id) => !patientCache.isPatientLoading(id));
+
+    patientCache.markLoading(waitingIds);
+    await unlockPatientCache();
+    patientCache.clearLoading(waitingIds);
   }
 
   const nameHeaders = await resolveNameHeaders(requestConfig);
@@ -270,6 +307,7 @@ const hospital = {
   getSinglePatient,
   getPatientNames,
   resolveNameHeaders,
+  unlockPatientCache,
 };
 
 export default hospital;

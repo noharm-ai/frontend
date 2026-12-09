@@ -6,6 +6,7 @@ import { test, expect, API_URL } from "../support/mockApi";
 import type { MockApi } from "../support/mockApi";
 import { loginWithAuth, loginWithPermissions } from "../support/featureLogin";
 import { openSelect } from "../support/antd";
+import { readStoredCache } from "../support/patientCache";
 
 /**
  * Patient names in custom reports (/relatorios/arquivo/CUSTOM/...).
@@ -27,7 +28,9 @@ const PERMISSIONS = [
 
 const REPORT_URL = "/relatorios/arquivo/CUSTOM/7/20260101";
 const CACHE_URL = `${API_URL}/cache/report.json.gz`;
-const CACHE_KEY = "patientNamesCache_demo";
+// the plain-text cache of older versions: the app moves it into the encrypted
+// one as it boots, which makes it a simple way to seed the cache
+const LEGACY_CACHE_KEY = "patientNamesCache_demo";
 
 const NAMES: Record<number, string> = {
   1: "Fulano Beltrano",
@@ -118,7 +121,9 @@ const nameRequests = (mockApi: MockApi) =>
 // Starts the report from a known name cache: empty, or the given seed. The
 // landing page shown after login caches its own patients and may write them
 // back while navigating away (the cache persists on pagehide), so the cache is
-// set by an init script, which runs in the report document before the app.
+// set by an init script, which runs in the report document before the app:
+// the stored (encrypted) cache is dropped and the seed is left where the app
+// picks it up.
 const openReport = async (
   page: Page,
   mockApi: MockApi,
@@ -126,13 +131,16 @@ const openReport = async (
 ) => {
   await page.addInitScript(
     ([key, seed]) => {
+      // queued ahead of the app's own use of the database
+      indexedDB.deleteDatabase("noharm-patient-names");
+
       if (seed) {
         localStorage.setItem(key, seed);
       } else {
         localStorage.removeItem(key);
       }
     },
-    [CACHE_KEY, options.seedCache ?? ""],
+    [LEGACY_CACHE_KEY, options.seedCache ?? ""],
   );
 
   await page.goto(REPORT_URL);
@@ -306,9 +314,7 @@ test("reuses cached names and does not add the fetched ones to the cache", async
 
   // past the cache's write delay, the stored cache is exactly the seed
   await page.waitForTimeout(800);
-  expect(
-    await page.evaluate((key) => localStorage.getItem(key), CACHE_KEY),
-  ).toBe(seed);
+  expect((await readStoredCache(page))?.entries).toEqual(JSON.parse(seed));
 });
 
 test("a patient the name service does not know is not asked again", async ({
