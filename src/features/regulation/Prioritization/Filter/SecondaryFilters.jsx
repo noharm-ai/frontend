@@ -14,7 +14,7 @@ import {
 import { AdvancedFilterContext } from "components/AdvancedFilter";
 import { getRegulationTypes } from "features/lists/ListsSlice";
 import notification from "components/notification";
-import FieldNameAutocomplete from "features/fields/FieldNameAutocomplete/FieldNameAutocomplete";
+import { FieldNameAutocomplete } from "features/fields/FieldNameAutocomplete/FieldNameAutocomplete";
 import { FieldIcd } from "src/features/fields/FieldIcd/FieldIcd";
 
 import { Form } from "styles/Form.style";
