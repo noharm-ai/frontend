@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { Select, Radio, DatePicker, Input } from "components/Inputs";
 import Editor from "components/Editor";
-import FieldNameAutocomplete from "features/fields/FieldNameAutocomplete/FieldNameAutocomplete";
+import { FieldNameAutocomplete } from "features/fields/FieldNameAutocomplete/FieldNameAutocomplete";
 import { IRegulationFormBaseFields } from "./RegulationForm";
 import { useAppSelector } from "src/store";
 
@@ -75,7 +75,7 @@ export function RegulationFormBase() {
         </div>
         <div className="form-input">
           <FieldNameAutocomplete
-            onChange={(val: number) => setFieldValue("idPatient", val)}
+            onChange={(val) => setFieldValue("idPatient", val)}
             value={values.idPatient}
             mode=""
           />

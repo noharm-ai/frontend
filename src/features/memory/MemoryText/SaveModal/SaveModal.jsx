@@ -12,8 +12,8 @@ import { CLINICAL_NOTES_MEMORY_TYPE } from "utils/memory";
 import PermissionService from "services/PermissionService";
 import Permission from "models/Permission";
 import DrugAlertTypeEnum from "models/DrugAlertTypeEnum";
-import FieldSubstanceAutocomplete from "features/fields/FieldSubstanceAutocomplete/FieldSubstanceAutocomplete";
-import FieldSubstanceClassAutocomplete from "features/fields/FieldSubstanceClassAutocomplete/FieldSubstanceClassAutocomplete";
+import { FieldSubstanceAutocomplete } from "features/fields/FieldSubstanceAutocomplete/FieldSubstanceAutocomplete";
+import { FieldSubstanceClassAutocomplete } from "features/fields/FieldSubstanceClassAutocomplete/FieldSubstanceClassAutocomplete";
 
 import { VariableContainer } from "./SaveModal.style";
 import { Form } from "styles/Form.style";

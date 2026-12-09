@@ -6,7 +6,7 @@ import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import { HelpTextIcon } from "components/HelpTextIcon/HelpTextIcon";
 import { InputNumber, Radio } from "components/Inputs";
 import Tooltip from "components/Tooltip";
-import FieldSubstanceAutocomplete from "features/fields/FieldSubstanceAutocomplete/FieldSubstanceAutocomplete";
+import { FieldSubstanceAutocomplete } from "features/fields/FieldSubstanceAutocomplete/FieldSubstanceAutocomplete";
 
 import {
   AntimicrobialCriterionType,
@@ -173,7 +173,7 @@ export function AntimicrobialCriteria({
                   disabled={disabled}
                   // one dropdown per row, not all in the first row's box
                   getPopupContainer={(trigger: HTMLElement) =>
-                    trigger.parentElement
+                    trigger.parentElement as HTMLElement
                   }
                   onChange={(substances: ILabeledValue[] | undefined) =>
                     change(index, {

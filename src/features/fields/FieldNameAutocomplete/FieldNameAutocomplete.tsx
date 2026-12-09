@@ -1,9 +1,10 @@
-import React, { useState } from "react";
-import { useDispatch } from "react-redux";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { debounce } from "lodash";
 import { Spin, Flex, Tag } from "antd";
+import type { SelectProps } from "antd";
 
+import { useAppDispatch } from "src/store";
 import { Select } from "components/Inputs";
 import LoadBox from "components/LoadBox";
 import { searchNames } from "features/lists/ListsSlice";
@@ -14,36 +15,61 @@ import { formatDate } from "utils/date";
 import { FeatureService } from "services/FeatureService";
 import Feature from "models/Feature";
 
-export default function FieldNameAutocomplete({
+import { IListThunkResult, listThunkParams } from "../listThunk";
+
+// a patient found by name (GET /names/search/:term)
+interface IPatientName {
+  idPatient: number;
+  name: string;
+  birthdate?: string | null;
+  number?: string | null;
+}
+
+// one id in single mode, a list of ids in the default multiple mode
+type PatientValue = number | number[];
+
+interface IFieldNameAutocompleteProps extends Omit<
+  SelectProps,
+  "value" | "onChange" | "mode"
+> {
+  value?: PatientValue;
+  onChange: (value: PatientValue) => void;
+  // multiple by default; an empty string asks for a single patient
+  mode?: SelectProps["mode"] | "";
+}
+
+export function FieldNameAutocomplete({
   value,
   onChange,
   mode,
   ...props
-}) {
-  const dispatch = useDispatch();
+}: IFieldNameAutocompleteProps) {
+  const dispatch = useAppDispatch();
   const { t } = useTranslation();
-  const [options, setOptions] = useState([]);
+  const [options, setOptions] = useState<IPatientName[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const fetchData = async (value) => {
+  const fetchData = async (value: string) => {
     setLoading(true);
 
-    dispatch(searchNames({ term: value })).then((response) => {
-      setLoading(false);
+    dispatch(searchNames(listThunkParams({ term: value }))).then(
+      (response: IListThunkResult<IPatientName>) => {
+        setLoading(false);
 
-      if (response.error) {
-        notification.error({
-          message: getErrorMessage(response, t),
-        });
-      } else {
-        const { data } = response.payload;
+        if (response.error) {
+          notification.error({
+            message: getErrorMessage(response, t),
+          });
+        } else {
+          const { data } = response.payload;
 
-        setOptions(data);
-      }
-    });
+          setOptions(data);
+        }
+      },
+    );
   };
 
-  const search = debounce((value) => {
+  const search = debounce((value: string) => {
     if (value.length < 3) return;
     fetchData(value);
   }, 800);
@@ -55,9 +81,9 @@ export default function FieldNameAutocomplete({
         value={value}
         style={{ minWidth: "300px" }}
         notFoundContent={loading ? <LoadBox /> : "Nenhum resultado disponível"}
-        onChange={(value) => onChange(value)}
+        onChange={(value) => onChange(value as PatientValue)}
         placeholder={loading ? "Carregando..." : "Digite para pesquisar"}
-        mode={mode ?? "multiple"}
+        mode={(mode ?? "multiple") || undefined}
         loading={loading}
         showSearch={{
           onSearch: (value) => search(value),
