@@ -253,6 +253,7 @@
     "responsiblePhysician": "Médico responsável",
     "pepLink": "Abrir PEP",
     "openDischargeSummary": "Abrir Sumário de Alta",
+    "openInfectionControl": "Abrir Controle de Infecção",
     "navigatePatient": "Navegar Paciente",
     "navigateAgainTitle": "Paciente já navegado",
     "navigateAgainContent": "Este paciente já foi copiado para a navegação anteriormente. Deseja navegar o paciente novamente?",
@@ -1962,6 +1963,20 @@
     }
   },
   "infectionControl": {
+    "screeningStatus": {
+      "button": "CCIH",
+      "hint": "Controle de Infecção: {{status}}",
+      "title": "Controle de Infecção",
+      "openPage": "Abrir controle de infecção",
+      "close": "Fechar",
+      "disabled": "O controle de infecção não está ativo neste hospital.",
+      "loadError": "Não foi possível carregar os detalhes do controle de infecção.",
+      "retry": "Tentar novamente",
+      "evaluations": "Antimicrobianos avaliados",
+      "validUntil": "Válida até {{date}}",
+      "filterPlaceholder": "Todas as situações",
+      "column": "Controle de infecção"
+    },
     "alerts": {
       "title": "Alertas da triagem",
       "show": "Mostrar",

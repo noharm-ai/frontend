@@ -52,6 +52,7 @@ import { reset as regulationFormReset } from "features/regulation/RegulationForm
 import { reset as regulationAttributeReset } from "features/regulation/RegulationAttribute/RegulationAttributeSlice";
 import { reset as regulationIndicatorsPanelReportReset } from "features/regulation/IndicatorsPanelReport/IndicatorsPanelReportSlice";
 import { reset as drugsReset } from "features/drugs/DrugsSlice";
+import { resetScreeningSummary as infectionControlScreeningStatusReset } from "features/infectionControl/ScreeningStatus/ScreeningStatusSlice";
 
 const { clinicalNotesReset } = ClinicalNotesCreators;
 const { interventionReset } = InterventionCreators;
@@ -107,6 +108,7 @@ export const resetReduxState = (dispatch) => {
   dispatch(economyConsolidatedReportReset());
   dispatch(interventionConsolidatedReportReset());
   dispatch(infectionControlConsolidatedReportReset());
+  dispatch(infectionControlScreeningStatusReset());
 
   dispatch(regulationPrioritizationReset());
   dispatch(regulationReset());

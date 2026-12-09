@@ -253,6 +253,7 @@
     "responsiblePhysician": "Responsible physician",
     "pepLink": "Open PEP",
     "openDischargeSummary": "Open Discharge Summary",
+    "openInfectionControl": "Open Infection Control",
     "navigatePatient": "Navigate Patient",
     "navigateAgainTitle": "Patient already navigated",
     "navigateAgainContent": "This patient was already copied to navigation. Do you want to navigate the patient again?",
@@ -1952,6 +1953,20 @@
     }
   },
   "infectionControl": {
+    "screeningStatus": {
+      "button": "IPC",
+      "hint": "Infection Control: {{status}}",
+      "title": "Infection Control",
+      "openPage": "Open infection control",
+      "close": "Close",
+      "disabled": "Infection control is not enabled for this hospital.",
+      "loadError": "Could not load the infection control details.",
+      "retry": "Try again",
+      "evaluations": "Antimicrobials evaluated",
+      "validUntil": "Valid until {{date}}",
+      "filterPlaceholder": "Any status",
+      "column": "Infection control"
+    },
     "alerts": {
       "title": "Screening alerts",
       "show": "Show",

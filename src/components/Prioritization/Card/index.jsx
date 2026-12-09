@@ -23,7 +23,13 @@ import {
 } from "src/utils/tracker";
 import PermissionService from "src/services/PermissionService";
 import Permission from "src/models/Permission";
+import { InfectionControlStatusTag } from "features/infectionControl/InfectionControlStatusTag/InfectionControlStatusTag";
 import { Card, AlertContainer } from "./index.style";
+
+// the backend sends the infection control status (null when not followed)
+// only in the patient prioritization of a schema with INFECTION_CONTROL
+const hasInfectionControlStatus = (prescription) =>
+  prescription.infectionControlStatus !== undefined;
 
 // only agg prescriptions have inner prescription dates
 const hasPrescriptionDatesTab = (prescription) => !!prescription.agg;
@@ -165,40 +171,55 @@ const TabContent = ({ tab: requestedTab, prescription, featureService }) => {
             </div>
           </div>
         )}
-        {featureService.hasPatientRevision() && (
+        {(featureService.hasPatientRevision() ||
+          hasInfectionControlStatus(prescription)) && (
           <div className="attributes">
-            <div className="attributes-item col-4">
-              <div className="attributes-item-label"></div>
-              <div className="attributes-item-value"></div>
+            <div className="attributes-item col-8">
+              {hasInfectionControlStatus(prescription) && (
+                <>
+                  <div className="attributes-item-label">
+                    {t("infectionControl.screeningStatus.column")}
+                  </div>
+                  <div
+                    className="attributes-item-value"
+                    data-testid="prioritization-infection-control-status"
+                  >
+                    <InfectionControlStatusTag
+                      variant="outlined"
+                      status={prescription.infectionControlStatus}
+                    />
+                  </div>
+                </>
+              )}
             </div>
             <div className="attributes-item col-4">
-              <div className="attributes-item-label"></div>
-              <div className="attributes-item-value"></div>
-            </div>
-            <div className="attributes-item col-4">
-              <div className="attributes-item-label">Revisão</div>
-              <div className="attributes-item-value">
-                {prescription.reviewType === 1 && (
-                  <Tag variant="outlined" color="green">
-                    Revisado
-                  </Tag>
-                )}
-                {prescription.reviewType !== 1 && (
-                  <>
-                    {prescription.isBeingEvaluated ? (
-                      <Tooltip title={"Pendente/Em Análise"}>
-                        <Tag variant="outlined" color="purple">
-                          Em análise
-                        </Tag>
-                      </Tooltip>
-                    ) : (
-                      <Tag variant="outlined" color="orange">
-                        Pendente
+              {featureService.hasPatientRevision() && (
+                <>
+                  <div className="attributes-item-label">Revisão</div>
+                  <div className="attributes-item-value">
+                    {prescription.reviewType === 1 && (
+                      <Tag variant="outlined" color="green">
+                        Revisado
                       </Tag>
                     )}
-                  </>
-                )}
-              </div>
+                    {prescription.reviewType !== 1 && (
+                      <>
+                        {prescription.isBeingEvaluated ? (
+                          <Tooltip title={"Pendente/Em Análise"}>
+                            <Tag variant="outlined" color="purple">
+                              Em análise
+                            </Tag>
+                          </Tooltip>
+                        ) : (
+                          <Tag variant="outlined" color="orange">
+                            Pendente
+                          </Tag>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )}

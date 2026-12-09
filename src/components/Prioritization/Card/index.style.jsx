@@ -182,6 +182,10 @@ export const Card = styled.a`
         width: 33.33333333%;
       }
 
+      &.col-8 {
+        width: 66.66666667%;
+      }
+
       &.col-12 {
         width: 100%;
       }

@@ -31,6 +31,7 @@ import PermissionService from "src/services/PermissionService";
 import Permission from "src/models/Permission";
 import { FeatureService } from "src/services/FeatureService";
 import Feature from "src/models/Feature";
+import { InfectionControlStatusEnum } from "models/InfectionControlEnum";
 import { HelpTextIcon } from "src/components/HelpTextIcon/HelpTextIcon";
 
 import { Form } from "styles/Form.style";
@@ -90,6 +91,10 @@ export default function FilterFields({
 
   const onPatientReviewTypeChange = (type) => {
     setScreeningListFilter({ patientReviewType: type });
+  };
+
+  const onInfectionControlStatusChange = (statuses) => {
+    setScreeningListFilter({ infectionControlStatus: statuses });
   };
 
   const onCurrentDepartmentChange = (e) => {
@@ -840,6 +845,52 @@ export default function FilterFields({
 
                         <Select.Option value={1}>
                           {t("labels.reviewed")}
+                        </Select.Option>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+            {FeatureService.has(Feature.INFECTION_CONTROL) &&
+              (prioritizationType === "patient" ||
+                prioritizationType === "cards") && (
+                <div className="form-row">
+                  <div className="form-row">
+                    <div className="form-label-actions">
+                      <label>
+                        {t("infectionControl.screeningStatus.column")}:
+                      </label>{" "}
+                      <HelpTextIcon pageKey="priorizacao-status-controle-infeccao" />
+                    </div>
+                    <div className="form-input">
+                      <Select
+                        id="infectionControlStatus"
+                        mode="multiple"
+                        optionFilterProp="children"
+                        className={
+                          filter.infectionControlStatus?.length
+                            ? "warning"
+                            : null
+                        }
+                        placeholder={t(
+                          "infectionControl.screeningStatus.filterPlaceholder",
+                        )}
+                        value={filter.infectionControlStatus ?? []}
+                        onChange={onInfectionControlStatusChange}
+                        allowClear
+                      >
+                        {[
+                          InfectionControlStatusEnum.PENDING,
+                          InfectionControlStatusEnum.REVISED,
+                          InfectionControlStatusEnum.CLOSED,
+                        ].map((status) => (
+                          <Select.Option key={status} value={status}>
+                            {t(`infectionControl.followUp.status.${status}`)}
+                          </Select.Option>
+                        ))}
+                        <Select.Option value={0}>
+                          {t("infectionControl.followUp.notFollowed")}
                         </Select.Option>
                       </Select>
                     </div>

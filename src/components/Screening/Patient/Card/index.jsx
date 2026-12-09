@@ -43,10 +43,14 @@ import {
 } from "src/utils/tracker";
 import PermissionService from "src/services/PermissionService";
 import Permission from "src/models/Permission";
+import Feature from "models/Feature";
+import CustomIcon from "components/Icon";
+import { IconBacteria } from "components/Icon/svgs/IconBacteria";
 
 import PatientNameCache from "components/PatientName/PatientNameCache";
 import { usePatientName } from "hooks/usePatientName";
 import { PrescriptionNavigate } from "features/prescription/PrescriptionNavigate/PrescriptionNavigate";
+import { openInfectionControlPage } from "features/infectionControl/openInfectionControlPage";
 
 import PatientTab from "./PatientTab";
 import AdmissionTab from "./AdmissionData";
@@ -292,6 +296,10 @@ export default function PatientCard({
         openDischargeSummary();
         break;
 
+      case "infectionControl":
+        openInfectionControlPage(prescription.admissionNumber);
+        break;
+
       case "navigatePatient":
         trackPrescriptionAction(TrackedPrescriptionAction.NAVIGATE_PATIENT);
         setNavigateModalOpen(true);
@@ -359,6 +367,18 @@ export default function PatientCard({
         label: t("patientCard.openDischargeSummary"),
         id: "gtm-bt-dischargesummary",
         icon: <FileDoneOutlined />,
+      });
+    }
+
+    if (
+      featureService.hasFeature(Feature.INFECTION_CONTROL) &&
+      PermissionService().has(Permission.READ_INFECTION_CONTROL)
+    ) {
+      items.push({
+        key: "infectionControl",
+        label: t("patientCard.openInfectionControl"),
+        id: "gtm-bt-infection-control",
+        icon: <CustomIcon component={IconBacteria} />,
       });
     }
 

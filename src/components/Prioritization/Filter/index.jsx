@@ -30,6 +30,8 @@ import {
 } from "src/utils/tracker";
 import notification from "components/notification";
 
+import { FeatureService } from "src/services/FeatureService";
+import Feature from "src/models/Feature";
 import { Box } from "./Filter.style";
 import { SearchBox, FilterCard } from "components/AdvancedFilter/index.style";
 import "./index.css";
@@ -56,6 +58,13 @@ export default function Filter({
 
   const [date, setDate] = useState([dayjs(params?.startDate), null]);
   const { t } = useTranslation();
+
+  // the infection control status filter counts only where its field shows: a
+  // value kept in the persisted filter (the feature turned off, another
+  // schema) can't be seen or cleared there
+  const infectionControlStatusShown =
+    FeatureService.has(Feature.INFECTION_CONTROL) &&
+    (prioritizationType === "patient" || prioritizationType === "cards");
 
   const getParams = useCallback(
     (forceParams) => {
@@ -89,6 +98,11 @@ export default function Filter({
         substanceClasses: filter.substanceClasses,
         patientStatus: filter.patientStatus,
         patientReviewType: filter.patientReviewType,
+        // 0 is a patient the infection control doesn't follow; the backend
+        // applies it only to the patient prioritization with INFECTION_CONTROL
+        infectionControlStatus: infectionControlStatusShown
+          ? filter.infectionControlStatus
+          : [],
         idPatient: filter.idPatient,
         idPatientByNameList: filter.idPatientByNameList,
         idIcdList: filter.idIcdList,
@@ -164,6 +178,8 @@ export default function Filter({
       filter.substances,
       filter.substanceClasses,
       filter.patientReviewType,
+      filter.infectionControlStatus,
+      infectionControlStatusShown,
       filter.idPatient,
       filter.idPatientByNameList,
       filter.idIcdList,
@@ -275,6 +291,7 @@ export default function Filter({
       substanceClasses: [],
       patientStatus: null,
       patientReviewType: null,
+      infectionControlStatus: [],
       idPatient: [],
       idPatientByNameList: [],
       idIcdList: [],
@@ -306,6 +323,9 @@ export default function Filter({
 
   const countHiddenFilters = (filters) => {
     const skip = ["idSegment", "agg"];
+    if (!infectionControlStatusShown) {
+      skip.push("infectionControlStatus");
+    }
     let count = 0;
 
     Object.keys(filters).forEach((key) => {
