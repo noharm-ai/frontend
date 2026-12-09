@@ -2,6 +2,8 @@ import { useTranslation } from "react-i18next";
 import { Button, Spin, Tag } from "antd";
 import {
   CheckCircleOutlined,
+  CheckOutlined,
+  CloseOutlined,
   ExportOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
@@ -136,8 +138,10 @@ export function ScreeningSummary({
               <ul className="pending-list">
                 {pendings.map((pending) => (
                   <li key={pending.id} className="pending-item">
-                    <WarningOutlined className="pending-icon" />
-                    <div>
+                    <span className="badge badge-warning" aria-hidden>
+                      <WarningOutlined />
+                    </span>
+                    <div className="item-body">
                       <div className="pending-text">
                         {describePending(pending, drugNames, t)}
                       </div>
@@ -265,54 +269,62 @@ function EvaluationCard({ evaluation, drugName }: EvaluationCardProps) {
     <li
       className={`evaluation ${evaluation.conforming ? "conforming" : "non-conforming"}`}
     >
-      <div className="evaluation-head">
-        <span className="evaluation-drug">{drugName}</span>
-        <Tag color={evaluation.conforming ? "green" : "red"}>
-          {t(
-            evaluation.conforming
-              ? "infectionControl.evaluation.conforming"
-              : "infectionControl.evaluation.nonConforming",
-          )}
-        </Tag>
+      <span
+        className={`badge ${evaluation.conforming ? "badge-success" : "badge-danger"}`}
+        aria-hidden
+      >
+        {evaluation.conforming ? <CheckOutlined /> : <CloseOutlined />}
+      </span>
+      <div className="item-body">
+        <div className="evaluation-head">
+          <span className="evaluation-drug">{drugName}</span>
+          <Tag color={evaluation.conforming ? "green" : "red"}>
+            {t(
+              evaluation.conforming
+                ? "infectionControl.evaluation.conforming"
+                : "infectionControl.evaluation.nonConforming",
+            )}
+          </Tag>
+        </div>
+        <div className="evaluation-meta">
+          {[
+            t("infectionControl.screeningStatus.validUntil", {
+              date: formatDate(evaluation.validUntil),
+            }),
+            indication,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </div>
+        {reasons && (
+          <div className="evaluation-detail">
+            {t("infectionControl.evaluation.reasons", { reasons })}
+          </div>
+        )}
+        {substitute && (
+          <div className="evaluation-detail">
+            {t("infectionControl.evaluation.substitute", { drug: substitute })}
+          </div>
+        )}
+        <EvaluationExamTriggers
+          evaluation={evaluation}
+          className="evaluation-detail"
+        />
+        {interventions.length > 0 && (
+          <div className="evaluation-interventions">
+            {interventions.map((intervention) => (
+              <Tag key={intervention.id}>
+                {t("infectionControl.evaluation.intervention", {
+                  status: t(`interventionStatus.${intervention.status}`),
+                })}
+              </Tag>
+            ))}
+          </div>
+        )}
+        {evaluation.notes && (
+          <div className="evaluation-notes">{evaluation.notes}</div>
+        )}
       </div>
-      <div className="evaluation-meta">
-        {[
-          t("infectionControl.screeningStatus.validUntil", {
-            date: formatDate(evaluation.validUntil),
-          }),
-          indication,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </div>
-      {reasons && (
-        <div className="evaluation-detail">
-          {t("infectionControl.evaluation.reasons", { reasons })}
-        </div>
-      )}
-      {substitute && (
-        <div className="evaluation-detail">
-          {t("infectionControl.evaluation.substitute", { drug: substitute })}
-        </div>
-      )}
-      <EvaluationExamTriggers
-        evaluation={evaluation}
-        className="evaluation-detail"
-      />
-      {interventions.length > 0 && (
-        <div className="evaluation-interventions">
-          {interventions.map((intervention) => (
-            <Tag key={intervention.id}>
-              {t("infectionControl.evaluation.intervention", {
-                status: t(`interventionStatus.${intervention.status}`),
-              })}
-            </Tag>
-          ))}
-        </div>
-      )}
-      {evaluation.notes && (
-        <div className="evaluation-notes">{evaluation.notes}</div>
-      )}
     </li>
   );
 }

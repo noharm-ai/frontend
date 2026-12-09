@@ -1,8 +1,10 @@
 import styled from "styled-components";
 
-// the details window of the CCIH button: a status header in the status tone,
-// edge to edge (the modal has no padding of its own), then the sections, then
-// the actions
+// the details window of the CCIH button: a status header edge to edge (the
+// modal has no padding of its own), then the sections, then the actions. The
+// colour of a status or a verdict lives in a small round badge, never in a
+// background or a border, and the badge carries an icon, so it reads without
+// the colour
 export const SummaryBody = styled.div`
   --summary-gutter: 24px;
 
@@ -12,36 +14,29 @@ export const SummaryBody = styled.div`
 
   color: var(--summary-text);
 
-  /* the status header: the tone of the status, the next review at the right */
+  /* the status header: the status badge, the status, the next review at the
+     right */
   .summary-hero {
-    --tone-bg: #f5f7fa;
-    --tone-border: #e4e8ee;
     --tone-accent: #2e3c5a;
-    --tone-icon-bg: #e6ebf2;
+    --tone-icon-bg: #eef1f5;
 
     align-items: center;
-    background: var(--tone-bg);
+    border-bottom: 1px solid var(--summary-line);
     display: flex;
     gap: 16px;
     padding: 20px var(--summary-gutter);
 
     &.tone-pending {
-      --tone-bg: #fff7e6;
-      --tone-border: #ffd591;
       --tone-accent: #d46b08;
-      --tone-icon-bg: #ffe7ba;
+      --tone-icon-bg: #fff1e0;
     }
 
     &.tone-revised {
-      --tone-bg: #f6ffed;
-      --tone-border: #b7eb8f;
       --tone-accent: #389e0d;
-      --tone-icon-bg: #d9f7be;
+      --tone-icon-bg: #f0f9eb;
     }
 
     &.tone-closed {
-      --tone-bg: #fafafa;
-      --tone-border: #e8e8e8;
       --tone-accent: #595959;
       --tone-icon-bg: #f0f0f0;
     }
@@ -89,7 +84,7 @@ export const SummaryBody = styled.div`
   }
 
   .hero-next {
-    border-left: 1px solid var(--tone-border);
+    border-left: 1px solid var(--summary-line);
     flex-shrink: 0;
     padding-left: 20px;
     text-align: right;
@@ -150,6 +145,38 @@ export const SummaryBody = styled.div`
     }
   }
 
+  /* the round badge that leads a pending or an evaluation */
+  .badge {
+    align-items: center;
+    border-radius: 50%;
+    display: flex;
+    flex-shrink: 0;
+    font-size: 14px;
+    height: 32px;
+    justify-content: center;
+    width: 32px;
+
+    &.badge-warning {
+      background: #fff1e0;
+      color: #d46b08;
+    }
+
+    &.badge-success {
+      background: #f0f9eb;
+      color: #389e0d;
+    }
+
+    &.badge-danger {
+      background: #fff1f0;
+      color: #cf1322;
+    }
+  }
+
+  .item-body {
+    flex: 1;
+    min-width: 0;
+  }
+
   /* what keeps the patient pending */
   .pending-list {
     display: flex;
@@ -161,18 +188,12 @@ export const SummaryBody = styled.div`
   }
 
   .pending-item {
-    background: #fffbf5;
-    border: 1px solid #ffe7ba;
-    border-left: 3px solid #fa8c16;
+    align-items: center;
+    border: 1px solid var(--summary-line);
     border-radius: 8px;
     display: flex;
-    gap: 10px;
+    gap: 12px;
     padding: 10px 12px;
-  }
-
-  .pending-icon {
-    color: #fa8c16;
-    margin-top: 3px;
   }
 
   .pending-text {
@@ -224,8 +245,7 @@ export const SummaryBody = styled.div`
 
   .review-notes {
     background: #f7f9fb;
-    border-left: 3px solid #70bdc3;
-    border-radius: 0 8px 8px 0;
+    border-radius: 8px;
     margin: 12px 0 0;
     padding: 8px 12px;
     white-space: pre-wrap;
@@ -250,14 +270,12 @@ export const SummaryBody = styled.div`
   }
 
   .evaluation {
+    align-items: flex-start;
     border: 1px solid var(--summary-line);
-    border-left: 3px solid #52c41a;
     border-radius: 8px;
-    padding: 10px 12px;
-
-    &.non-conforming {
-      border-left-color: #ff4d4f;
-    }
+    display: flex;
+    gap: 12px;
+    padding: 12px;
   }
 
   .evaluation-head {
