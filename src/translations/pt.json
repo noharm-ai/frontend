@@ -1040,7 +1040,8 @@
     "originSubstanceClassParent": "CLASSE MAE DE SUBSTANCIA (ORIGEM)",
     "dischargeReason": "MOTIVO ALTA",
     "prescriptionAtDischargeDate": "PRESCRICAO NO DIA DA ALTA",
-    "age": "IDADE"
+    "age": "IDADE",
+    "infectionControl": "CONTROLE DE INFECCAO"
   },
 
   "reportcsvCulture": {

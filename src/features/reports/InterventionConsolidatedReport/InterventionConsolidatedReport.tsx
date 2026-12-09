@@ -75,6 +75,7 @@ export function InterventionConsolidatedReport() {
     prescriber: [],
     insurance: [],
     reason: [],
+    infectionControl: "",
   };
 
   const filtersConfig = {
@@ -116,6 +117,10 @@ export function InterventionConsolidatedReport() {
       type: "list",
       mask: hideNames,
     },
+    infection_control: {
+      label: "Registrada pelo controle de infecção",
+      type: "text",
+    },
   };
 
   const onSearch = (params: any) => {
@@ -147,6 +152,11 @@ export function InterventionConsolidatedReport() {
       prescriber: params.prescriber,
       insurance: params.insurance,
       reason: params.reason,
+      infection_control:
+        FeatureService.has(Feature.INFECTION_CONTROL) &&
+        (params.infectionControl === true || params.infectionControl === false)
+          ? params.infectionControl
+          : null,
     };
 
     dispatch(fetchReportData(apiParams) as any).then((response: any) => {

@@ -23,6 +23,8 @@ const initialState = {
   economyTypes: [],
   reasons: [],
   tags: [],
+  // the file has the infectionControl flag (files built before it don't)
+  hasInfectionControl: false,
   filtered: {
     status: "idle",
     error: null,
@@ -131,6 +133,9 @@ const interventionReportSlice = createSlice({
           );
           state.drugs = getUniqList(action.payload.cacheData.body, "drug");
           state.reasons = getUniqList(action.payload.cacheData.body, "reason");
+          state.hasInfectionControl = (action.payload.cacheData.body || []).some(
+            (i) => Object.prototype.hasOwnProperty.call(i, "infectionControl")
+          );
 
           //added in new versions
           if (

@@ -5,7 +5,7 @@ import { debounce } from "lodash";
 
 import { useAppDispatch, useAppSelector } from "src/store";
 import { Col, Row } from "components/Grid";
-import { Select } from "components/Inputs";
+import { Radio, Select } from "components/Inputs";
 import LoadBox from "components/LoadBox";
 import notification from "components/notification";
 import { AdvancedFilterContext } from "components/AdvancedFilter";
@@ -148,6 +148,31 @@ export function SecondaryFilters() {
                 />
               </div>
             </div>
+
+            {FeatureService.has(Feature.INFECTION_CONTROL) && (
+              <div
+                className="form-row"
+                data-kb="reports.interventionConsolidated.infectionControlFilter"
+              >
+                <div className="form-label">
+                  <label>Registrada pelo controle de infecção?</label>
+                </div>
+                <div className="form-input">
+                  <Radio.Group
+                    options={[
+                      { label: "Sim", value: true },
+                      { label: "Não", value: false },
+                      { label: "Todos", value: "" },
+                    ]}
+                    optionType="button"
+                    value={values.infectionControl}
+                    onChange={({ target: { value } }: any) =>
+                      handleChange("infectionControl", value)
+                    }
+                  />
+                </div>
+              </div>
+            )}
           </Form>
         </Card>
       </Col>

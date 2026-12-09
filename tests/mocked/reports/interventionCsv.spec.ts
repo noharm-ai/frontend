@@ -82,6 +82,7 @@ const buildRow = (index: number, overrides: Row = {}): Row => ({
   economyDayValue: null,
   idIntervention: 100 + index,
   age: 50,
+  infectionControl: false,
   ...overrides,
 });
 

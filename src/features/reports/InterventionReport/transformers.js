@@ -1,6 +1,8 @@
 import dayjs from "dayjs";
 
 import { intersection } from "utils/lodash";
+import { FeatureService } from "services/FeatureService";
+import Feature from "models/Feature";
 import { getUniqList, exportCSV } from "utils/report";
 
 const STATUSES = ["a", "j", "n", "x", "s"];
@@ -13,6 +15,15 @@ export const STATUS_COLORS = {
 };
 
 const filterDatasource = (datasource, filters) => {
+  // the filter is offered only with the feature, and only for a file that has
+  // the flag (a file built before it would read as no infection control)
+  const filterInfectionControl =
+    (filters.infectionControl === true || filters.infectionControl === false) &&
+    FeatureService.has(Feature.INFECTION_CONTROL) &&
+    datasource.some((i) =>
+      Object.prototype.hasOwnProperty.call(i, "infectionControl")
+    );
+
   return datasource
     .filter(
       (i) =>
@@ -114,6 +125,13 @@ const filterDatasource = (datasource, filters) => {
         filters.prescriptionError === false
       ) {
         return i.error === filters.prescriptionError;
+      }
+
+      return true;
+    })
+    .filter((i) => {
+      if (filterInfectionControl) {
+        return !!i.infectionControl === filters.infectionControl;
       }
 
       return true;

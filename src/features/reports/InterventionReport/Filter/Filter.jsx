@@ -89,6 +89,7 @@ export default function Filter({ printRef }) {
     interventionType: "",
     cost: "",
     prescriptionError: "",
+    infectionControl: "",
     drugAttrList: [],
     tagList: [],
     substanceList: [],
