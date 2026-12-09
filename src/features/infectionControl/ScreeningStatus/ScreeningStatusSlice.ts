@@ -89,9 +89,13 @@ const screeningStatusSlice = createSlice({
   extraReducers(builder) {
     builder
       .addCase(fetchScreeningSummary.pending, (state, action) => {
+        // a reload of the same admission keeps what it had read, so the
+        // status it showed doesn't step back while the new answer comes
+        if (state.admissionNumber !== action.meta.arg.admissionNumber) {
+          state.data = null;
+        }
         state.admissionNumber = action.meta.arg.admissionNumber;
         state.status = "loading";
-        state.data = null;
       })
       .addCase(fetchScreeningSummary.fulfilled, (state, action) => {
         if (state.admissionNumber !== action.meta.arg.admissionNumber) {

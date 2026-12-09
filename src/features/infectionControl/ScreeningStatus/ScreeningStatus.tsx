@@ -56,13 +56,20 @@ export function ScreeningStatus({
     dispatch(fetchScreeningSummary({ admissionNumber }));
   };
 
-  // the details of this admission, once loaded: fresher than the prescription
+  // the details of this admission, the last ones read (kept while a reload
+  // runs): fresher than the prescription. Without INFECTION_CONTROL (turned
+  // off since the screening opened) they say nothing, and the prescription's
+  // status stands
+  const ownState = summaryState.admissionNumber === admissionNumber;
   const summary =
-    summaryState.admissionNumber === admissionNumber &&
-    summaryState.status === "succeeded"
-      ? summaryState.data
-      : null;
-  const currentStatus = summary?.enabled
+    ownState && summaryState.data?.enabled ? summaryState.data : null;
+  const loading = ownState && summaryState.status === "loading";
+  const failed = ownState && summaryState.status === "failed";
+  const disabled =
+    ownState &&
+    summaryState.status === "succeeded" &&
+    summaryState.data?.enabled === false;
+  const currentStatus = summary
     ? summary.followed
       ? (summary.status ?? null)
       : null
@@ -123,7 +130,7 @@ export function ScreeningStatus({
         onCancel={() => setOpen(false)}
         footer={null}
       >
-        {summary ? (
+        {summary && !loading && !failed ? (
           <ScreeningSummary
             summary={summary}
             onClose={() => setOpen(false)}
@@ -131,10 +138,8 @@ export function ScreeningStatus({
           />
         ) : (
           <ScreeningSummaryPending
-            failed={
-              summaryState.admissionNumber === admissionNumber &&
-              summaryState.status === "failed"
-            }
+            failed={failed}
+            disabled={disabled}
             onRetry={load}
             onClose={() => setOpen(false)}
           />

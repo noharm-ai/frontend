@@ -228,6 +228,65 @@ test("the dot follows the details, fresher than the prescription", async ({
   await expectStatus(page, "2", "Revisado", GREEN);
 });
 
+test("the dot doesn't step back while the details are read again", async ({
+  page,
+  mockApi,
+}) => {
+  // the first read answers at once; the second waits until released
+  let reads = 0;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  mockApi.override(SUMMARY, async (route) => {
+    reads++;
+    if (reads > 1) {
+      await held;
+    }
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify(summary({ status: 2 }).json),
+    });
+  });
+
+  await openScreening(page, mockApi, WITH_FEATURE, 1);
+  await ccihButton(page).click();
+  await expect(page.getByTestId("infection-control-summary")).toBeVisible();
+  await expectStatus(page, "2", "Revisado", GREEN);
+  await page.getByRole("button", { name: "Fechar" }).last().click();
+
+  // reading again: the window waits, the dot keeps what it last read
+  await ccihButton(page).click();
+  await expect(
+    page.getByTestId("infection-control-summary-pending"),
+  ).toBeVisible();
+  await expectStatus(page, "2", "Revisado", GREEN);
+
+  release();
+  await expect(page.getByTestId("infection-control-summary")).toBeVisible();
+  await expectStatus(page, "2", "Revisado", GREEN);
+});
+
+test("says when the infection control was turned off", async ({
+  page,
+  mockApi,
+}) => {
+  // the feature was turned off after the screening was opened
+  mockApi.override(SUMMARY, {
+    json: { status: "success", data: { enabled: false } },
+  });
+
+  await openScreening(page, mockApi, WITH_FEATURE, 2);
+  await ccihButton(page).click();
+
+  await expect(
+    page.getByTestId("infection-control-summary-disabled"),
+  ).toHaveText("O controle de infecção não está ativo neste hospital.");
+  await expect(page.getByTestId("infection-control-summary")).toHaveCount(0);
+  // the button keeps the status the prescription brought
+  await expectStatus(page, "2", "Revisado", GREEN);
+});
+
 test("lists the reasons that keep the patient pending", async ({
   page,
   mockApi,

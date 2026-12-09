@@ -331,13 +331,19 @@ function EvaluationCard({ evaluation, drugName }: EvaluationCardProps) {
 
 interface ScreeningSummaryPendingProps {
   failed: boolean;
+  // the schema doesn't have INFECTION_CONTROL: there are no details to show
+  disabled?: boolean;
   onRetry: () => void;
   onClose: () => void;
 }
 
-/** The details window while they load, or when they could not be loaded */
+/**
+ * The details window while they load, when they could not be loaded, or when
+ * the infection control is off
+ */
 export function ScreeningSummaryPending({
   failed,
+  disabled = false,
   onRetry,
   onClose,
 }: ScreeningSummaryPendingProps) {
@@ -359,7 +365,14 @@ export function ScreeningSummaryPending({
         </div>
       </header>
 
-      {failed ? (
+      {disabled ? (
+        <div
+          className="summary-hint"
+          data-testid="infection-control-summary-disabled"
+        >
+          {t("infectionControl.screeningStatus.disabled")}
+        </div>
+      ) : failed ? (
         <div
           className="summary-error"
           data-testid="infection-control-summary-error"

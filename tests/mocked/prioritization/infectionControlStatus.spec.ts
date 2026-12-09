@@ -128,3 +128,79 @@ test("has no filter without the feature", async ({ page, mockApi }) => {
   await expect(page.locator("#patientStatus")).toBeAttached();
   await expect(page.locator("#infectionControlStatus")).toHaveCount(0);
 });
+
+test("a status kept from a schema with the feature is not sent without it", async ({
+  page,
+  mockApi,
+}) => {
+  await loginWithFeatures(page, mockApi, ["INFECTION_CONTROL"]);
+  mockApi.override("POST /prescriptions", { json: rows([1]) });
+
+  await page.goto("/priorizacao/pacientes/cards");
+  await page.getByRole("button", { name: "Ver mais" }).click();
+  await page
+    .locator(".ant-select")
+    .filter({ has: page.locator("#infectionControlStatus") })
+    .click();
+  await page
+    .locator(".ant-select-dropdown")
+    .getByText("Pendente", { exact: true })
+    .click();
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "search" })
+    .first()
+    .click();
+  await expect
+    .poll(() => lastListBody(mockApi).infectionControlStatus)
+    .toEqual([1]);
+
+  const moreFilters = page
+    .getByRole("button", { name: "Ver mais" })
+    .locator(".ant-badge-count");
+  const countWithFeature = Number(await moreFilters.getAttribute("title"));
+  expect(countWithFeature).toBeGreaterThan(0);
+
+  // the same filter, persisted, once the feature is off (turned off, or
+  // another schema): its field is gone, so it's neither sent nor counted
+  await page.waitForFunction(() =>
+    (localStorage.getItem("persist:app") ?? "").includes(
+      "infectionControlStatus",
+    ),
+  );
+  await page.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem("persist:user")!);
+    const account = JSON.parse(raw.account);
+    account.features = [];
+    raw.account = JSON.stringify(account);
+    localStorage.setItem("persist:user", JSON.stringify(raw));
+    location.reload();
+  });
+  await page.waitForLoadState();
+  await expect(page.getByRole("button", { name: "Ver mais" })).toBeVisible();
+  if (countWithFeature === 1) {
+    await expect(moreFilters).toHaveCount(0);
+  } else {
+    await expect(moreFilters).toHaveAttribute(
+      "title",
+      String(countWithFeature - 1),
+    );
+  }
+  const posts = mockApi.requests.filter((r) => r.path === "/prescriptions");
+  const before = posts.length;
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "search" })
+    .first()
+    .click();
+  await expect
+    .poll(
+      () => mockApi.requests.filter((r) => r.path === "/prescriptions").length,
+    )
+    .toBeGreaterThan(before);
+  expect(lastListBody(mockApi).infectionControlStatus).toEqual([]);
+
+  await page.getByRole("button", { name: "Ver mais" }).click();
+  await expect(page.locator("#patientStatus")).toBeAttached();
+  await expect(page.locator("#infectionControlStatus")).toHaveCount(0);
+});
