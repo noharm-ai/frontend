@@ -113,6 +113,14 @@ export function defaultHandlers(): Record<string, Handler> {
         },
       },
     },
+    // the interventions infection control registered for the admission, and
+    // what a new one can be registered on: none by default
+    "GET /infection-control/admission/:admissionNumber/interventions": {
+      json: {
+        status: "success",
+        data: { interventions: [], targets: { drugs: [], patient: null } },
+      },
+    },
     // the clinical note types of a review's note: none active by default, so
     // a review is saved without a note
     "GET /infection-control/clinical-note-types": emptyList,
@@ -123,6 +131,10 @@ export function defaultHandlers(): Record<string, Handler> {
     },
     "POST /infection-control/admissions": {
       json: { status: "success", data: { count: 0, admissions: [] } },
+    },
+    // the worklist's status refresh, when it gets the focus back
+    "POST /infection-control/admissions/status": {
+      json: { status: "success", data: [] },
     },
     // the infection control settings (Configuração, on the worklist): no
     // antimicrobial exempt from review, and the default timeline exams

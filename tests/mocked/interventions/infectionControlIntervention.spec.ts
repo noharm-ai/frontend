@@ -2,9 +2,10 @@ import { test, expect } from "../support/mockApi";
 import { loadFixture } from "../support/defaultHandlers";
 
 /**
- * Interventions recorded by an infection control review
- * (POST /infection-control/review with createIntervention) carry
- * idInfectionControlEvaluation. Anyone who changes interventions may edit and
+ * Interventions registered by infection control (by a review, POST
+ * /infection-control/review with createIntervention, which also carry
+ * idInfectionControlEvaluation, or by its intervention area) come with
+ * infectionControl. Anyone who changes interventions may edit and
  * close them: the screening tags them, and both the intervention form
  * (src/components/Forms/Intervention) and the outcome form
  * (features/intervention/InterventionOutcome, from GET
@@ -18,6 +19,7 @@ const icIntervention = {
   idPrescription: "199",
   idPrescriptionDrug: "9001",
   idInfectionControlEvaluation: "501",
+  infectionControl: true,
   admissionNumber: 9999,
   drugName: "Dipirona 500mg",
   status: "s",

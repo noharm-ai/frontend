@@ -56,7 +56,7 @@ function ChooseInterventionModal({
                 {moment(i.date).format("DD/MM/YYYY HH:mm")}
               </div>
               <div className="description">{i.reasonDescription}</div>
-              {i.idInfectionControlEvaluation && (
+              {i.infectionControl && (
                 <div className="description">
                   {translate("interventionForm.infectionControlTag")}
                 </div>

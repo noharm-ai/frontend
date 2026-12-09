@@ -253,7 +253,10 @@
     "responsiblePhysician": "Responsible physician",
     "pepLink": "Open PEP",
     "openDischargeSummary": "Open Discharge Summary",
-    "navigatePatient": "Navigate Patient"
+    "navigatePatient": "Navigate Patient",
+    "navigateAgainTitle": "Patient already navigated",
+    "navigateAgainContent": "This patient was already copied to navigation. Do you want to navigate the patient again?",
+    "navigateAgainOk": "Navigate anyway"
   },
   "screeningBody": {
     "tabDrugs": "Drugs",
@@ -713,7 +716,10 @@
 
     "btnSave": "Save",
     "btnUndo": "Undo",
-    "btnCancel": "Cancel"
+    "btnCancel": "Cancel",
+    "btnSaveAndMark": "Save and mark as {{status}}",
+    "undone": "Intervention undone!",
+    "closed": "This intervention can't be changed: it already has an outcome"
   },
 
   "prescriptionDrugForm": {
@@ -1185,7 +1191,8 @@
     "not_validated": "Not Validated",
     "tube": "Feeding Tube",
     "no_dosemax": "No Maximum Dose",
-    "no_allergy_alert": "No Allergy Alert"
+    "no_allergy_alert": "No Allergy Alert",
+    "no_unitconversion": "No Unit Conversion"
   },
 
   "protocolType": {
@@ -2007,6 +2014,44 @@
       "timelineOutOfRange": "out of range",
       "timelineReference": "ref. {{min}} to {{max}}",
       "timelineLoadError": "Could not load the exam history"
+    },
+    "interventions": {
+      "title": "Interventions",
+      "register": "Register intervention",
+      "empty": "No intervention registered by infection control",
+      "loadError": "Could not load the interventions",
+      "patient": "Patient",
+      "fromReview": "Review",
+      "substitute": "Replace with",
+      "outcome": "Outcome",
+      "viewOutcome": "View outcome",
+      "undoOutcome": "Undo outcome",
+      "noTarget": "The admission has no prescription to register an intervention on",
+      "edit": "Edit",
+      "close": "Close",
+      "filter": "Filter interventions",
+      "filters": {
+        "all": "All",
+        "pending": "Pending",
+        "accepted": "Accepted",
+        "notAccepted": "Not accepted"
+      },
+      "emptyFilter": "No intervention in this filter.",
+      "drug": "Drug",
+      "onPatient": "Interventions on the patient",
+      "count_one": "{{count}} intervention",
+      "count_other": "{{count}} interventions",
+      "waiting_one": "{{count}} waiting",
+      "waiting_other": "{{count}} waiting",
+      "pending": "Waiting for outcome",
+      "outcomeLabel": "Outcome:",
+      "changeOutcome": "Change outcome",
+      "outcomes": {
+        "a": "Accepted",
+        "n": "Not accepted",
+        "j": "Not accepted with justification",
+        "x": "Does not apply"
+      }
     },
     "cultures": {
       "title": "Cultures",

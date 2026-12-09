@@ -16,7 +16,7 @@ import {
 } from "@ant-design/icons";
 
 import { useAppDispatch, useAppSelector } from "src/store";
-import { Creators as UserCreators } from "store/ducks/user";
+import { setAccountField } from "features/user/UserSlice";
 import notification from "components/notification";
 import Button from "components/Button";
 import Progress from "components/Progress";
@@ -205,7 +205,7 @@ export function TrainingPlayer() {
       // them is only refreshed on the next login
       if (response.payload?.data?.training) {
         dispatch(
-          UserCreators.userSetAccountField({
+          setAccountField({
             training: response.payload.data.training,
           }),
         );

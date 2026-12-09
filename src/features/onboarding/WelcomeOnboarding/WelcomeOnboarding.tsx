@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 
 import { useAppDispatch, useAppSelector } from "src/store";
-import { Creators as UserCreators } from "store/ducks/user";
+import { setAccountField } from "features/user/UserSlice";
 import api from "services/api";
 import { FeatureService } from "services/FeatureService";
 import Feature from "models/Feature";
@@ -29,9 +29,7 @@ export function WelcomeOnboarding() {
     integrationStatus === IntegrationStatus.PRODUCTION;
 
   const markAsSeen = () => {
-    dispatch(
-      UserCreators.userSetAccountField({ onboardingStatus: "onboarded" }),
-    );
+    dispatch(setAccountField({ onboardingStatus: "onboarded" }));
     api.completeOnboarding().catch(() => {
       // if it fails, the modal shows again on the next login
     });

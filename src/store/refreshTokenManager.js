@@ -8,10 +8,9 @@ import { checkForNewVersion } from "features/appVersion/appVersionCheck";
 
 import { store } from "store/index";
 import { Creators as AuthCreators } from "./ducks/auth";
-import { Creators as UserCreators } from "./ducks/user";
+import { logout as userLogout } from "features/user/UserSlice";
 
 const { authSetRefreshTokenPromise, authDelIdentify } = AuthCreators;
-const { userLogout } = UserCreators;
 
 // Starts a refresh, storing the in-flight promise in the shared gate
 // (auth.refreshTokenPromise) so concurrent callers rendezvous on one request.

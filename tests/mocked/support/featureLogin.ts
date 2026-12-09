@@ -192,7 +192,8 @@ export async function waitForPersistedLogin(
     const segments = read("segments");
 
     return (
-      user?.isLogged === true &&
+      // the logged account (the user state has no isLogged flag)
+      Boolean(user?.account?.userId) &&
       JSON.stringify(user.account?.features) === expected.features &&
       JSON.stringify(user.account?.permissions) === expected.permissions &&
       JSON.stringify(segments?.list) === expected.segments &&

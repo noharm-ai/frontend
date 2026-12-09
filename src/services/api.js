@@ -920,10 +920,24 @@ api.infectionControl.followAdmission = (admissionNumber) =>
     {},
     setHeaders(),
   );
+// the interventions infection control registered for the admission, and
+// what a new one can be registered on (its running antimicrobials, the patient)
+api.infectionControl.getInterventions = (admissionNumber) =>
+  instance.get(
+    `/infection-control/admission/${admissionNumber}/interventions`,
+    setHeaders(),
+  );
 api.infectionControl.saveReview = (params = {}) =>
   instance.post(`/infection-control/review`, params, setHeaders());
 api.infectionControl.listAdmissions = (params = {}) =>
   instance.post(`/infection-control/admissions`, params, setHeaders());
+// the status of the admissions the worklist shows (lightweight refresh)
+api.infectionControl.listAdmissionsStatus = (admissionNumbers) =>
+  instance.post(
+    `/infection-control/admissions/status`,
+    { admissionNumbers },
+    setHeaders(),
+  );
 // one batch per call, resumed after the `next` of the previous one
 api.infectionControl.backfill = (params = {}) =>
   instance.post(`/infection-control/backfill`, params, setHeaders());

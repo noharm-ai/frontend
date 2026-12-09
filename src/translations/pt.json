@@ -253,7 +253,10 @@
     "responsiblePhysician": "Médico responsável",
     "pepLink": "Abrir PEP",
     "openDischargeSummary": "Abrir Sumário de Alta",
-    "navigatePatient": "Navegar Paciente"
+    "navigatePatient": "Navegar Paciente",
+    "navigateAgainTitle": "Paciente já navegado",
+    "navigateAgainContent": "Este paciente já foi copiado para a navegação anteriormente. Deseja navegar o paciente novamente?",
+    "navigateAgainOk": "Navegar mesmo assim"
   },
   "screeningBody": {
     "tabDrugs": "Medicamentos",
@@ -716,7 +719,10 @@
 
     "btnSave": "Salvar",
     "btnUndo": "Desfazer intervenção",
-    "btnCancel": "Cancelar"
+    "btnCancel": "Cancelar",
+    "btnSaveAndMark": "Salvar e marcar como {{status}}",
+    "undone": "Intervenção desfeita com sucesso!",
+    "closed": "Esta intervenção não pode ser alterada, pois já possui desfecho cadastrado"
   },
 
   "prescriptionDrugForm": {
@@ -1193,7 +1199,8 @@
     "not_validated": "Sem validação",
     "tube": "Sonda",
     "no_dosemax": "Sem dose máxima",
-    "no_allergy_alert": "Sem alerta de alergia"
+    "no_allergy_alert": "Sem alerta de alergia",
+    "no_unitconversion": "Sem conversão de unidade"
   },
 
   "protocolType": {
@@ -2017,6 +2024,44 @@
       "timelineOutOfRange": "fora da referência",
       "timelineReference": "ref. {{min}} a {{max}}",
       "timelineLoadError": "Não foi possível carregar o histórico dos exames"
+    },
+    "interventions": {
+      "title": "Intervenções",
+      "register": "Registrar intervenção",
+      "empty": "Nenhuma intervenção registrada pelo controle de infecção",
+      "loadError": "Não foi possível carregar as intervenções",
+      "patient": "Paciente",
+      "fromReview": "Revisão",
+      "substitute": "Substituir por",
+      "outcome": "Desfecho",
+      "viewOutcome": "Ver desfecho",
+      "undoOutcome": "Desfazer desfecho",
+      "noTarget": "Atendimento sem prescrição para registrar uma intervenção",
+      "edit": "Editar",
+      "close": "Fechar",
+      "filter": "Filtrar intervenções",
+      "filters": {
+        "all": "Todas",
+        "pending": "Pendentes",
+        "accepted": "Aceitas",
+        "notAccepted": "Não aceitas"
+      },
+      "emptyFilter": "Nenhuma intervenção neste filtro.",
+      "drug": "Medicamento",
+      "onPatient": "Intervenções no paciente",
+      "count_one": "{{count}} intervenção",
+      "count_other": "{{count}} intervenções",
+      "waiting_one": "{{count}} aguardando",
+      "waiting_other": "{{count}} aguardando",
+      "pending": "Aguardando desfecho",
+      "outcomeLabel": "Desfecho:",
+      "changeOutcome": "Alterar desfecho",
+      "outcomes": {
+        "a": "Aceita",
+        "n": "Não aceita",
+        "j": "Não aceita com justificativa",
+        "x": "Não se aplica"
+      }
     },
     "cultures": {
       "title": "Culturas",

@@ -2,11 +2,10 @@ import { isEmpty } from "lodash";
 
 import { store } from "store";
 import { Creators as AuthCreators } from "../store/ducks/auth";
-import { Creators as UserCreators } from "../store/ducks/user";
+import { logout as userLogout } from "../features/user/UserSlice";
 import { getStorageItem } from "./storage";
 
 const { authDelIdentify } = AuthCreators;
-const { userLogout } = UserCreators;
 
 export const passwordValidation = {
   regex: /^(?=.*[A-Z])(?=.*[0-9])(?=.*[a-z]).{8,}$/,

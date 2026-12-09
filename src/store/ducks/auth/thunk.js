@@ -4,7 +4,11 @@ import api from "services/api";
 import appInfo from "utils/appInfo";
 import { errorHandler } from "utils";
 import { segmentsFetchListSuccess } from "features/segments/SegmentsSlice";
-import { Creators as UserCreators } from "../user";
+import {
+  logout as userLogout,
+  setLoginStart as userSetLoginStart,
+  setCurrentUser as userSetCurrentUser,
+} from "features/user/UserSlice";
 import { Creators as AuthCreators } from "./index";
 import {
   setConfig as appSetConfig,
@@ -20,7 +24,6 @@ import { fetchPendingActionTickets } from "src/features/support/SupportSlice";
 import { setNotifications } from "features/notifications/NotificationsSlice";
 import { setStorageItem, removeStorageItem } from "utils/storage";
 
-const { userLogout, userSetLoginStart, userSetCurrentUser } = UserCreators;
 const { authSetErrorIdentify, authDelIdentify } = AuthCreators;
 
 export const oauthLoginThunk = (params) => async (dispatch) => {
@@ -39,13 +42,14 @@ export const oauthLoginThunk = (params) => async (dispatch) => {
       return;
     }
 
-    setUser(data.data, true, dispatch);
+    setUser(data.data, dispatch);
     resolve(data.data);
   });
 };
 
+// keepMeLogged (the login checkbox) is only kept out of the request
 export const loginThunk =
-  ({ keepMeLogged, ...userIndentify }) =>
+  ({ keepMeLogged: _keepMeLogged, ...userIndentify }) =>
   async (dispatch) => {
     return new Promise(async (resolve, reject) => {
       resetReduxState(dispatch);
@@ -62,7 +66,7 @@ export const loginThunk =
         return;
       }
 
-      setUser(data, keepMeLogged, dispatch);
+      setUser(data, dispatch);
 
       resolve(data);
     });
@@ -82,7 +86,7 @@ export const logoutThunk = () => {
   };
 };
 
-export const setUser = (userData, keepMeLogged, dispatch) => {
+export const setUser = (userData, dispatch) => {
   const {
     userId,
     userName,
@@ -153,7 +157,7 @@ export const setUser = (userData, keepMeLogged, dispatch) => {
 
   dispatch(segmentsFetchListSuccess(segments));
   dispatch(appSetCurrentVersion(appInfo.version));
-  dispatch(userSetCurrentUser(user, keepMeLogged));
+  dispatch(userSetCurrentUser(user));
   dispatch(
     appSetConfig({
       nameUrl,

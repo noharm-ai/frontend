@@ -162,7 +162,7 @@ export const InterventionView = ({
       {showReasons && (
         <Descriptions.Item label={`${t("labels.reasons")}:`} span={4}>
           {intervention.reasonDescription}
-          {intervention.idInfectionControlEvaluation && (
+          {intervention.infectionControl && (
             <Tag style={{ marginLeft: "8px" }}>
               {t("interventionForm.infectionControlTag")}
             </Tag>
@@ -482,7 +482,7 @@ const columns = (
       render: (text, record) => (
         <>
           {text}
-          {record.idInfectionControlEvaluation && (
+          {record.infectionControl && (
             <div>
               <Tag>{t("interventionForm.infectionControlTag")}</Tag>
             </div>

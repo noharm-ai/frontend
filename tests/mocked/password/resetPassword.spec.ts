@@ -5,7 +5,7 @@ import type { MockApi } from "../support/mockApi";
 
 /**
  * Password recovery, step two: the page behind the link sent by e-mail
- * (/reset/:token, src/components/Password).
+ * (/reset/:token, features/password/ResetPassword).
  *
  * The token is read straight from the URL and posted back with the new
  * password, so this page is the only one where a wrong or expired token has to
