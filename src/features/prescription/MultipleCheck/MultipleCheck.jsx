@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import { useSelector, useDispatch, useStore } from "react-redux";
 import { useTranslation } from "react-i18next";
 import { CheckCircleOutlined, CheckOutlined } from "@ant-design/icons";
@@ -22,11 +22,18 @@ import { multipleCheckUpdateStatusThunk } from "store/ducks/prescriptions/thunk"
 
 import { Form } from "styles/Form.style";
 
-export default function MultipleCheck({ open, setOpen }) {
+export default function MultipleCheck({ open, setOpen, skippedCount = 0 }) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
   const store = useStore();
-  const list = useSelector((state) => state.prescriptionv2.multipleCheck.list);
+  const fullList = useSelector(
+    (state) => state.prescriptionv2.multipleCheck.list,
+  );
+  // second guard: a prescription already checked is refused by the API
+  const list = useMemo(
+    () => fullList.filter((item) => item.status !== "s"),
+    [fullList],
+  );
   const [checkStatus, setCheckStatus] = useState("idle");
   const [checkErrorMessage, setCheckErrorMessage] = useState([]);
   const [progressPercentage, setProgressPercentage] = useState(0);
@@ -320,6 +327,17 @@ export default function MultipleCheck({ open, setOpen }) {
 
       {checkStatus === "idle" && (
         <>
+          {skippedCount > 0 && (
+            <Alert
+              type="info"
+              showIcon
+              data-kb="prioritization.multipleCheck.skipped"
+              style={{ marginBottom: "15px" }}
+              title={t("messages.multipleCheckSkipped", {
+                count: skippedCount,
+              })}
+            />
+          )}
           <p>Os registros abaixo serão checados:</p>
 
           <CardTable

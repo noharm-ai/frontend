@@ -821,6 +821,8 @@
   },
 
   "messages": {
+    "multipleCheckSkipped": "Foram ignoradas {{count}} prescrição(ões) selecionada(s) que já estavam checadas.",
+    "multipleCheckNothingToCheck": "Todas as prescrições selecionadas já estão checadas. Nada a checar.",
     "protocolDescriptionUnavailable": "A descrição deste protocolo não está disponível.",
     "draftApplied": "Rascunho aplicado",
     "rateLimitWaiting": "Limite de requisições atingido. A operação continua sozinha em cerca de {{seconds}} segundo(s)."
