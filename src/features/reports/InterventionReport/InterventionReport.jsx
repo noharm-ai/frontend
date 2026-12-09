@@ -107,6 +107,10 @@ export default function InterventionReport() {
       label: "Tipo de economia",
       type: "list",
     },
+    infectionControl: {
+      label: "Registrada pelo controle de infecção",
+      type: "yesNo",
+    },
   };
 
   return (

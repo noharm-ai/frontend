@@ -64,6 +64,17 @@ export const filtersToDescription = (filters, filtersConfig) => {
         type: "undefined",
       };
 
+      if (config?.type === "yesNo") {
+        // tri-state filter: true, false or "" for all
+        if (filters[k] !== true && filters[k] !== false) {
+          return null;
+        }
+
+        return `<strong>${config.label}:</strong> ${
+          filters[k] ? "Sim" : "Não"
+        }`;
+      }
+
       if (isEmpty(filters[k]) && filters[k] !== true) {
         return null;
       }

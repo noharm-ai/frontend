@@ -153,7 +153,8 @@ export function InterventionConsolidatedReport() {
       insurance: params.insurance,
       reason: params.reason,
       infection_control:
-        params.infectionControl === true || params.infectionControl === false
+        FeatureService.has(Feature.INFECTION_CONTROL) &&
+        (params.infectionControl === true || params.infectionControl === false)
           ? params.infectionControl
           : null,
     };

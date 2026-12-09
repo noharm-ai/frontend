@@ -155,7 +155,7 @@ export function SecondaryFilters() {
                 data-kb="reports.interventionConsolidated.infectionControlFilter"
               >
                 <div className="form-label">
-                  <label>{t("labels.recordedByInfectionControl")}?</label>
+                  <label>Registrada pelo controle de infecção?</label>
                 </div>
                 <div className="form-input">
                   <Radio.Group

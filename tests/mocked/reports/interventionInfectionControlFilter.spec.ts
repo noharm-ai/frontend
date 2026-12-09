@@ -65,7 +65,7 @@ const ROWS: Row[] = [
   buildRow(4),
 ];
 
-function mockNormalReport(mockApi: any) {
+function mockNormalReport(mockApi: any, rows: Row[] = ROWS) {
   mockApi.override("GET /reports/general/INTERVENTION", {
     json: {
       status: "success",
@@ -79,10 +79,10 @@ function mockNormalReport(mockApi: any) {
       dateRange: "70",
       updatedAt: REFERENCE.format("YYYY-MM-DDTHH:mm:ss"),
       version: "1.0",
-      count: ROWS.length,
+      count: rows.length,
       type: "current",
     },
-    body: ROWS,
+    body: rows,
   };
 
   mockApi.override("GET /cache/intervention.json.gz", (route: any) =>
@@ -142,6 +142,22 @@ test.describe("with infection control", () => {
     await filter.getByText("Todos", { exact: true }).click();
     await page.locator(".gtm-btn-search").click();
     await expect(totalInterventions(page)).toHaveText("4");
+  });
+
+  test("normal report: a file built before the flag disables the filter", async ({
+    page,
+    mockApi,
+  }) => {
+    mockNormalReport(mockApi, [buildRow(1), buildRow(2)]);
+    await loginWithFeatures(page, mockApi, ["INFECTION_CONTROL"]);
+
+    await page.goto(REPORT_URL);
+    await expect(totalInterventions(page)).toHaveText("2", { timeout: 15000 });
+
+    await openMoreFilters(page);
+    const filter = page.locator(NORMAL_FILTER);
+    await expect(filter.getByRole("radio", { name: "Sim" })).toBeDisabled();
+    await expect(filter).toContainText("Indisponível neste arquivo");
   });
 
   test("consolidated report: sends the infection control filter", async ({

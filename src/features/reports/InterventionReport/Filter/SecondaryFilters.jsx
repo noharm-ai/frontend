@@ -1,6 +1,5 @@
 import React, { useContext } from "react";
 import { useSelector } from "react-redux";
-import { useTranslation } from "react-i18next";
 
 import Heading from "components/Heading";
 import { Col, Row } from "components/Grid";
@@ -11,7 +10,6 @@ import { HIDDEN_NAME } from "utils/report";
 import { Select, Radio, SelectCustom } from "components/Inputs";
 
 export default function SecondaryFilters() {
-  const { t } = useTranslation();
   const { values, setFieldValue } = useContext(AdvancedFilterContext);
   const hideNames = FeatureService.has(Feature.HIDE_NAMES);
   const responsibles = useSelector(
@@ -38,6 +36,9 @@ export default function SecondaryFilters() {
   );
   const tags = useSelector((state) => state.reportsArea.intervention.tags);
   const status = useSelector((state) => state.reportsArea.intervention.status);
+  const hasInfectionControl = useSelector(
+    (state) => state.reportsArea.intervention.hasInfectionControl
+  );
 
   const yesNoOptions = [
     { label: "Sim", value: true },
@@ -120,7 +121,7 @@ export default function SecondaryFilters() {
           data-kb="reports.intervention.infectionControlFilter"
         >
           <Heading as="label" $size="14px">
-            {t("labels.recordedByInfectionControl")}?
+            Registrada pelo controle de infecção?
           </Heading>
           <Radio.Group
             style={{ marginTop: "5px" }}
@@ -130,7 +131,14 @@ export default function SecondaryFilters() {
             }
             value={values.infectionControl}
             optionType="button"
+            disabled={status !== "loading" && !hasInfectionControl}
           />
+          {status !== "loading" && !hasInfectionControl && (
+            <div style={{ opacity: 0.6, fontSize: "13px", marginTop: "5px" }}>
+              Indisponível neste arquivo: gerado antes da marcação do controle
+              de infecção.
+            </div>
+          )}
         </Col>
       )}
       <Col md={24} xl={16} xxl={14}>
