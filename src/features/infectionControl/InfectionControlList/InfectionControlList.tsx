@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Affix,
   Alert,
   Button,
   Empty,
@@ -11,7 +12,6 @@ import {
   Tooltip,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import type { SorterResult } from "antd/es/table/interface";
 import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 
@@ -21,6 +21,7 @@ import { InfectionControlStatusEnum } from "models/InfectionControlEnum";
 import Permission from "models/Permission";
 import PermissionService from "services/PermissionService";
 import { formatDate, formatDateTime } from "utils/date";
+import { formatAge } from "utils/transformers/utils";
 import { peekPatient, subscribe } from "utils/patientCache";
 import { PageCard } from "styles/Utils.style";
 import { useIsMobile } from "hooks/useIsMobile";
@@ -43,10 +44,11 @@ import {
   loadHiddenColumns,
   saveHiddenColumns,
   saveSort,
+  sortToParam,
   WorklistColumn,
-  DEFAULT_SORT,
   IWorklistSort,
 } from "../worklistPreferences";
+import { awareScoreColor, globalScoreColor } from "../scoreColors";
 import { describePending } from "../followUp";
 import { Header, StateBox } from "../InfectionControl/InfectionControl.style";
 import { InfectionControlSettings } from "../InfectionControlSettings/InfectionControlSettings";
@@ -55,6 +57,7 @@ import { WorklistCards } from "./WorklistCards/WorklistCards";
 import { WorklistColumns } from "./WorklistColumns/WorklistColumns";
 import { WorklistSort } from "./WorklistSort/WorklistSort";
 import { WorklistFilter } from "./WorklistFilter/WorklistFilter";
+import { ScoreBadge } from "./ScoreBadge/ScoreBadge";
 import { ListBox, ListInfo } from "./InfectionControlList.style";
 
 /** Lower case without accents, to compare names as typed */
@@ -79,8 +82,9 @@ function usePatientNameUpdates(active: boolean) {
 }
 
 /**
- * /controle-infeccao: the patients the infection control follows, the ones
- * pending longest first (or by global score), with why they are
+ * /controle-infeccao: the patients the infection control follows, by default
+ * the highest AWaRe score first, then the ones pending longest (the order
+ * chosen in "Priorizar por", the only place it changes), with why they are
  * pending and when they are due. The order and the columns shown are kept in
  * this browser
  */
@@ -101,6 +105,7 @@ export function InfectionControlList() {
   const [hiddenColumns, setHiddenColumns] =
     useState<WorklistColumn[]>(loadHiddenColumns);
   const [searchText, setSearchText] = useState("");
+  const [affixed, setAffixed] = useState(false);
   const [page, setPage] = useState(1);
   const search = normalize(useDeferredValue(searchText));
 
@@ -131,8 +136,7 @@ export function InfectionControlList() {
   // loads it again
   const changeSort = (value: IWorklistSort) => {
     trackInfectionControlAction(TrackedInfectionControlAction.CHANGE_ORDER, {
-      order: value.orderBy,
-      direction: value.orderDirection,
+      order: sortToParam(value),
     });
     saveSort(value);
     dispatch(setSort(value));
@@ -189,16 +193,100 @@ export function InfectionControlList() {
   const now = dayjs();
   const isPast = (date: string | null) => !!date && dayjs(date).isBefore(now);
 
+  // the AWaRe group the score's color stands for
+  const awareLevelHint = (level: number | null) =>
+    level
+      ? t("infectionControl.worklist.awareScoreLevel", {
+          group: t(`culture.awareLevel.${level}`),
+        })
+      : undefined;
+
+  const isShown = (column: WorklistColumn) => !hiddenColumns.includes(column);
+
+  // how long ago, short: the full date is one hover away
+  const since = (date: string) => {
+    const minutes = Math.max(now.diff(dayjs(date), "minute"), 0);
+    if (minutes < 60)
+      return t("infectionControl.worklist.sinceMinutes", { count: minutes });
+    const hours = Math.floor(minutes / 60);
+    if (hours < 48)
+      return t("infectionControl.worklist.sinceHours", { count: hours });
+    return t("infectionControl.worklist.sinceDays", {
+      count: Math.floor(hours / 24),
+    });
+  };
+
+  // a few columns, each grouping what goes together, so nothing wraps into
+  // a narrow column: the patient with the admission and where they are, the
+  // two deadlines together
   const allColumns: ColumnsType<IFollowedAdmission> = [
+    // the scores first; ordered only by "Priorizar por", not by the headers
+    {
+      title: (
+        <Tooltip title={t("infectionControl.worklist.globalScoreHint")}>
+          {t("infectionControl.worklist.globalScoreShort")}
+        </Tooltip>
+      ),
+      key: "globalScore",
+      align: "center",
+      width: 80,
+      render: (_, admission) => (
+        <ScoreBadge value={admission.globalScore} color={globalScoreColor} />
+      ),
+    },
+    {
+      title: (
+        <Tooltip title={t("infectionControl.worklist.awareScoreHint")}>
+          {t("infectionControl.worklist.awareScoreShort")}
+        </Tooltip>
+      ),
+      key: "awareScore",
+      align: "center",
+      width: 80,
+      render: (_, admission) => (
+        <ScoreBadge
+          value={admission.awareScore}
+          color={() => awareScoreColor(admission.awareScoreLevel)}
+          hint={awareLevelHint(admission.awareScoreLevel)}
+        />
+      ),
+    },
     {
       title: t("infectionControl.worklist.patient"),
       key: "patient",
-      render: (_, admission) =>
-        admission.idPatient ? (
-          <PatientNameCache idPatient={admission.idPatient} />
-        ) : (
-          "-"
-        ),
+      render: (_, admission) => (
+        <>
+          <div className="patient-name">
+            {admission.idPatient ? (
+              <PatientNameCache idPatient={admission.idPatient} />
+            ) : (
+              "-"
+            )}
+          </div>
+          {/* what a column of its own shows is left out here */}
+          <div className="muted">
+            {[
+              !isShown("admission") && (
+                <a
+                  key="admission"
+                  href={patientUrl(admission)}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={trackOpenPatient}
+                >
+                  {admission.admissionNumber}
+                </a>
+              ),
+              !isShown("department") && admission.department,
+              !isShown("bed") &&
+                admission.bed &&
+                `${t("infectionControl.worklist.bed")} ${admission.bed}`,
+            ]
+              .filter(Boolean)
+              .flatMap((part, index) => (index ? [" · ", part] : [part]))}
+          </div>
+        </>
+      ),
     },
     {
       title: t("infectionControl.worklist.admission"),
@@ -217,66 +305,113 @@ export function InfectionControlList() {
     {
       title: t("infectionControl.worklist.department"),
       key: "department",
-      render: (_, admission) => (
-        <>
-          <div>{admission.department ?? "-"}</div>
-          {admission.bed && (
-            <div className="muted">
-              {t("infectionControl.worklist.bed")} {admission.bed}
-            </div>
-          )}
-        </>
-      ),
+      render: (_, admission) => admission.department ?? "-",
+    },
+    {
+      title: t("infectionControl.worklist.bed"),
+      key: "bed",
+      render: (_, admission) => admission.bed ?? "-",
+    },
+    {
+      title: t("infectionControl.worklist.age"),
+      key: "age",
+      render: (_, admission) =>
+        admission.birthdate ? formatAge(admission.birthdate) : "-",
+    },
+    {
+      title: t("infectionControl.worklist.admissionDate"),
+      key: "admissionDate",
+      render: (_, admission) =>
+        admission.admissionDate ? formatDate(admission.admissionDate) : "-",
     },
     {
       title: t("infectionControl.worklist.status"),
       key: "status",
+      width: 130,
       render: (_, admission) => (
         <>
           <Tag color={InfectionControlStatusEnum.getColor(admission.status)}>
             {t(`infectionControl.followUp.status.${admission.status}`)}
           </Tag>
-          <div className="muted">
-            {t("infectionControl.followUp.since", {
+          <Tooltip
+            title={t("infectionControl.followUp.since", {
               date: formatDateTime(admission.statusDate),
             })}
-          </div>
+          >
+            <div className="muted status-since">
+              {since(admission.statusDate)}
+            </div>
+          </Tooltip>
         </>
       ),
     },
     {
-      title: (
-        <Tooltip title={t("infectionControl.worklist.globalScoreHint")}>
-          {t("infectionControl.worklist.globalScore")}
-        </Tooltip>
-      ),
-      key: "globalScore",
-      align: "center",
-      // ordered by the backend, before its limit cuts the list: a click
-      // orders by it, the highest first, another the lowest first, a third
-      // goes back to the default order
-      sorter: true,
-      sortDirections: ["descend", "ascend"],
-      sortOrder:
-        sort.orderBy !== "globalScore"
-          ? null
-          : sort.orderDirection === "desc"
-            ? "descend"
-            : "ascend",
-      render: (_, admission) => admission.globalScore ?? "-",
+      title: t("infectionControl.worklist.statusDate"),
+      key: "statusDate",
+      render: (_, admission) => formatDateTime(admission.statusDate),
     },
     {
       title: t("infectionControl.worklist.pendings"),
       key: "pendings",
+      render: (_, admission) => {
+        if (admission.pendings.length === 0) return "-";
+        const [first, ...others] = admission.pendings.map((pending) =>
+          describePending(pending, {}, t),
+        );
+        // the first one in the row, every one a hover away
+        return (
+          <div className="pending-cell">
+            <span className="pendings-first">{first}</span>
+            {others.length > 0 && (
+              <Tooltip
+                title={
+                  <ul style={{ margin: 0, paddingLeft: 16 }}>
+                    {[first, ...others].map((text, index) => (
+                      <li key={index}>{text}</li>
+                    ))}
+                  </ul>
+                }
+              >
+                <Tag className="pendings-more">+{others.length}</Tag>
+              </Tooltip>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: t("infectionControl.worklist.deadlines"),
+      key: "deadlines",
+      width: 150,
       render: (_, admission) =>
-        admission.pendings.length === 0 ? (
+        !admission.nextReviewDate && !admission.earliestValidUntil ? (
           "-"
         ) : (
-          <ul className="pendings">
-            {admission.pendings.map((pending) => (
-              <li key={pending.id}>{describePending(pending, {}, t)}</li>
-            ))}
-          </ul>
+          <div className="deadlines">
+            {(
+              [
+                ["deadlineReview", "nextReview", admission.nextReviewDate],
+                ["deadlineValidity", "validity", admission.earliestValidUntil],
+              ] as const
+            ).map(
+              ([label, hint, date]) =>
+                date && (
+                  <Tooltip
+                    key={label}
+                    title={t(`infectionControl.worklist.${hint}`)}
+                  >
+                    <div>
+                      <span className="muted">
+                        {t(`infectionControl.worklist.${label}`)}
+                      </span>{" "}
+                      <span className={isPast(date) ? "overdue" : ""}>
+                        {formatDate(date)}
+                      </span>
+                    </div>
+                  </Tooltip>
+                ),
+            )}
+          </div>
         ),
     },
     {
@@ -327,6 +462,47 @@ export function InfectionControlList() {
     (column) => !hiddenColumns.includes(column.key as WorklistColumn),
   );
 
+  const listInfo = (
+    <ListInfo
+      data-kb="infectionControl.worklist.search"
+      className={affixed && !isMobile ? "affixed" : ""}
+    >
+      <WorklistSort sort={sort} onChange={changeSort} />
+      <Input
+        placeholder={t("infectionControl.worklist.searchPlaceholder")}
+        style={{ width: isMobile ? "100%" : 300 }}
+        allowClear
+        value={searchText}
+        onChange={(event) => setSearchText(event.target.value)}
+        className={search ? "active" : ""}
+      />
+      <span className="list-count">
+        {t("infectionControl.worklist.patients")}
+        <Tag>
+          {search ? `${shownList.length} / ${list.length}` : list.length}
+        </Tag>
+      </span>
+      <div className="list-options">
+        {/* the cards on phones show every field, and page themselves */}
+        {!isMobile && (
+          <WorklistColumns hidden={hiddenColumns} onChange={changeColumns} />
+        )}
+        {/* the table's pages, above it; the table pages below too */}
+        {!isMobile && status === "succeeded" && (
+          <Pagination
+            className="list-pagination"
+            current={page}
+            pageSize={PAGE_SIZE}
+            total={shownList.length}
+            showSizeChanger={false}
+            hideOnSinglePage
+            onChange={changePage}
+          />
+        )}
+      </div>
+    </ListInfo>
+  );
+
   return (
     <>
       <Header>
@@ -352,44 +528,15 @@ export function InfectionControlList() {
       <WorklistFilter />
 
       <ListBox>
-        <ListInfo data-kb="infectionControl.worklist.search">
-          <WorklistSort sort={sort} onChange={changeSort} />
-          <Input
-            placeholder={t("infectionControl.worklist.searchPlaceholder")}
-            style={{ width: isMobile ? "100%" : 300 }}
-            allowClear
-            value={searchText}
-            onChange={(event) => setSearchText(event.target.value)}
-            className={search ? "active" : ""}
-          />
-          <span className="list-count">
-            {t("infectionControl.worklist.patients")}
-            <Tag>
-              {search ? `${shownList.length} / ${list.length}` : list.length}
-            </Tag>
-          </span>
-          <div className="list-options">
-            {/* the cards on phones show every field, and page themselves */}
-            {!isMobile && (
-              <WorklistColumns
-                hidden={hiddenColumns}
-                onChange={changeColumns}
-              />
-            )}
-            {/* the table's pages, above it; the table pages below too */}
-            {!isMobile && status === "succeeded" && (
-              <Pagination
-                className="list-pagination"
-                current={page}
-                pageSize={PAGE_SIZE}
-                total={shownList.length}
-                showSizeChanger={false}
-                hideOnSinglePage
-                onChange={changePage}
-              />
-            )}
-          </div>
-        </ListInfo>
+        {/* the order, search and pages stay in sight while the list scrolls;
+            not on phones, where the row wraps into half the screen */}
+        {isMobile ? (
+          listInfo
+        ) : (
+          <Affix offsetTop={0} onChange={(value) => setAffixed(!!value)}>
+            {listInfo}
+          </Affix>
+        )}
 
         {/* the closed ones grow without end: only the latest are listed,
             unless searched by admission number */}
@@ -456,19 +603,6 @@ export function InfectionControlList() {
               dataSource={shownList}
               loading={status === "loading" || status === "idle"}
               locale={{ emptyText: t("infectionControl.worklist.empty") }}
-              onChange={(_pagination, _filters, sorter, extra) => {
-                if (extra.action !== "sort") return;
-                const { columnKey, order } =
-                  sorter as SorterResult<IFollowedAdmission>;
-                changeSort(
-                  columnKey === "globalScore" && order
-                    ? {
-                        orderBy: "globalScore",
-                        orderDirection: order === "descend" ? "desc" : "asc",
-                      }
-                    : DEFAULT_SORT,
-                );
-              }}
               // paged in the browser: below the list here, above it next to
               // the list options
               pagination={{

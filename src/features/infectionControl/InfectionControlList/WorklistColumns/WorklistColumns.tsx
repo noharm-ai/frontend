@@ -2,7 +2,13 @@ import { useTranslation } from "react-i18next";
 import { Button, Checkbox, Popover, Tooltip } from "antd";
 import { TableOutlined } from "@ant-design/icons";
 
-import { WORKLIST_COLUMNS, WorklistColumn } from "../../worklistPreferences";
+import {
+  DEFAULT_COLUMNS,
+  DEFAULT_HIDDEN,
+  OPTIONAL_COLUMNS,
+  WORKLIST_COLUMNS,
+  WorklistColumn,
+} from "../../worklistPreferences";
 import { ColumnList } from "./WorklistColumns.style";
 
 interface WorklistColumnsProps {
@@ -11,8 +17,9 @@ interface WorklistColumnsProps {
 }
 
 /**
- * Chooses the worklist columns shown, kept in this browser by the caller. At
- * least one stays shown
+ * Chooses the worklist columns shown, kept in this browser by the caller: the
+ * default ones, then the optional ones ("Mais colunas"), hidden until added.
+ * At least one stays shown
  */
 export function WorklistColumns({ hidden, onChange }: WorklistColumnsProps) {
   const { t } = useTranslation();
@@ -27,28 +34,38 @@ export function WorklistColumns({ hidden, onChange }: WorklistColumnsProps) {
           ),
     );
 
+  const checkbox = (column: WorklistColumn) => {
+    const isShown = shown.includes(column);
+    return (
+      <Checkbox
+        key={column}
+        checked={isShown}
+        // the last column shown can't be hidden
+        disabled={isShown && shown.length === 1}
+        onChange={(event) => toggle(column, event.target.checked)}
+      >
+        {t(`infectionControl.worklist.${column}`)}
+      </Checkbox>
+    );
+  };
+
+  const isDefault =
+    hidden.length === DEFAULT_HIDDEN.length &&
+    DEFAULT_HIDDEN.every((column) => hidden.includes(column));
+
   const content = (
     <ColumnList>
-      {WORKLIST_COLUMNS.map((column) => {
-        const isShown = shown.includes(column);
-        return (
-          <Checkbox
-            key={column}
-            checked={isShown}
-            // the last column shown can't be hidden
-            disabled={isShown && shown.length === 1}
-            onChange={(event) => toggle(column, event.target.checked)}
-          >
-            {t(`infectionControl.worklist.${column}`)}
-          </Checkbox>
-        );
-      })}
+      {DEFAULT_COLUMNS.map(checkbox)}
+      <div className="group-title">
+        {t("infectionControl.worklist.moreColumns")}
+      </div>
+      {OPTIONAL_COLUMNS.map(checkbox)}
       <Button
         type="link"
         size="small"
         className="reset"
-        disabled={!hidden.length}
-        onClick={() => onChange([])}
+        disabled={isDefault}
+        onClick={() => onChange(DEFAULT_HIDDEN)}
       >
         {t("infectionControl.worklist.columnsReset")}
       </Button>

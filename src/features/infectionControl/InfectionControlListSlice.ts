@@ -9,9 +9,12 @@ import { InfectionControlStatusEnum } from "models/InfectionControlEnum";
 import { IFollowUpPending } from "./InfectionControlSlice";
 import {
   DEFAULT_SORT,
-  IWorklistSort,
+  isSameSort,
   loadSort,
+  sortFromParam,
+  sortToParam,
   toWorklistSort,
+  IWorklistSort,
 } from "./worklistPreferences";
 
 export const PAGE_SIZE = 50;
@@ -41,6 +44,13 @@ export interface IFollowedAdmission {
   // the global score of the latest prescription-day, as the prescription
   // prioritization shows it; null before it is calculated
   globalScore: number | null;
+  // the sum of the AWaRe weights of the antimicrobials still prescribed
+  // (Access 1, Watch 2, Reserve 4, Not recommended 4, no group 1), as the
+  // rule last saw them; null before the rule runs on the record
+  awareScore: number | null;
+  // the highest AWaRe group (1 Access ... 4 Not recommended) among those
+  // antimicrobials, the color of the score; null when none has a group
+  awareScoreLevel: number | null;
   // InfectionControlStatusEnum
   status: number;
   statusDate: string;
@@ -226,10 +236,7 @@ export const filtersToSearch = (
   if (filters.nonConforming) params.set("nonConforming", "1");
   if (request.activeCourse) params.set("activeCourse", "1");
   if (filters.includeNotRequired) params.set("includeNotRequired", "1");
-  if (sort.orderBy !== DEFAULT_SORT.orderBy)
-    params.set("orderBy", sort.orderBy);
-  if (sort.orderDirection !== DEFAULT_SORT.orderDirection)
-    params.set("orderDirection", sort.orderDirection);
+  if (!isSameSort(sort, DEFAULT_SORT)) params.set("order", sortToParam(sort));
 
   return params.toString();
 };
@@ -237,7 +244,17 @@ export const filtersToSearch = (
 /** The worklist order of a filtersToSearch query string, the default without
  * one */
 export const sortFromSearch = (params: URLSearchParams): IWorklistSort =>
-  toWorklistSort(params.get("orderBy"), params.get("orderDirection"));
+  params.has("order")
+    ? sortFromParam(params.get("order"))
+    : // a link from before the order had several keys
+      params.has("orderBy") || params.has("orderDirection")
+      ? toWorklistSort([
+          {
+            by: params.get("orderBy") ?? "status",
+            direction: params.get("orderDirection"),
+          },
+        ])
+      : DEFAULT_SORT;
 
 /**
  * The antimicrobial criteria of a filtersToSearch query string, without the
@@ -361,7 +378,7 @@ export const fetchFollowedAdmissions = createAsyncThunk(
         ...filtersToRequest(filters),
         status: filters.status.length ? filters.status : ALL_STATUSES,
         // ordered before the limit cuts the list
-        ...sort,
+        order: sort,
         limit: LIST_LIMIT,
         offset: 0,
       });
@@ -400,6 +417,8 @@ export type IFollowedAdmissionStatus = Pick<
   | "nextReviewDate"
   | "earliestValidUntil"
   | "pendings"
+  | "awareScore"
+  | "awareScoreLevel"
 >;
 
 /**
@@ -481,7 +500,7 @@ export const fetchNextPending = createAsyncThunk(
       const response = await api.infectionControl.listAdmissions({
         ...filtersToRequest(params.filters),
         status: [InfectionControlStatusEnum.PENDING],
-        ...params.sort,
+        order: params.sort,
         limit: LIST_LIMIT,
         offset: 0,
       });

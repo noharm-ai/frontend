@@ -14,6 +14,27 @@ export const Card = styled.div`
   color: #2e3c5a;
   padding: 12px 14px;
 
+  .card-scores {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin-bottom: 8px;
+  }
+
+  .card-score {
+    align-items: center;
+    color: #8c8c8c;
+    display: inline-flex;
+    font-size: 12px;
+    gap: 6px;
+
+    .score-value {
+      color: #2e3c5a;
+      font-size: 13px;
+      font-weight: 600;
+    }
+  }
+
   .card-header {
     align-items: flex-start;
     display: flex;

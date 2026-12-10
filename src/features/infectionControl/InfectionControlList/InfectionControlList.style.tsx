@@ -15,9 +15,28 @@ export const ListBox = styled.div`
     font-weight: 500;
   }
 
-  .pendings {
-    margin: 0;
-    padding-left: 16px;
+  .patient-name {
+    font-weight: 600;
+  }
+
+  .status-since {
+    margin-top: 2px;
+    width: fit-content;
+  }
+
+  /* the first pending reason, the others a hover away */
+  .pending-cell {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+
+    .ant-tag {
+      margin: 0;
+    }
+  }
+
+  .deadlines {
+    white-space: nowrap;
   }
 `;
 
@@ -47,6 +66,17 @@ export const ListInfo = styled.div`
 
   .list-count .ant-tag {
     margin-left: 10px;
+  }
+
+  /* pinned to the top while the list scrolls, as the prescription
+     prioritization pins its order */
+  &.affixed {
+    background: #fff;
+    border-bottom-left-radius: 4px;
+    border-bottom-right-radius: 4px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+    margin-bottom: 0;
+    padding: 5px 1rem 8px;
   }
 
   /* the columns and the pages, on the right */
