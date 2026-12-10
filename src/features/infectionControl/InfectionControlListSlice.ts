@@ -404,6 +404,7 @@ export type IFollowedAdmissionStatus = Pick<
   | "nextReviewDate"
   | "earliestValidUntil"
   | "pendings"
+  | "awareScore"
 >;
 
 /**

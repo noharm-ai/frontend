@@ -4208,6 +4208,8 @@ test.describe("worklist", () => {
             nextReviewDate: null,
             earliestValidUntil: hoursFromNow(7 * 24),
             pendings: [],
+            // the review ran the rule, which rewrote the running courses
+            awareScore: 2,
           },
         ],
       },
@@ -4238,6 +4240,13 @@ test.describe("worklist", () => {
       admissionNumbers: admissions.map((a) => a.admissionNumber),
     });
     await expect(row).toContainText("Revisado");
+    const awareColumn = await page
+      .locator(".ant-table-thead th")
+      .evaluateAll((ths) =>
+        ths.findIndex((th) => th.textContent?.includes("Escore AWaRe")),
+      );
+    expect(awareColumn).toBeGreaterThanOrEqual(0);
+    await expect(row.getByRole("cell").nth(awareColumn)).toHaveText("2");
     await expect(row).not.toContainText("MEROPENEM 1 g SOL INJ sem avaliação");
     // the others as they were, on the page the user was on
     await expect(
@@ -4429,6 +4438,7 @@ test.describe("worklist", () => {
     const column = await headers.evaluateAll((ths) =>
       ths.findIndex((th) => th.textContent?.includes("Escore AWaRe")),
     );
+    expect(column).toBeGreaterThanOrEqual(0);
     await expect(cells.nth(column)).toHaveText("6");
 
     // from the sort box
