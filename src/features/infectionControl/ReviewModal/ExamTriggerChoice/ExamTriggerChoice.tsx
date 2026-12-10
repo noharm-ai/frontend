@@ -9,16 +9,10 @@ import {
 } from "@ant-design/icons";
 
 import { Checkbox } from "components/Inputs";
-import notification from "components/notification";
-import { useAppDispatch, useAppSelector } from "src/store";
-import { getErrorMessage } from "utils/errorHandler";
 
 import {
   IExamTriggerCondition,
   IExamTriggerRule,
-  IExamTriggerRulePayload,
-  IExamTriggers,
-  saveExamTriggers,
 } from "../../InfectionControlSlice";
 import {
   describeCurrentResult,
@@ -29,9 +23,8 @@ import { ExamTriggerForm } from "../../ExamTriggerForm/ExamTriggerForm";
 import {
   IExamTriggerFormFields,
   MAX_RULES,
-  ruleToPayload,
-  toRulePayload,
 } from "../../ExamTriggerForm/examTriggerFields";
+import { useExamTriggerRules } from "../../ExamTriggerForm/useExamTriggerRules";
 
 interface ExamTriggerChoiceProps {
   // the rules shown: the schema's, or the copies the evaluation on record
@@ -58,60 +51,21 @@ export function ExamTriggerChoice({
   canManage,
 }: ExamTriggerChoiceProps) {
   const { t } = useTranslation();
-  const dispatch = useAppDispatch();
-  const { list, exams, current, saveStatus } = useAppSelector(
-    (state) => state.infectionControl.examTriggers,
-  );
+  const { list, exams, current, saving, full, saveRule, deleteRule, examName } =
+    useExamTriggerRules();
   // the rule in the form: null for a new one, undefined while it is closed
   const [editing, setEditing] = useState<IExamTriggerRule | null | undefined>(
     undefined,
   );
-  const saving = saveStatus === "loading";
 
   if (!rules.length && !canManage) return null;
 
-  // an exam of the catalog by name, by its reference when not listed
-  const examName = (examRef: string) =>
-    exams.find((exam) => exam.examRef === examRef)?.name ?? examRef;
-
-  const save = (
-    payload: IExamTriggerRulePayload[],
-    onDone?: (saved: IExamTriggers) => void,
-  ) =>
-    dispatch(saveExamTriggers({ rules: payload })).then((response: any) => {
-      if (response.error) {
-        notification.error({ message: getErrorMessage(response, t) });
-      } else {
-        notification.success({
-          message: t("infectionControl.examTriggers.settings.saved"),
-        });
-        onDone?.(response.payload);
-      }
+  // the rule added is turned on for the drug it was added from
+  const onSaveRule = (fields: IExamTriggerFormFields) =>
+    saveRule(fields, (added) => {
+      setEditing(undefined);
+      if (added && isExamTriggerAvailable(added)) onToggle(added.id, true);
     });
-
-  const onSaveRule = (fields: IExamTriggerFormFields) => {
-    const rule = toRulePayload(fields);
-    const known = new Set(list.map((item) => item.id));
-
-    save(
-      fields.id
-        ? list.map((item) =>
-            item.id === fields.id ? rule : ruleToPayload(item),
-          )
-        : [...list.map(ruleToPayload), rule],
-      (saved) => {
-        setEditing(undefined);
-        // the rule added, for the drug it was added from
-        const added = saved.rules.find((item) => !known.has(item.id));
-        if (added && isExamTriggerAvailable(added)) onToggle(added.id, true);
-      },
-    );
-  };
-
-  const onDelete = (id: string) =>
-    save(list.filter((item) => item.id !== id).map(ruleToPayload));
-
-  const full = list.length >= MAX_RULES;
 
   return (
     <div
@@ -199,7 +153,7 @@ export function ExamTriggerChoice({
                       "infectionControl.examTriggers.settings.cancel",
                     )}
                     okButtonProps={{ danger: true, loading: saving }}
-                    onConfirm={() => onDelete(rule.id)}
+                    onConfirm={() => deleteRule(rule.id)}
                   >
                     <Button
                       size="small"

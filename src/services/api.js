@@ -967,7 +967,8 @@ api.infectionControl.getInterventionReasons = () =>
 api.infectionControl.getClinicalNoteTypes = () =>
   instance.get("/infection-control/clinical-note-types", setHeaders());
 // the schema's exam trigger rules a review can turn on per drug; with an
-// admission, its patient's current result of each exam
+// admission, its patient's current result of each exam (the settings ask
+// without one)
 api.infectionControl.getExamTriggers = (admissionNumber) =>
   instance.get("/infection-control/exam-triggers", {
     ...setHeaders(),

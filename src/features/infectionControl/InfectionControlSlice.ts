@@ -883,11 +883,12 @@ export const fetchClinicalNoteTypes = createAsyncThunk(
   },
 );
 
-// the rules an admin may change between reviews: loaded each time one opens,
-// with the current results of the admission reviewed
+// the rules an admin may change between reviews: loaded each time a review
+// opens, with the current results of the admission reviewed, and each time
+// the settings open, without an admission (no current results)
 export const fetchExamTriggers = createAsyncThunk(
   "infectionControl/fetchExamTriggers",
-  async (params: { admissionNumber: number }, thunkAPI) => {
+  async (params: { admissionNumber?: number }, thunkAPI) => {
     try {
       const response = await api.infectionControl.getExamTriggers(
         params.admissionNumber,
