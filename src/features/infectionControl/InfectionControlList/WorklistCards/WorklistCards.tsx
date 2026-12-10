@@ -152,6 +152,10 @@ export function WorklistCards({
                 <dt>{t("infectionControl.worklist.globalScore")}</dt>
                 <dd>{admission.globalScore ?? "-"}</dd>
               </div>
+              <div>
+                <dt>{t("infectionControl.worklist.awareScore")}</dt>
+                <dd>{admission.awareScore ?? "-"}</dd>
+              </div>
             </dl>
           </Card>
         ))}

@@ -11,7 +11,7 @@ import {
   Tooltip,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import type { SorterResult } from "antd/es/table/interface";
+import type { SorterResult, SortOrder } from "antd/es/table/interface";
 import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 
@@ -46,6 +46,8 @@ import {
   WorklistColumn,
   DEFAULT_SORT,
   IWorklistSort,
+  isScoreOrder,
+  ScoreOrder,
 } from "../worklistPreferences";
 import { describePending } from "../followUp";
 import { Header, StateBox } from "../InfectionControl/InfectionControl.style";
@@ -189,6 +191,19 @@ export function InfectionControlList() {
   const now = dayjs();
   const isPast = (date: string | null) => !!date && dayjs(date).isBefore(now);
 
+  // a score column is ordered by the backend, before its limit cuts the
+  // list: a click orders by it, the highest first, another the lowest first,
+  // a third goes back to the default order
+  const scoreSorter = (orderBy: ScoreOrder) => ({
+    sorter: true,
+    sortDirections: ["descend", "ascend"] as SortOrder[],
+    sortOrder: (sort.orderBy !== orderBy
+      ? null
+      : sort.orderDirection === "desc"
+        ? "descend"
+        : "ascend") as SortOrder,
+  });
+
   const allColumns: ColumnsType<IFollowedAdmission> = [
     {
       title: t("infectionControl.worklist.patient"),
@@ -252,18 +267,19 @@ export function InfectionControlList() {
       ),
       key: "globalScore",
       align: "center",
-      // ordered by the backend, before its limit cuts the list: a click
-      // orders by it, the highest first, another the lowest first, a third
-      // goes back to the default order
-      sorter: true,
-      sortDirections: ["descend", "ascend"],
-      sortOrder:
-        sort.orderBy !== "globalScore"
-          ? null
-          : sort.orderDirection === "desc"
-            ? "descend"
-            : "ascend",
+      ...scoreSorter("globalScore"),
       render: (_, admission) => admission.globalScore ?? "-",
+    },
+    {
+      title: (
+        <Tooltip title={t("infectionControl.worklist.awareScoreHint")}>
+          {t("infectionControl.worklist.awareScore")}
+        </Tooltip>
+      ),
+      key: "awareScore",
+      align: "center",
+      ...scoreSorter("awareScore"),
+      render: (_, admission) => admission.awareScore ?? "-",
     },
     {
       title: t("infectionControl.worklist.pendings"),
@@ -461,9 +477,9 @@ export function InfectionControlList() {
                 const { columnKey, order } =
                   sorter as SorterResult<IFollowedAdmission>;
                 changeSort(
-                  columnKey === "globalScore" && order
+                  isScoreOrder(columnKey) && order
                     ? {
-                        orderBy: "globalScore",
+                        orderBy: columnKey,
                         orderDirection: order === "descend" ? "desc" : "asc",
                       }
                     : DEFAULT_SORT,

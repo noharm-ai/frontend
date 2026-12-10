@@ -8,6 +8,7 @@ export const WORKLIST_COLUMNS = [
   "department",
   "status",
   "globalScore",
+  "awareScore",
   "pendings",
   "nextReview",
   "validity",
@@ -17,13 +18,23 @@ export type WorklistColumn = (typeof WORKLIST_COLUMNS)[number];
 
 // how the backend orders the worklist, before its limit cuts it:
 // "status" the open ones longest in their status first, then the closed ones
-// latest closed first; "globalScore" the highest global score first
-export const WORKLIST_ORDERS = ["status", "globalScore"] as const;
+// latest closed first; "globalScore" the highest global score first;
+// "awareScore" the highest AWaRe score first (the open ones always first)
+export const WORKLIST_ORDERS = ["status", "globalScore", "awareScore"] as const;
 
 export type WorklistOrder = (typeof WORKLIST_ORDERS)[number];
 
+// the orders by a score, each with its column on the worklist
+export const SCORE_ORDERS = ["globalScore", "awareScore"] as const;
+
+export type ScoreOrder = (typeof SCORE_ORDERS)[number];
+
+/** Whether a value is an order by a score (the key of its column) */
+export const isScoreOrder = (value: unknown): value is ScoreOrder =>
+  SCORE_ORDERS.includes(value as ScoreOrder);
+
 // "desc" the order as above, the patients to look at first on top; "asc"
-// reverses its key: the lowest global score first (none still last), or the
+// reverses its key: the lowest score first (none still last), or the
 // open ones shortest in their status first (the open ones always before the
 // closed ones)
 export const WORKLIST_DIRECTIONS = ["desc", "asc"] as const;

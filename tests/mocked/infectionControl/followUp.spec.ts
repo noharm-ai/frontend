@@ -3947,6 +3947,7 @@ test.describe("worklist", () => {
     bed: "7B",
     department: "UTI Adulto",
     globalScore: 42,
+    awareScore: 6,
     status: 1,
     statusDate: hoursFromNow(-20),
     nextReviewDate: hoursFromNow(-2),
@@ -4408,6 +4409,55 @@ test.describe("worklist", () => {
       .poll(() => lists(mockApi).at(-1))
       .toMatchObject({ orderBy: "globalScore", orderDirection: "desc" });
     await expect(scoreHeader).toHaveAttribute("aria-sort", "descending");
+  });
+
+  test("shows the AWaRe score and orders by it, either way", async ({
+    page,
+    mockApi,
+  }) => {
+    mockApi.override(LIST, {
+      json: { status: "success", data: { count: 1, admissions: [admission] } },
+    });
+
+    await page.goto("/controle-infeccao");
+    const row = page.getByRole("row", { name: new RegExp(`${ADMISSION}`) });
+    await expect(row).toBeVisible({ timeout: 15000 });
+    const header = page.getByRole("columnheader", { name: "Escore AWaRe" });
+    await expect(header).toBeVisible();
+    const cells = row.getByRole("cell");
+    const headers = page.locator(".ant-table-thead th");
+    const column = await headers.evaluateAll((ths) =>
+      ths.findIndex((th) => th.textContent?.includes("Escore AWaRe")),
+    );
+    await expect(cells.nth(column)).toHaveText("6");
+
+    // from the sort box
+    await pickOption(
+      page,
+      '[data-kb="infectionControl.worklist.orderBy"] .ant-select',
+      "Escore AWaRe",
+    );
+    await expect
+      .poll(() => lists(mockApi).at(-1))
+      .toMatchObject({ orderBy: "awareScore", orderDirection: "desc" });
+    await expect(header).toHaveAttribute("aria-sort", "descending");
+    await expect(
+      page.getByRole("columnheader", { name: "Escore global" }),
+    ).not.toHaveAttribute("aria-sort");
+    await expect(row.getByRole("link", { name: "Abrir" })).toHaveAttribute(
+      "href",
+      `${PAGE_URL}?orderBy=awareScore`,
+    );
+
+    // from the column header: the lowest first, then the default order
+    await header.click();
+    await expect
+      .poll(() => lists(mockApi).at(-1))
+      .toMatchObject({ orderBy: "awareScore", orderDirection: "asc" });
+    await header.click();
+    await expect
+      .poll(() => lists(mockApi).at(-1))
+      .toMatchObject({ orderBy: "status", orderDirection: "desc" });
   });
 
   test("hides and shows columns, keeping them in the browser", async ({

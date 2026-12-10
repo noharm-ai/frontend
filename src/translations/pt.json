@@ -2582,11 +2582,14 @@
       "validity": "Avaliação vence em",
       "globalScore": "Escore global",
       "globalScoreHint": "Escore global da prescrição mais recente do paciente, o mesmo da priorização de prescrições: Exames + Alertas + Alta Vigilância + Antimicrobianos + Diferentes + Escore Total da Prescrição.",
+      "awareScore": "Escore AWaRe",
+      "awareScoreHint": "Soma dos pesos AWaRe dos antimicrobianos ainda prescritos: Access 1, Watch 2, Reserve 4, Não recomendado 4, sem classificação 1. Atualizado a cada execução do controle de infecção.",
       "orderBy": "Priorizar por",
       "orderDirection": "Alterar ordem",
       "order": {
         "status": "Tempo na situação",
-        "globalScore": "Escore global"
+        "globalScore": "Escore global",
+        "awareScore": "Escore AWaRe"
       },
       "columns": "Colunas",
       "columnsReset": "Restaurar padrão",

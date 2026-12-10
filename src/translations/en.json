@@ -2572,11 +2572,14 @@
       "validity": "Evaluation expires",
       "globalScore": "Global score",
       "globalScoreHint": "Global score of the patient's latest prescription, the same as in the prescription prioritization: Exams + Alerts + High alert + Antimicrobials + Different + Prescription total score.",
+      "awareScore": "AWaRe score",
+      "awareScoreHint": "Sum of the AWaRe weights of the antimicrobials still prescribed: Access 1, Watch 2, Reserve 4, Not recommended 4, unclassified 1. Updated on each infection control run.",
       "orderBy": "Prioritize by",
       "orderDirection": "Change order",
       "order": {
         "status": "Time in status",
-        "globalScore": "Global score"
+        "globalScore": "Global score",
+        "awareScore": "AWaRe score"
       },
       "columns": "Columns",
       "columnsReset": "Restore default",
