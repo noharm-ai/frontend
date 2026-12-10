@@ -2730,6 +2730,18 @@
       "readOnly": "Somente o controle de infecção pode alterar esta lista.",
       "exemptTag": "Revisão não obrigatória"
     },
+    "pendingTriggers": {
+      "tab": "Gatilhos de pendência",
+      "readOnly": "Somente o controle de infecção pode alterar estes gatilhos."
+    },
+    "triggerDefaults": {
+      "title": "Gatilhos fixos",
+      "description": "Se cada gatilho já vem ligado quando o antimicrobiano é avaliado pela primeira vez. Nas avaliações seguintes, vale a escolha da avaliação anterior, e o revisor pode mudar em cada revisão.",
+      "on": "Ligado",
+      "off": "Desligado",
+      "saved": "Padrão dos gatilhos salvo",
+      "loadError": "Não foi possível carregar os gatilhos fixos"
+    },
     "examTriggers": {
       "title": "Gatilhos de exame",
       "and": " e ",
@@ -2772,13 +2784,11 @@
         "variationOptionalNeedsValue": "Informe também a condição de valor",
         "limit": "Limite de {{count}} regras atingido",
         "empty": "Nenhuma regra cadastrada",
-        "tab": "Gatilhos de exame",
-        "description": "Regras que devolvem o paciente para pendência quando sai um resultado de exame que atende às condições. Na revisão, cada regra é ligada ou desligada por antimicrobiano; as ligadas por padrão já vêm marcadas na primeira avaliação do medicamento. Alterar ou excluir uma regra não muda as avaliações já feitas, que guardam a cópia da regra. Somente o controle de infecção pode alterar estas regras.",
+        "description": "Regras que devolvem o paciente para pendência quando sai um resultado de exame que atende às condições. Na revisão, cada regra é ligada ou desligada por antimicrobiano; as ligadas por padrão já vêm marcadas na primeira avaliação do medicamento. Alterar ou excluir uma regra não muda as avaliações já feitas, que guardam a cópia da regra.",
         "onByDefault": "Ligada por padrão",
         "count_one": "{{count}} regra",
         "count_other": "{{count}} regras",
-        "loadError": "Não foi possível carregar os gatilhos de exame",
-        "readOnly": "Somente o controle de infecção pode alterar estas regras."
+        "loadError": "Não foi possível carregar os gatilhos de exame"
       },
       "fromCourseDay": "a partir do D{{day}}",
       "resultOn": "{{value}} em {{date}}",

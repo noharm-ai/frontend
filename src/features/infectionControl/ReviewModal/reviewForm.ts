@@ -19,6 +19,7 @@ import {
   IInterventionReason,
   IReviewPayload,
   ISubstituteDrug,
+  ITriggerDefaults,
 } from "../InfectionControlSlice";
 import { endsBeforeInForce } from "../followUp";
 import { isExamTriggerAvailable } from "../examTriggers";
@@ -219,22 +220,35 @@ export const isHistoryOnly = (evaluation: IDrugEvaluationFields) => {
   );
 };
 
-// whether the current evaluation watches a trigger; a new one watches all
+// the fixed triggers on in a drug's first evaluation while the schema never
+// chose (or an older backend doesn't tell): all of them
+export const ALL_TRIGGERS_ON: ITriggerDefaults = {
+  expired: true,
+  posologyChanged: true,
+  cultureResult: true,
+};
+
+// whether the current evaluation watches a trigger; a new one as the schema
+// chose (byDefault)
 const watches = (
   evaluation: IAntimicrobialEvaluation | null,
   trigger: number,
-) => !evaluation || (evaluation.triggers ?? []).includes(trigger);
+  byDefault: boolean,
+) => (evaluation ? (evaluation.triggers ?? []).includes(trigger) : byDefault);
 
 /**
  * A fresh review: one entry per running course. Drugs without an evaluation
  * in force (none, expired or with a changed posology) come selected, but for
  * the ones exempt from review (the review exceptions), which may still be
- * evaluated.
+ * evaluated. The fixed triggers of a drug come as its last evaluation had
+ * them, or as the schema chose for a drug evaluated for the first time
+ * (`triggerDefaults`).
  */
 export const getInitialValues = (
   followUp: IFollowUp,
   courses: ICourse[],
   drugNames: Record<number, string>,
+  triggerDefaults: ITriggerDefaults = ALL_TRIGGERS_ON,
 ): IReviewFields => {
   const ongoing = (followUp.courses ?? []).filter((course) => course.ongoing);
   const drugsWithReason = new Set(
@@ -288,18 +302,21 @@ export const getInitialValues = (
         // a conforming drug records one only when asked
         conformingIntervention: false,
         substituteDrug: null,
-        // the choices made last time, on by default
+        // the choices made last time, or the schema's defaults
         watchExpiry: watches(
           course.evaluation,
           InfectionControlPendingTypeEnum.EXPIRED,
+          triggerDefaults.expired,
         ),
         watchPosology: watches(
           course.evaluation,
           InfectionControlPendingTypeEnum.POSOLOGY_CHANGED,
+          triggerDefaults.posologyChanged,
         ),
         watchCulture: watches(
           course.evaluation,
           InfectionControlPendingTypeEnum.CULTURE_RESULT,
+          triggerDefaults.cultureResult,
         ),
         examTriggers: null,
       };

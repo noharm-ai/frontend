@@ -5,19 +5,42 @@ import { loginWithPermissions } from "../support/featureLogin";
 import { openSelectById, pickOption } from "../support/antd";
 
 /**
- * The exam trigger rules of the schema
- * (src/features/infectionControl/ExamTriggerSettings), a tab of the infection
- * control settings (Configuração, on the worklist header).
+ * The pending triggers of the schema
+ * (src/features/infectionControl/PendingTriggerSettings), a tab of the
+ * infection control settings (Configuração, on the worklist header):
  *
- * The same rules a review turns on per drug and manages from the drug's
- * pending triggers (GET/PUT /infection-control/exam-triggers, asked here
- * without an admission). Anyone who sees the worklist reads them; only the
- * infection control (WRITE_INFECTION_CONTROL) adds, changes and deletes them,
- * each change saving the whole list at once.
+ * - whether each fixed trigger (expiry, posology, culture) starts on in a
+ *   drug's first evaluation (GET/PUT /infection-control/trigger-defaults,
+ *   TriggerDefaults), each switch saved at once, with its previous version;
+ * - the exam trigger rules a review turns on per drug and manages from the
+ *   drug's pending triggers (GET/PUT /infection-control/exam-triggers, asked
+ *   here without an admission, ExamTriggerSettings), each change saving the
+ *   whole list at once.
+ *
+ * Anyone who sees the worklist reads them; only the infection control
+ * (WRITE_INFECTION_CONTROL) changes them.
  */
 
 const ENDPOINT = "GET /infection-control/exam-triggers";
 const SAVE = "PUT /infection-control/exam-triggers";
+const DEFAULTS = "GET /infection-control/trigger-defaults";
+const SAVE_DEFAULTS = "PUT /infection-control/trigger-defaults";
+
+// the hospital turned the posology trigger off, after NoHarm set them up
+const SAVED_DEFAULTS = {
+  expired: true,
+  posologyChanged: false,
+  cultureResult: true,
+  updatedAt: "2026-11-10T09:15:00",
+  updatedBy: "Maria Teste",
+  previous: {
+    expired: true,
+    posologyChanged: true,
+    cultureResult: true,
+    updatedAt: "2026-11-02T14:00:00",
+    updatedBy: "NoHarm",
+  },
+};
 
 const BASE_PERMISSIONS = [
   "READ_BASIC_FEATURES",
@@ -125,18 +148,31 @@ const mockSave = (mockApi: MockApi) => {
   return sent;
 };
 
-/** Opens the settings from the worklist header, on the exam triggers tab */
-const openExamTriggers = async (page: Page) => {
+/** Opens the settings from the worklist header, on the pending triggers tab */
+const openPendingTriggers = async (page: Page) => {
   await page.goto("/controle-infeccao");
   await page
     .getByRole("button", { name: "Configuração" })
     .click({ timeout: 15000 });
   const settings = page.getByTestId("infection-control-settings");
-  await settings.getByRole("tab", { name: "Gatilhos de exame" }).click();
-  const tab = settings.getByTestId("exam-trigger-settings");
+  await settings.getByRole("tab", { name: "Gatilhos de pendência" }).click();
+  const tab = settings.getByTestId("pending-trigger-settings");
   await expect(tab).toBeVisible();
   return tab;
 };
+
+/** The exam trigger rules of the tab */
+const openExamTriggers = async (page: Page) => {
+  const tab = (await openPendingTriggers(page)).getByTestId(
+    "exam-trigger-settings",
+  );
+  await expect(tab).toBeVisible();
+  return tab;
+};
+
+/** The switch of a fixed trigger */
+const triggerSwitch = (tab: import("@playwright/test").Locator, name: string) =>
+  tab.getByTestId("trigger-defaults").getByRole("switch", { name });
 
 test.describe("with WRITE_INFECTION_CONTROL", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
@@ -260,6 +296,58 @@ test.describe("with WRITE_INFECTION_CONTROL", () => {
     await expect(rows).toHaveCount(3);
   });
 
+  test("turns the fixed triggers on and off by default", async ({
+    page,
+    mockApi,
+  }) => {
+    const sent: any[] = [];
+    mockApi.override(SAVE_DEFAULTS, async (route) => {
+      const body = JSON.parse(route.request().postData()!);
+      sent.push(body);
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          status: "success",
+          data: { ...SAVED_DEFAULTS, ...body },
+        }),
+      });
+    });
+
+    // a hospital that never chose: all on
+    const tab = await openPendingTriggers(page);
+    const expiry = triggerSwitch(tab, "Quando a avaliação vencer");
+    const posology = triggerSwitch(
+      tab,
+      "Quando a posologia mudar (dose, frequência ou via)",
+    );
+    const culture = triggerSwitch(tab, "Quando sair um resultado de cultura");
+    await expect(expiry).toBeChecked();
+    await expect(posology).toBeChecked();
+    await expect(culture).toBeChecked();
+    await expect(tab.getByTestId("setting-updated")).toHaveCount(0);
+
+    // each switch saves the three at once
+    await posology.click();
+    await expect(page.getByText("Padrão dos gatilhos salvo")).toBeVisible();
+    expect(sent).toEqual([
+      { expired: true, posologyChanged: false, cultureResult: true },
+    ]);
+    await expect(posology).not.toBeChecked();
+    await expect(tab.getByTestId("setting-updated")).toContainText(
+      "Alterada em 10/11/2026 09:15 por Maria Teste",
+    );
+
+    await culture.click();
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1]).toEqual({
+      expired: true,
+      posologyChanged: false,
+      cultureResult: false,
+    });
+    await expect(culture).not.toBeChecked();
+  });
+
   test("a hospital without rules", async ({ page }) => {
     // the default handler: no rules
     const tab = await openExamTriggers(page);
@@ -292,19 +380,44 @@ test.describe("with READ_INFECTION_CONTROL only", () => {
     ]);
   });
 
-  test("reads the rules but cannot change them", async ({ page, mockApi }) => {
+  test("reads the triggers but cannot change them", async ({
+    page,
+    mockApi,
+  }) => {
     mockRules(mockApi);
+    mockApi.override(DEFAULTS, {
+      json: { status: "success", data: SAVED_DEFAULTS },
+    });
 
     const tab = await openExamTriggers(page);
 
     await expect(tab.getByTestId("exam-trigger-setting")).toHaveCount(3);
-    await expect(tab).toContainText(
-      "Somente o controle de infecção pode alterar estas regras.",
+    await expect(page.getByTestId("pending-trigger-settings")).toContainText(
+      "Somente o controle de infecção pode alterar estes gatilhos.",
     );
     await expect(tab.getByTestId("exam-trigger-setting-add")).toHaveCount(0);
     await expect(tab.getByRole("button", { name: "Editar regra" })).toHaveCount(
       0,
     );
     await expect(tab.getByRole("button", { name: "Excluir" })).toHaveCount(0);
+
+    // the fixed triggers as chosen, read only, with the version replaced
+    const settings = page.getByTestId("pending-trigger-settings");
+    const posology = triggerSwitch(
+      settings,
+      "Quando a posologia mudar (dose, frequência ou via)",
+    );
+    await expect(posology).not.toBeChecked();
+    await expect(posology).toBeDisabled();
+    await expect(
+      triggerSwitch(settings, "Quando a avaliação vencer"),
+    ).toBeChecked();
+    await settings.getByRole("button", { name: "Ver versão anterior" }).click();
+    await expect(settings.getByTestId("setting-previous")).toContainText(
+      "Alterada em 02/11/2026 14:00 por NoHarm",
+    );
+    await expect(settings.getByTestId("setting-previous")).toContainText(
+      "Quando a posologia mudar (dose, frequência ou via): Ligado",
+    );
   });
 });

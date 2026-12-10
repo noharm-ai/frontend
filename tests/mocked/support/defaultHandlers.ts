@@ -147,13 +147,28 @@ export function defaultHandlers(): Record<string, Handler> {
       json: { status: "success", data: [] },
     },
     // the infection control settings (Configuração, on the worklist): no
-    // antimicrobial exempt from review, and the default timeline exams
+    // antimicrobial exempt from review, the fixed triggers all on and the
+    // default timeline exams
     "GET /infection-control/review-exceptions": {
       json: {
         status: "success",
         data: {
           substances: [],
           drugs: [],
+          updatedAt: null,
+          updatedBy: null,
+          previous: null,
+        },
+      },
+    },
+    // the fixed triggers: all on, as for a hospital that never chose
+    "GET /infection-control/trigger-defaults": {
+      json: {
+        status: "success",
+        data: {
+          expired: true,
+          posologyChanged: true,
+          cultureResult: true,
           updatedAt: null,
           updatedBy: null,
           previous: null,

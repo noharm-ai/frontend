@@ -229,9 +229,10 @@ export function ReviewModal({
     return byDrug;
   }, [courses, followUp]);
 
+  const triggerDefaults = timeline.triggerDefaults ?? undefined;
   const initialValues = useMemo(
-    () => getInitialValues(followUp, courses, drugNames),
-    [followUp, courses, drugNames],
+    () => getInitialValues(followUp, courses, drugNames, triggerDefaults),
+    [followUp, courses, drugNames, triggerDefaults],
   );
   const evaluationSchema = useMemo(
     () => getEvaluationSchema(t, reasons),

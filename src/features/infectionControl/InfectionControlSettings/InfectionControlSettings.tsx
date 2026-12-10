@@ -6,7 +6,7 @@ import styled from "styled-components";
 
 import DefaultModal from "components/Modal";
 
-import { ExamTriggerSettings } from "../ExamTriggerSettings/ExamTriggerSettings";
+import { PendingTriggerSettings } from "../PendingTriggerSettings/PendingTriggerSettings";
 import { ReviewExceptions } from "../ReviewExceptions/ReviewExceptions";
 import { TimelineExams } from "../TimelineExams/TimelineExams";
 
@@ -19,7 +19,7 @@ const Body = styled.div`
 /**
  * The schema's infection control settings, opened from the worklist header:
  * one tab per setting (the antimicrobials whose courses need no review, the
- * exam trigger rules a review turns on per drug, the exams the antimicrobial
+ * pending triggers a review turns on per drug, the exams the antimicrobial
  * timeline opens with). Anyone who sees the worklist reads them; each tab says
  * who may change it. `onSaved` reloads the worklist
  */
@@ -64,9 +64,9 @@ export function InfectionControlSettings({ onSaved }: { onSaved: () => void }) {
                 ),
               },
               {
-                key: "examTriggers",
-                label: t("infectionControl.examTriggers.settings.tab"),
-                children: <ExamTriggerSettings onClose={close} />,
+                key: "pendingTriggers",
+                label: t("infectionControl.pendingTriggers.tab"),
+                children: <PendingTriggerSettings onClose={close} />,
               },
               {
                 key: "timelineExams",

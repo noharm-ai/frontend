@@ -150,6 +150,19 @@ export interface IExamHistory {
   history: IExamHistoryItem[];
 }
 
+/**
+ * Whether each fixed trigger of a drug evaluation starts on when the drug is
+ * evaluated for the first time (the schema's choice, all on without one)
+ */
+export interface ITriggerDefaults {
+  // back to pending when the evaluation expires
+  expired: boolean;
+  // back to pending when the posology changes
+  posologyChanged: boolean;
+  // back to pending when a culture result is released
+  cultureResult: boolean;
+}
+
 export interface IAntimicrobialTimeline {
   // server time the courses were judged at
   now: string;
@@ -166,6 +179,9 @@ export interface IAntimicrobialTimeline {
   // as the schema chose them; null while it never chose (and absent from an
   // older backend): the default ones then (TIMELINE_EXAMS)
   timelineExams?: string[] | null;
+  // whether each fixed trigger starts on in a drug's first evaluation, as the
+  // schema chose (absent from an older backend: all on)
+  triggerDefaults?: ITriggerDefaults | null;
 }
 
 // the antimicrobial timeline comes with the follow-up, judged from the same

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Empty, Popconfirm, Spin, Tag, Tooltip } from "antd";
+import { Button, Empty, Popconfirm, Spin, Tag, Tooltip } from "antd";
 import {
   DeleteOutlined,
   EditOutlined,
@@ -31,10 +31,6 @@ const Body = styled.div`
     display: flex;
     justify-content: center;
     padding: 24px 0;
-  }
-
-  .exam-triggers-notice {
-    margin-bottom: 12px;
   }
 
   .exam-triggers-toolbar {
@@ -93,13 +89,6 @@ const Body = styled.div`
       gap: 2px;
     }
   }
-
-  .exam-triggers-footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: 24px;
-  }
 `;
 
 /**
@@ -109,10 +98,10 @@ const Body = styled.div`
  * sends the patient back to pending when a result meets its conditions. Anyone
  * who sees the worklist reads them; only the infection control
  * (WRITE_INFECTION_CONTROL) adds, changes and deletes them, each change saved
- * at once. The evaluations already made keep the copies they made. A tab of
- * the infection control settings: `onClose` closes the settings
+ * at once. The evaluations already made keep the copies they made. A section
+ * of the pending triggers tab of the settings (PendingTriggerSettings)
  */
-export function ExamTriggerSettings({ onClose }: { onClose: () => void }) {
+export function ExamTriggerSettings() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const canEdit = PermissionService().has(Permission.WRITE_INFECTION_CONTROL);
@@ -217,6 +206,9 @@ export function ExamTriggerSettings({ onClose }: { onClose: () => void }) {
       data-kb="infectionControl.examTriggers.settings"
       data-testid="exam-trigger-settings"
     >
+      <h3 className="settings-section-title">
+        {t("infectionControl.examTriggers.title")}
+      </h3>
       <div className="exam-triggers-description muted">
         {t("infectionControl.examTriggers.settings.description")}
       </div>
@@ -234,15 +226,6 @@ export function ExamTriggerSettings({ onClose }: { onClose: () => void }) {
         </Empty>
       ) : (
         <>
-          {!canEdit && (
-            <Alert
-              className="exam-triggers-notice"
-              type="info"
-              showIcon
-              title={t("infectionControl.examTriggers.settings.readOnly")}
-            />
-          )}
-
           <div className="exam-triggers-toolbar">
             <span className="muted">
               {t("infectionControl.examTriggers.settings.count", {
@@ -278,10 +261,6 @@ export function ExamTriggerSettings({ onClose }: { onClose: () => void }) {
               {t("infectionControl.examTriggers.settings.empty")}
             </span>
           )}
-
-          <div className="exam-triggers-footer">
-            <Button onClick={onClose}>{t("actions.close")}</Button>
-          </div>
         </>
       )}
 

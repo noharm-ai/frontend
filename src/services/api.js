@@ -996,6 +996,12 @@ api.infectionControl.getTimelineExams = () =>
   instance.get("/infection-control/timeline-exams", setHeaders());
 api.infectionControl.saveTimelineExams = (params) =>
   instance.put("/infection-control/timeline-exams", params, setHeaders());
+// whether each fixed trigger (expiry, posology, culture) starts on in a drug's
+// first evaluation
+api.infectionControl.getTriggerDefaults = () =>
+  instance.get("/infection-control/trigger-defaults", setHeaders());
+api.infectionControl.saveTriggerDefaults = (params) =>
+  instance.put("/infection-control/trigger-defaults", params, setHeaders());
 
 // the antimicrobials, by name
 api.infectionControl.searchAntimicrobials = (term) =>

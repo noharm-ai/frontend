@@ -6,7 +6,7 @@ import hospital from "services/hospital";
 import { getStoredSession } from "services/rateLimit";
 import { InfectionControlStatusEnum } from "models/InfectionControlEnum";
 
-import { IFollowUpPending } from "./InfectionControlSlice";
+import { IFollowUpPending, ITriggerDefaults } from "./InfectionControlSlice";
 import {
   DEFAULT_SORT,
   isSameSort,
@@ -658,6 +658,44 @@ export const saveTimelineExams = createAsyncThunk(
       const response = await api.infectionControl.saveTimelineExams(params);
 
       return response.data.data as ITimelineExamsSaved;
+    } catch (err) {
+      return thunkAPI.rejectWithValue((err as AxiosError).response?.data);
+    }
+  },
+);
+
+// one saved version of the defaults
+export interface ITriggerDefaultsVersion extends ITriggerDefaults {
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+// the defaults as saved, with the version they replaced
+export interface ITriggerDefaultsSaved extends ITriggerDefaultsVersion {
+  previous: ITriggerDefaultsVersion | null;
+}
+
+export const fetchTriggerDefaults = createAsyncThunk(
+  "infectionControlList/fetchTriggerDefaults",
+  async (_: void, thunkAPI) => {
+    try {
+      const response = await api.infectionControl.getTriggerDefaults();
+
+      return response.data.data as ITriggerDefaultsSaved;
+    } catch (err) {
+      return thunkAPI.rejectWithValue((err as AxiosError).response?.data);
+    }
+  },
+);
+
+/** Replaces the defaults of the fixed triggers (WRITE_INFECTION_CONTROL) */
+export const saveTriggerDefaults = createAsyncThunk(
+  "infectionControlList/saveTriggerDefaults",
+  async (params: ITriggerDefaults, thunkAPI) => {
+    try {
+      const response = await api.infectionControl.saveTriggerDefaults(params);
+
+      return response.data.data as ITriggerDefaultsSaved;
     } catch (err) {
       return thunkAPI.rejectWithValue((err as AxiosError).response?.data);
     }
