@@ -64,8 +64,8 @@ export function MainFilters() {
   // open or when the chosen departments change
   const loadDepartments = () => {
     if (["loading", "succeeded"].includes(departments.status)) return;
-    dispatch(getSegmentDepartments()).then((response: any) => {
-      if (response.error) {
+    dispatch(getSegmentDepartments()).then((response: unknown) => {
+      if (getSegmentDepartments.rejected.match(response)) {
         notification.error({ message: getErrorMessage(response, t) });
       }
     });
