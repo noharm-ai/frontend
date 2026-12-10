@@ -5485,6 +5485,93 @@ test.describe("worklist", () => {
     await expect(page.locator("#treatmentDayFrom-0")).toHaveValue("1");
     await expect(page.locator("#nonConforming")).toBeChecked();
   });
+
+  const DEPARTMENTS = "/segments/departments";
+  const departmentFetches = (mockApi: MockApi) =>
+    mockApi.requests.filter((r) => r.method === "GET" && r.path === DEPARTMENTS)
+      .length;
+
+  test("fetches the departments only when the department filter is opened", async ({
+    page,
+    mockApi,
+  }) => {
+    mockApi.override(`GET ${DEPARTMENTS}`, {
+      json: {
+        status: "success",
+        data: [{ idDepartment: 10, idSegment: 1, label: "UTI Adulto" }],
+      },
+    });
+
+    await page.goto("/controle-infeccao");
+    await expect(
+      page.getByRole("heading", { name: "Controle de Infecção" }),
+    ).toBeVisible({ timeout: 15000 });
+    await expect.poll(() => lists(mockApi).length).toBeGreaterThan(0);
+    expect(departmentFetches(mockApi)).toBe(0);
+
+    await page.locator("#departments").click();
+    await expect(
+      page.locator(
+        ".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option",
+      ),
+    ).toHaveText(["UTI Adulto"]);
+    expect(departmentFetches(mockApi)).toBe(1);
+
+    // opened again, the list it has is kept
+    await page.keyboard.press("Escape");
+    await page.locator("#departments").click();
+    await page.keyboard.press("Escape");
+    expect(departmentFetches(mockApi)).toBe(1);
+  });
+
+  test("fetches the departments of a saved filter, to show their names", async ({
+    page,
+    mockApi,
+  }) => {
+    mockApi.override(`GET ${DEPARTMENTS}`, {
+      json: {
+        status: "success",
+        data: [{ idDepartment: 10, idSegment: 1, label: "UTI Adulto" }],
+      },
+    });
+    mockApi.override(`GET /memory/${SAVED_FILTERS}`, {
+      json: {
+        status: "success",
+        data: [
+          {
+            key: 1,
+            value: [
+              {
+                name: "UTI",
+                data: { status: [2], idDepartment: [10] },
+                active: true,
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    await page.goto("/controle-infeccao");
+    await expect(
+      page.getByRole("heading", { name: "Controle de Infecção" }),
+    ).toBeVisible({ timeout: 15000 });
+    await expect.poll(() => lists(mockApi).length).toBeGreaterThan(0);
+    expect(departmentFetches(mockApi)).toBe(0);
+
+    await pickMenuItem(page, savedFiltersButton(page), /Abrir filtros salvos/);
+    const modal = page.locator(".ant-modal:visible");
+    await modal.getByRole("button", { name: /Aplicar/ }).click();
+    await expect(modal).toBeHidden();
+
+    await expect
+      .poll(() => lists(mockApi).at(-1))
+      .toMatchObject({ status: [2], idDepartment: [10] });
+    await expect(
+      page.locator(".ant-select-selection-item", { hasText: "UTI Adulto" }),
+    ).toBeVisible();
+    expect(departmentFetches(mockApi)).toBe(1);
+  });
 });
 
 test.describe("integration utilities", () => {

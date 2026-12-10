@@ -54,8 +54,28 @@ export function MainFilters() {
       "idDepartment",
     );
 
-  // a department left out of the chosen segments is dropped from the filter
+  // the departments are fetched only when needed: when the user opens the
+  // department filter, or when the filter already holds departments (the
+  // filters of the last visit, a saved filter applied), so the chosen ones
+  // show their names. A list another screen loaded is kept (the lists are
+  // cleared on a schema switch); a failed fetch is tried again on the next open
+  const loadDepartments = () => {
+    if (["loading", "succeeded"].includes(departments.status)) return;
+    dispatch(getSegmentDepartments());
+  };
+
+  const hasChosenDepartments = (values.idDepartment ?? []).length > 0;
+  useEffect(() => {
+    if (hasChosenDepartments) loadDepartments();
+  }, [hasChosenDepartments]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a department left out of the chosen segments is dropped from the filter,
+  // once the departments are known (none is dropped while they load)
   const handleSegmentChange = (idSegment: number[]) => {
+    if (departments.status !== "succeeded") {
+      setFieldValue({ idSegment });
+      return;
+    }
     const available = departmentsOf(idSegment).map((d) => d.idDepartment);
     setFieldValue({
       idSegment,
@@ -65,15 +85,13 @@ export function MainFilters() {
     });
   };
 
-  useEffect(() => {
-    dispatch(getSegmentDepartments());
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
   return (
     <>
       {/* as wide as the chips, so the selects follow right after them */}
       <Col xs={24} md={{ flex: "none" }}>
-        <Heading {...({ as: "label", id: "status-label", $size: "14px" } as any)}>
+        <Heading
+          {...({ as: "label", id: "status-label", $size: "14px" } as any)}
+        >
           {t("infectionControl.worklist.status")}:
         </Heading>
         {/* every status in sight, a click away; none checked lists them all */}
@@ -141,6 +159,7 @@ export function MainFilters() {
           autoClearSearchValue={false}
           placeholder={t("screeningList.labelDepartmentPlaceholder")}
           loading={departments.status === "loading"}
+          onOpenChange={(open: boolean) => open && loadDepartments()}
           value={values.idDepartment}
           onChange={(idDepartment: any) => setFieldValue({ idDepartment })}
         >
