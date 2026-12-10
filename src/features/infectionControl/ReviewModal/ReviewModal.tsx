@@ -46,6 +46,7 @@ import {
   EvaluationDecision,
   getDecision,
   getEvaluationSchema,
+  ALL_TRIGGERS_ON,
   getInitialValues,
   getSkipOutcome,
   getValidationSchema,
@@ -229,7 +230,11 @@ export function ReviewModal({
     return byDrug;
   }, [courses, followUp]);
 
-  const triggerDefaults = timeline.triggerDefaults ?? undefined;
+  // a key the backend leaves out is on, as before the setting existed
+  const triggerDefaults = useMemo(
+    () => ({ ...ALL_TRIGGERS_ON, ...timeline.triggerDefaults }),
+    [timeline.triggerDefaults],
+  );
   const initialValues = useMemo(
     () => getInitialValues(followUp, courses, drugNames, triggerDefaults),
     [followUp, courses, drugNames, triggerDefaults],

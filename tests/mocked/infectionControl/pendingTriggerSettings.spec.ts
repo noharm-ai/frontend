@@ -103,8 +103,11 @@ const EXAMS = [
 const sentRule = ({ available: _, ...fields }: ReturnType<typeof examRule>) =>
   fields;
 
-/** Answers with the rules, and returns the URLs asked */
-const mockRules = (mockApi: MockApi) => {
+// the rules the mocked backend keeps: a save replaces them
+type RuleStore = { rules: any[] };
+
+/** Answers with the rules kept, and returns the URLs asked */
+const mockRules = (mockApi: MockApi, store: RuleStore = { rules: RULES }) => {
   const urls: string[] = [];
   mockApi.override(ENDPOINT, async (route) => {
     urls.push(route.request().url());
@@ -113,7 +116,7 @@ const mockRules = (mockApi: MockApi) => {
       contentType: "application/json",
       body: JSON.stringify({
         status: "success",
-        data: { rules: RULES, exams: EXAMS },
+        data: { rules: store.rules, exams: EXAMS },
       }),
     });
   });
@@ -122,26 +125,24 @@ const mockRules = (mockApi: MockApi) => {
 
 /**
  * Answers the save of the rules with the ones sent, giving the new ones an
- * id, and returns what was sent
+ * id, keeps them in the store, and returns what was sent
  */
-const mockSave = (mockApi: MockApi) => {
+const mockSave = (mockApi: MockApi, store: RuleStore) => {
   const sent: any[] = [];
   mockApi.override(SAVE, async (route) => {
     const body = JSON.parse(route.request().postData()!);
     sent.push(body);
+    store.rules = body.rules.map((item: any, index: number) => ({
+      available: item.examRef !== "pcru",
+      ...item,
+      id: item.id ?? `new${index}`,
+    }));
     await route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
         status: "success",
-        data: {
-          rules: body.rules.map((item: any, index: number) => ({
-            available: item.examRef !== "pcru",
-            ...item,
-            id: item.id ?? `new${index}`,
-          })),
-          exams: EXAMS,
-        },
+        data: { rules: store.rules, exams: EXAMS },
       }),
     });
   });
@@ -189,8 +190,9 @@ test.describe("with WRITE_INFECTION_CONTROL", () => {
     page,
     mockApi,
   }) => {
-    const asked = mockRules(mockApi);
-    const saved = mockSave(mockApi);
+    const store: RuleStore = { rules: RULES };
+    const asked = mockRules(mockApi, store);
+    const saved = mockSave(mockApi, store);
 
     const tab = await openExamTriggers(page);
     const rows = tab.getByTestId("exam-trigger-setting");
@@ -296,25 +298,84 @@ test.describe("with WRITE_INFECTION_CONTROL", () => {
     await expect(rows).toHaveCount(3);
   });
 
-  test("turns the fixed triggers on and off by default", async ({
+  test("a switch keeps a default changed meanwhile elsewhere", async ({
     page,
     mockApi,
   }) => {
+    let stored = { ...SAVED_DEFAULTS, previous: null };
+    mockApi.override(DEFAULTS, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ status: "success", data: stored }),
+      });
+    });
     const sent: any[] = [];
     mockApi.override(SAVE_DEFAULTS, async (route) => {
       const body = JSON.parse(route.request().postData()!);
       sent.push(body);
+      stored = { ...stored, ...body };
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({
-          status: "success",
-          data: { ...SAVED_DEFAULTS, ...body },
-        }),
+        body: JSON.stringify({ status: "success", data: stored }),
       });
     });
 
+    const tab = await openPendingTriggers(page);
+    const culture = triggerSwitch(tab, "Quando sair um resultado de cultura");
+    const posology = triggerSwitch(
+      tab,
+      "Quando a posologia mudar (dose, frequência ou via)",
+    );
+    await expect(posology).not.toBeChecked();
+
+    // someone turns posology back on in another tab
+    stored = { ...stored, posologyChanged: true };
+
+    await culture.click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toEqual({
+      expired: true,
+      posologyChanged: true,
+      cultureResult: false,
+    });
+    await expect(posology).toBeChecked();
+    await expect(culture).not.toBeChecked();
+  });
+
+  test("turns the fixed triggers on and off by default", async ({
+    page,
+    mockApi,
+  }) => {
     // a hospital that never chose: all on
+    let stored: Record<string, unknown> = {
+      expired: true,
+      posologyChanged: true,
+      cultureResult: true,
+      updatedAt: null,
+      updatedBy: null,
+      previous: null,
+    };
+    mockApi.override(DEFAULTS, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ status: "success", data: stored }),
+      });
+    });
+    const sent: any[] = [];
+    mockApi.override(SAVE_DEFAULTS, async (route) => {
+      const body = JSON.parse(route.request().postData()!);
+      sent.push(body);
+      stored = { ...SAVED_DEFAULTS, ...body };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ status: "success", data: stored }),
+      });
+    });
+
     const tab = await openPendingTriggers(page);
     const expiry = triggerSwitch(tab, "Quando a avaliação vencer");
     const posology = triggerSwitch(
@@ -346,6 +407,58 @@ test.describe("with WRITE_INFECTION_CONTROL", () => {
       cultureResult: false,
     });
     await expect(culture).not.toBeChecked();
+  });
+
+  test("keeps a rule added meanwhile elsewhere, and doesn't bring back one deleted", async ({
+    page,
+    mockApi,
+  }) => {
+    const store: RuleStore = { rules: RULES };
+    mockRules(mockApi, store);
+    const saved = mockSave(mockApi, store);
+
+    const tab = await openExamTriggers(page);
+    const rows = tab.getByTestId("exam-trigger-setting");
+    const form = page.getByTestId("exam-trigger-form");
+    await expect(rows).toHaveCount(3);
+
+    // a review in another tab adds a rule, and deletes the fever
+    store.rules = [
+      ...RULES.filter((rule) => rule.id !== "temp"),
+      examRule({ id: "other", name: "Leucócitos", examRef: "h_conleuc" }),
+    ];
+
+    // a deletion here keeps the rule added there
+    await rows
+      .filter({ hasText: "PCR em elevação" })
+      .getByRole("button", { name: "Excluir" })
+      .click();
+    await page
+      .locator(".ant-popconfirm")
+      .getByRole("button", { name: "Excluir" })
+      .click();
+    await expect.poll(() => saved.length).toBe(1);
+    expect(saved[0].rules.map((rule: any) => rule.id)).toEqual([
+      "van",
+      "other",
+    ]);
+    await expect(rows).toHaveCount(2);
+
+    // the fever, deleted there while edited here, is not saved back
+    store.rules = store.rules.filter((rule) => rule.id !== "van");
+    await rows
+      .filter({ hasText: "Vancocinemia" })
+      .getByRole("button", { name: "Editar regra" })
+      .click();
+    await form.getByRole("spinbutton", { name: "Valor" }).fill("25");
+    await form.getByRole("button", { name: "Salvar" }).click();
+    await expect(
+      page.getByText(
+        "Esta regra foi excluída por outra pessoa enquanto você editava",
+      ),
+    ).toBeVisible();
+    expect(saved).toHaveLength(1);
+    await expect(form).toBeVisible();
   });
 
   test("a hospital without rules", async ({ page }) => {

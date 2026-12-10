@@ -3556,26 +3556,36 @@ test.describe("with WRITE_INFECTION_CONTROL", () => {
 
     /**
      * Answers the save of the rules with the ones sent, giving the new ones
-     * an id, and returns what was sent
+     * an id, and returns what was sent. The rules saved are the ones the
+     * backend answers from then on (each change fetches them again first)
      */
     const mockSaveRules = (mockApi: MockApi) => {
       const sent: any[] = [];
-      mockApi.override(SAVE_EXAM_TRIGGERS, async (route) => {
-        const body = JSON.parse(route.request().postData()!);
-        sent.push(body);
+      let rules: any[] = EXAM_RULES;
+      mockApi.override(EXAM_TRIGGERS, async (route) => {
         await route.fulfill({
           status: 200,
           contentType: "application/json",
           body: JSON.stringify({
             status: "success",
-            data: {
-              rules: body.rules.map((item: any, index: number) => ({
-                available: true,
-                ...item,
-                id: item.id ?? `new${index}`,
-              })),
-              exams: EXAMS,
-            },
+            data: { rules, exams: EXAMS },
+          }),
+        });
+      });
+      mockApi.override(SAVE_EXAM_TRIGGERS, async (route) => {
+        const body = JSON.parse(route.request().postData()!);
+        sent.push(body);
+        rules = body.rules.map((item: any, index: number) => ({
+          available: true,
+          ...item,
+          id: item.id ?? `new${index}`,
+        }));
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            status: "success",
+            data: { rules, exams: EXAMS },
           }),
         });
       });

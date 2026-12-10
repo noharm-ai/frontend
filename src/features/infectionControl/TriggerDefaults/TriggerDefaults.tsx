@@ -99,29 +99,35 @@ export function TriggerDefaults() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const toggle = (key: TriggerKey, on: boolean) => {
-    if (!saved) return;
+  // the other two are sent as they are now, fetched again right before the
+  // save, so a change someone made meanwhile in another tab is kept
+  const toggle = async (key: TriggerKey, on: boolean) => {
     setSaving(key);
-    (
-      dispatch(
-        saveTriggerDefaults({
-          expired: saved.expired,
-          posologyChanged: saved.posologyChanged,
-          cultureResult: saved.cultureResult,
-          [key]: on,
-        }),
-      ) as Promise<any>
-    ).then((response) => {
+    const current: any = await dispatch(fetchTriggerDefaults());
+    if (current.error) {
       setSaving(null);
-      if (response.error) {
-        notification.error({ message: getErrorMessage(response, t) });
-        return;
-      }
-      notification.success({
-        message: t("infectionControl.triggerDefaults.saved"),
-      });
-      setSaved(response.payload);
+      notification.error({ message: getErrorMessage(current, t) });
+      return;
+    }
+    const fresh: ITriggerDefaultsSaved = current.payload;
+    const response: any = await dispatch(
+      saveTriggerDefaults({
+        expired: fresh.expired,
+        posologyChanged: fresh.posologyChanged,
+        cultureResult: fresh.cultureResult,
+        [key]: on,
+      }),
+    );
+    setSaving(null);
+    if (response.error) {
+      notification.error({ message: getErrorMessage(response, t) });
+      setSaved(fresh);
+      return;
+    }
+    notification.success({
+      message: t("infectionControl.triggerDefaults.saved"),
     });
+    setSaved(response.payload);
   };
 
   const stateLabel = (on: boolean) =>

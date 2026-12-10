@@ -2784,6 +2784,7 @@
         "variationOptionalNeedsValue": "Informe também a condição de valor",
         "limit": "Limite de {{count}} regras atingido",
         "empty": "Nenhuma regra cadastrada",
+        "ruleGone": "Esta regra foi excluída por outra pessoa enquanto você editava",
         "description": "Regras que devolvem o paciente para pendência quando sai um resultado de exame que atende às condições. Na revisão, cada regra é ligada ou desligada por antimicrobiano; as ligadas por padrão já vêm marcadas na primeira avaliação do medicamento. Alterar ou excluir uma regra não muda as avaliações já feitas, que guardam a cópia da regra.",
         "onByDefault": "Ligada por padrão",
         "count_one": "{{count}} regra",

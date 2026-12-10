@@ -656,6 +656,9 @@ interface IInfectionControlSlice {
     // the patient's current result of each exam, by its reference
     current: Record<string, IExamTriggerResult | null>;
     saveStatus: Status;
+    // the latest load: the review and the settings load the rules with
+    // different parameters, and only the latest one asked counts
+    requestId: string | null;
   };
   // the drugs found for a substitute, by the latest search
   substituteSearch: {
@@ -715,6 +718,7 @@ const initialState: IInfectionControlSlice = {
     exams: [],
     current: {},
     saveStatus: "idle",
+    requestId: null,
   },
   substituteSearch: {
     status: "idle",
@@ -1076,17 +1080,20 @@ const infectionControlSlice = createSlice({
         state.clinicalNoteTypes.status = "failed";
       })
       // another admission's results are never shown while loading
-      .addCase(fetchExamTriggers.pending, (state) => {
+      .addCase(fetchExamTriggers.pending, (state, action) => {
         state.examTriggers.status = "loading";
         state.examTriggers.current = {};
+        state.examTriggers.requestId = action.meta.requestId;
       })
       .addCase(fetchExamTriggers.fulfilled, (state, action) => {
+        if (state.examTriggers.requestId !== action.meta.requestId) return;
         state.examTriggers.status = "succeeded";
         state.examTriggers.list = action.payload?.rules ?? [];
         state.examTriggers.exams = action.payload?.exams ?? [];
         state.examTriggers.current = action.payload?.current ?? {};
       })
-      .addCase(fetchExamTriggers.rejected, (state) => {
+      .addCase(fetchExamTriggers.rejected, (state, action) => {
+        if (state.examTriggers.requestId !== action.meta.requestId) return;
         state.examTriggers.status = "failed";
         state.examTriggers.list = [];
         state.examTriggers.exams = [];
