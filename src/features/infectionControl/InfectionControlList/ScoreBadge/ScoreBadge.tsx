@@ -2,26 +2,25 @@ import React from "react";
 
 import Tooltip from "components/Tooltip";
 
-import { IScoreColor } from "../../scoreColors";
 import { Badge } from "./ScoreBadge.style";
 
 interface ScoreBadgeProps {
   value: number | null;
-  color: (value: number) => IScoreColor;
+  color: (value: number) => string;
   hint?: React.ReactNode;
 }
 
 /**
- * A worklist score as a badge in its color (the global score's range, the
- * AWaRe score's highest group); "-" without a score
+ * A worklist score with a small badge in its color on its left (the global
+ * score's range, the AWaRe score's highest group); "-" without a score
  */
 export function ScoreBadge({ value, color, hint }: ScoreBadgeProps) {
   if (value === null || value === undefined) return <>-</>;
 
-  const { background, text } = color(value);
   const badge = (
-    <Badge className="score-badge" $background={background} $text={text}>
-      {value}
+    <Badge className="score-badge" $color={color(value)}>
+      <span className="score-dot" />
+      <span className="score-value">{value}</span>
     </Badge>
   );
 

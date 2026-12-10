@@ -4453,7 +4453,7 @@ test.describe("worklist", () => {
     expect(lists(mockApi).length).toBe(listsBefore);
   });
 
-  test("shows the scores first, as badges in their colors", async ({
+  test("shows the scores first, each with a badge in its color", async ({
     page,
     mockApi,
   }) => {
@@ -4496,6 +4496,7 @@ test.describe("worklist", () => {
     const background = (number: number, index: number) =>
       badges(number)
         .nth(index)
+        .locator(".score-dot")
         .evaluate((el) => getComputedStyle(el).backgroundColor);
     // the global score by the prioritization's ranges: 42 yellow, 95 red
     await expect(badges(ADMISSION)).toHaveText(["42", "6"]);

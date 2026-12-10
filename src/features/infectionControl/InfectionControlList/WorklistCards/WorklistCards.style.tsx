@@ -27,6 +27,12 @@ export const Card = styled.div`
     display: inline-flex;
     font-size: 12px;
     gap: 6px;
+
+    .score-value {
+      color: #2e3c5a;
+      font-size: 13px;
+      font-weight: 600;
+    }
   }
 
   .card-header {
