@@ -11,7 +11,6 @@ import {
   Tooltip,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import type { SorterResult, SortOrder } from "antd/es/table/interface";
 import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 
@@ -43,12 +42,11 @@ import {
   loadHiddenColumns,
   saveHiddenColumns,
   saveSort,
+  sortToParam,
   WorklistColumn,
-  DEFAULT_SORT,
   IWorklistSort,
-  isScoreOrder,
-  ScoreOrder,
 } from "../worklistPreferences";
+import { awareScoreColor, globalScoreColor } from "../scoreColors";
 import { describePending } from "../followUp";
 import { Header, StateBox } from "../InfectionControl/InfectionControl.style";
 import { InfectionControlSettings } from "../InfectionControlSettings/InfectionControlSettings";
@@ -57,6 +55,7 @@ import { WorklistCards } from "./WorklistCards/WorklistCards";
 import { WorklistColumns } from "./WorklistColumns/WorklistColumns";
 import { WorklistSort } from "./WorklistSort/WorklistSort";
 import { WorklistFilter } from "./WorklistFilter/WorklistFilter";
+import { ScoreBadge } from "./ScoreBadge/ScoreBadge";
 import { ListBox, ListInfo } from "./InfectionControlList.style";
 
 /** Lower case without accents, to compare names as typed */
@@ -81,8 +80,9 @@ function usePatientNameUpdates(active: boolean) {
 }
 
 /**
- * /controle-infeccao: the patients the infection control follows, the ones
- * pending longest first (or by global score), with why they are
+ * /controle-infeccao: the patients the infection control follows, by default
+ * the highest AWaRe score first, then the ones pending longest (the order
+ * chosen in "Priorizar por", the only place it changes), with why they are
  * pending and when they are due. The order and the columns shown are kept in
  * this browser
  */
@@ -133,8 +133,7 @@ export function InfectionControlList() {
   // loads it again
   const changeSort = (value: IWorklistSort) => {
     trackInfectionControlAction(TrackedInfectionControlAction.CHANGE_ORDER, {
-      order: value.orderBy,
-      direction: value.orderDirection,
+      order: sortToParam(value),
     });
     saveSort(value);
     dispatch(setSort(value));
@@ -191,20 +190,45 @@ export function InfectionControlList() {
   const now = dayjs();
   const isPast = (date: string | null) => !!date && dayjs(date).isBefore(now);
 
-  // a score column is ordered by the backend, before its limit cuts the
-  // list: a click orders by it, the highest first, another the lowest first,
-  // a third goes back to the default order
-  const scoreSorter = (orderBy: ScoreOrder) => ({
-    sorter: true,
-    sortDirections: ["descend", "ascend"] as SortOrder[],
-    sortOrder: (sort.orderBy !== orderBy
-      ? null
-      : sort.orderDirection === "desc"
-        ? "descend"
-        : "ascend") as SortOrder,
-  });
+  // the AWaRe group the score's color stands for
+  const awareLevelHint = (level: number | null) =>
+    level
+      ? t("infectionControl.worklist.awareScoreLevel", {
+          group: t(`culture.awareLevel.${level}`),
+        })
+      : undefined;
 
   const allColumns: ColumnsType<IFollowedAdmission> = [
+    // the scores first, as badges in their colors; ordered only by "Priorizar
+    // por", not by the headers
+    {
+      title: (
+        <Tooltip title={t("infectionControl.worklist.globalScoreHint")}>
+          {t("infectionControl.worklist.globalScore")}
+        </Tooltip>
+      ),
+      key: "globalScore",
+      align: "center",
+      render: (_, admission) => (
+        <ScoreBadge value={admission.globalScore} color={globalScoreColor} />
+      ),
+    },
+    {
+      title: (
+        <Tooltip title={t("infectionControl.worklist.awareScoreHint")}>
+          {t("infectionControl.worklist.awareScore")}
+        </Tooltip>
+      ),
+      key: "awareScore",
+      align: "center",
+      render: (_, admission) => (
+        <ScoreBadge
+          value={admission.awareScore}
+          color={() => awareScoreColor(admission.awareScoreLevel)}
+          hint={awareLevelHint(admission.awareScoreLevel)}
+        />
+      ),
+    },
     {
       title: t("infectionControl.worklist.patient"),
       key: "patient",
@@ -258,28 +282,6 @@ export function InfectionControlList() {
           </div>
         </>
       ),
-    },
-    {
-      title: (
-        <Tooltip title={t("infectionControl.worklist.globalScoreHint")}>
-          {t("infectionControl.worklist.globalScore")}
-        </Tooltip>
-      ),
-      key: "globalScore",
-      align: "center",
-      ...scoreSorter("globalScore"),
-      render: (_, admission) => admission.globalScore ?? "-",
-    },
-    {
-      title: (
-        <Tooltip title={t("infectionControl.worklist.awareScoreHint")}>
-          {t("infectionControl.worklist.awareScore")}
-        </Tooltip>
-      ),
-      key: "awareScore",
-      align: "center",
-      ...scoreSorter("awareScore"),
-      render: (_, admission) => admission.awareScore ?? "-",
     },
     {
       title: t("infectionControl.worklist.pendings"),
@@ -472,19 +474,6 @@ export function InfectionControlList() {
               dataSource={shownList}
               loading={status === "loading" || status === "idle"}
               locale={{ emptyText: t("infectionControl.worklist.empty") }}
-              onChange={(_pagination, _filters, sorter, extra) => {
-                if (extra.action !== "sort") return;
-                const { columnKey, order } =
-                  sorter as SorterResult<IFollowedAdmission>;
-                changeSort(
-                  isScoreOrder(columnKey) && order
-                    ? {
-                        orderBy: columnKey,
-                        orderDirection: order === "descend" ? "desc" : "asc",
-                      }
-                    : DEFAULT_SORT,
-                );
-              }}
               // paged in the browser: below the list here, above it next to
               // the list options
               pagination={{

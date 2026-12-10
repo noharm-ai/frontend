@@ -3948,6 +3948,7 @@ test.describe("worklist", () => {
     department: "UTI Adulto",
     globalScore: 42,
     awareScore: 6,
+    awareScoreLevel: 3,
     status: 1,
     statusDate: hoursFromNow(-20),
     nextReviewDate: hoursFromNow(-2),
@@ -4002,10 +4003,14 @@ test.describe("worklist", () => {
 
     await expect(row).toContainText("42");
 
-    // up to 500 at once, paged in the browser, the pending longest first
+    // up to 500 at once, paged in the browser, the highest AWaRe score
+    // first, then the pending longest
     expect(lists(mockApi)[0]).toMatchObject({
       status: [1],
-      orderBy: "status",
+      order: [
+        { by: "awareScore", direction: "desc" },
+        { by: "status", direction: "desc" },
+      ],
       limit: 500,
       offset: 0,
     });
@@ -4210,6 +4215,7 @@ test.describe("worklist", () => {
             pendings: [],
             // the review ran the rule, which rewrote the running courses
             awareScore: 2,
+            awareScoreLevel: 2,
           },
         ],
       },
@@ -4346,7 +4352,7 @@ test.describe("worklist", () => {
     await expect(row).toContainText("MEROPENEM 1 g SOL INJ sem avaliação");
   });
 
-  test("orders by the global score, either way, keeping the order in the browser", async ({
+  test("orders by the criteria chosen in Priorizar por, each either way, keeping them in the browser", async ({
     page,
     mockApi,
   }) => {
@@ -4361,113 +4367,161 @@ test.describe("worklist", () => {
       '[data-kb="infectionControl.worklist.orderBy"]',
     );
     await expect(sortBox).toContainText("Priorizar por:");
+    // the default: the highest AWaRe score first, then the pending longest
+    await expect(sortBox.locator(".sort-tag")).toHaveText([
+      "1Escore AWaRe",
+      "2Tempo na situação",
+    ]);
     expect(lists(mockApi).at(-1)).toMatchObject({
-      orderBy: "status",
-      orderDirection: "desc",
+      order: [
+        { by: "awareScore", direction: "desc" },
+        { by: "status", direction: "desc" },
+      ],
     });
+    // the default goes nowhere in the patient page's link
+    await expect(row.getByRole("link", { name: "Abrir" })).toHaveAttribute(
+      "href",
+      PAGE_URL,
+    );
 
-    // the backend orders before its limit cuts the list
+    // a criterion added breaks the ties left; the backend orders before its
+    // limit cuts the list
     await pickOption(
       page,
       '[data-kb="infectionControl.worklist.orderBy"] .ant-select',
       "Escore global",
     );
     await expect
-      .poll(() => lists(mockApi).at(-1))
-      .toMatchObject({ orderBy: "globalScore", orderDirection: "desc" });
+      .poll(() => lists(mockApi).at(-1)?.order)
+      .toEqual([
+        { by: "awareScore", direction: "desc" },
+        { by: "status", direction: "desc" },
+        { by: "globalScore", direction: "desc" },
+      ]);
 
-    // the round button turns the order around
-    await sortBox.getByRole("button", { name: "Alterar ordem" }).click();
+    // one removed, another turned around by its arrow
+    await sortBox
+      .getByRole("button", { name: "Remover critério: Escore AWaRe" })
+      .click();
+    await sortBox
+      .getByRole("button", { name: "Alterar ordem: Escore global" })
+      .click();
     await expect
-      .poll(() => lists(mockApi).at(-1))
-      .toMatchObject({ orderBy: "globalScore", orderDirection: "asc" });
+      .poll(() => lists(mockApi).at(-1)?.order)
+      .toEqual([
+        { by: "status", direction: "desc" },
+        { by: "globalScore", direction: "asc" },
+      ]);
+    await expect(sortBox.locator(".sort-tag")).toHaveText([
+      "1Tempo na situação",
+      "2Escore global",
+    ]);
     // the patient page takes the order along, for its next pending patient
     await expect(row.getByRole("link", { name: "Abrir" })).toHaveAttribute(
       "href",
-      `${PAGE_URL}?orderBy=globalScore&orderDirection=asc`,
+      `${PAGE_URL}?order=status.desc%2CglobalScore.asc`,
     );
 
     // kept in this browser
     await page.reload();
     await expect(row).toBeVisible({ timeout: 15000 });
-    expect(lists(mockApi).at(-1)).toMatchObject({
-      orderBy: "globalScore",
-      orderDirection: "asc",
-    });
+    expect(lists(mockApi).at(-1)?.order).toEqual([
+      { by: "status", direction: "desc" },
+      { by: "globalScore", direction: "asc" },
+    ]);
+
+    // the last criterion stays
+    await sortBox
+      .getByRole("button", { name: "Remover critério: Escore global" })
+      .click();
+    await expect(sortBox.locator(".sort-tag")).toHaveText([
+      "1Tempo na situação",
+    ]);
+    await expect(
+      sortBox.getByRole("button", { name: /Remover critério/ }),
+    ).toHaveCount(0);
+
+    // the column headers don't order the list
+    const listsBefore = lists(mockApi).length;
     const scoreHeader = page.getByRole("columnheader", {
       name: "Escore global",
     });
-    await expect(scoreHeader).toHaveAttribute("aria-sort", "ascending");
-
-    // a click on the column header goes back to the default order
-    const listsBefore = lists(mockApi).length;
-    await scoreHeader.click();
-    await expect.poll(() => lists(mockApi).length).toBeGreaterThan(listsBefore);
-    expect(lists(mockApi).at(-1)).toMatchObject({
-      orderBy: "status",
-      orderDirection: "desc",
-    });
     await expect(scoreHeader).not.toHaveAttribute("aria-sort");
-    await expect(sortBox.locator(".ant-select")).toContainText(
-      "Tempo na situação",
-    );
-
-    // and another to the highest score first
     await scoreHeader.click();
-    await expect
-      .poll(() => lists(mockApi).at(-1))
-      .toMatchObject({ orderBy: "globalScore", orderDirection: "desc" });
-    await expect(scoreHeader).toHaveAttribute("aria-sort", "descending");
+    await page.getByRole("columnheader", { name: "Escore AWaRe" }).click();
+    await page.waitForTimeout(300);
+    expect(lists(mockApi).length).toBe(listsBefore);
   });
 
-  test("shows the AWaRe score and orders by it, either way", async ({
+  test("shows the scores first, as badges in their colors", async ({
     page,
     mockApi,
   }) => {
     mockApi.override(LIST, {
-      json: { status: "success", data: { count: 1, admissions: [admission] } },
+      json: {
+        status: "success",
+        data: {
+          count: 3,
+          admissions: [
+            admission,
+            {
+              ...admission,
+              admissionNumber: ADMISSION + 1,
+              globalScore: 95,
+              awareScore: 1,
+              awareScoreLevel: 1,
+            },
+            {
+              ...admission,
+              admissionNumber: ADMISSION + 2,
+              globalScore: null,
+              awareScore: null,
+              awareScoreLevel: null,
+            },
+          ],
+        },
+      },
     });
 
     await page.goto("/controle-infeccao");
-    const row = page.getByRole("row", { name: new RegExp(`${ADMISSION}`) });
-    await expect(row).toBeVisible({ timeout: 15000 });
-    const header = page.getByRole("columnheader", { name: "Escore AWaRe" });
-    await expect(header).toBeVisible();
-    const cells = row.getByRole("cell");
+    const row = (number: number) =>
+      page.getByRole("row", { name: new RegExp(`${number}`) });
+    await expect(row(ADMISSION)).toBeVisible({ timeout: 15000 });
     const headers = page.locator(".ant-table-thead th");
-    const column = await headers.evaluateAll((ths) =>
-      ths.findIndex((th) => th.textContent?.includes("Escore AWaRe")),
-    );
-    expect(column).toBeGreaterThanOrEqual(0);
-    await expect(cells.nth(column)).toHaveText("6");
+    await expect(headers.nth(0)).toHaveText("Escore global");
+    await expect(headers.nth(1)).toHaveText("Escore AWaRe");
+    await expect(headers.nth(2)).toHaveText("Paciente");
 
-    // from the sort box
-    await pickOption(
-      page,
-      '[data-kb="infectionControl.worklist.orderBy"] .ant-select',
-      "Escore AWaRe",
-    );
-    await expect
-      .poll(() => lists(mockApi).at(-1))
-      .toMatchObject({ orderBy: "awareScore", orderDirection: "desc" });
-    await expect(header).toHaveAttribute("aria-sort", "descending");
+    const badges = (number: number) => row(number).locator(".score-badge");
+    const background = (number: number, index: number) =>
+      badges(number)
+        .nth(index)
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+    // the global score by the prioritization's ranges: 42 yellow, 95 red
+    await expect(badges(ADMISSION)).toHaveText(["42", "6"]);
+    expect(await background(ADMISSION, 0)).toBe("rgb(253, 216, 53)");
+    expect(await background(ADMISSION + 1, 0)).toBe("rgb(229, 57, 53)");
+    // the AWaRe score by the highest group in use: Reserve, Access
+    expect(await background(ADMISSION, 1)).toBe("rgb(244, 67, 54)");
+    expect(await background(ADMISSION + 1, 1)).toBe("rgb(126, 190, 154)");
+    await badges(ADMISSION).nth(1).hover();
     await expect(
-      page.getByRole("columnheader", { name: "Escore global" }),
-    ).not.toHaveAttribute("aria-sort");
-    await expect(row.getByRole("link", { name: "Abrir" })).toHaveAttribute(
-      "href",
-      `${PAGE_URL}?orderBy=awareScore`,
-    );
-
-    // from the column header: the lowest first, then the default order
-    await header.click();
-    await expect
-      .poll(() => lists(mockApi).at(-1))
-      .toMatchObject({ orderBy: "awareScore", orderDirection: "asc" });
-    await header.click();
-    await expect
-      .poll(() => lists(mockApi).at(-1))
-      .toMatchObject({ orderBy: "status", orderDirection: "desc" });
+      page.getByRole("tooltip", {
+        name: "Grupo AWaRe mais alto em uso: Reserva",
+      }),
+    ).toBeVisible();
+    // without a score, no badge
+    await expect(badges(ADMISSION + 2)).toHaveCount(0);
+    await expect(
+      row(ADMISSION + 2)
+        .getByRole("cell")
+        .nth(0),
+    ).toHaveText("-");
+    await expect(
+      row(ADMISSION + 2)
+        .getByRole("cell")
+        .nth(1),
+    ).toHaveText("-");
   });
 
   test("hides and shows columns, keeping them in the browser", async ({
@@ -5404,8 +5458,10 @@ test.describe("next pending", () => {
       pendingTypes: [],
       admissionNumbers: [],
       overdueReview: false,
-      orderBy: "status",
-      orderDirection: "desc",
+      order: [
+        { by: "awareScore", direction: "desc" },
+        { by: "status", direction: "desc" },
+      ],
       limit: 500,
       offset: 0,
     });
@@ -5491,18 +5547,35 @@ test.describe("next pending", () => {
     mockApi,
   }) => {
     mockPendings(mockApi, [ADMISSION, ADMISSION + 4]);
+    const search = "?order=globalScore.asc%2Cstatus.desc";
+
+    await page.goto(`${PAGE_URL}${search}`);
+    await pickMoreAction(page, NEXT);
+
+    expect(lists(mockApi)[0]).toMatchObject({
+      status: [1],
+      order: [
+        { by: "globalScore", direction: "asc" },
+        { by: "status", direction: "desc" },
+      ],
+    });
+    await expect(page).toHaveURL(
+      `/controle-infeccao/${ADMISSION + 4}${search}`,
+    );
+  });
+
+  test("reads the single order of a link from before the order had several criteria", async ({
+    page,
+    mockApi,
+  }) => {
+    mockPendings(mockApi, [ADMISSION, ADMISSION + 4]);
 
     await page.goto(`${PAGE_URL}?orderBy=globalScore&orderDirection=asc`);
     await pickMoreAction(page, NEXT);
 
     expect(lists(mockApi)[0]).toMatchObject({
-      status: [1],
-      orderBy: "globalScore",
-      orderDirection: "asc",
+      order: [{ by: "globalScore", direction: "asc" }],
     });
-    await expect(page).toHaveURL(
-      `/controle-infeccao/${ADMISSION + 4}?orderBy=globalScore&orderDirection=asc`,
-    );
   });
 
   test("is not offered without the follow-up", async ({ page, mockApi }) => {

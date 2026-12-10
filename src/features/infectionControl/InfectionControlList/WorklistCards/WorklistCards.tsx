@@ -12,6 +12,8 @@ import {
 
 import { IFollowedAdmission, PAGE_SIZE } from "../../InfectionControlListSlice";
 import { describePending } from "../../followUp";
+import { awareScoreColor, globalScoreColor } from "../../scoreColors";
+import { ScoreBadge } from "../ScoreBadge/ScoreBadge";
 import { Card, Cards } from "./WorklistCards.style";
 
 interface WorklistCardsProps {
@@ -67,6 +69,23 @@ export function WorklistCards({
         {pagination}
         {shown.map((admission) => (
           <Card key={admission.admissionNumber} data-testid="worklist-card">
+            {/* the scores first, as the table shows them */}
+            <div className="card-scores">
+              <span className="card-score">
+                {t("infectionControl.worklist.globalScore")}
+                <ScoreBadge
+                  value={admission.globalScore}
+                  color={globalScoreColor}
+                />
+              </span>
+              <span className="card-score">
+                {t("infectionControl.worklist.awareScore")}
+                <ScoreBadge
+                  value={admission.awareScore}
+                  color={() => awareScoreColor(admission.awareScoreLevel)}
+                />
+              </span>
+            </div>
             <div className="card-header">
               <div className="card-patient">
                 {admission.idPatient ? (
@@ -147,14 +166,6 @@ export function WorklistCards({
                     ? formatDate(admission.earliestValidUntil)
                     : "-"}
                 </dd>
-              </div>
-              <div>
-                <dt>{t("infectionControl.worklist.globalScore")}</dt>
-                <dd>{admission.globalScore ?? "-"}</dd>
-              </div>
-              <div>
-                <dt>{t("infectionControl.worklist.awareScore")}</dt>
-                <dd>{admission.awareScore ?? "-"}</dd>
               </div>
             </dl>
           </Card>
