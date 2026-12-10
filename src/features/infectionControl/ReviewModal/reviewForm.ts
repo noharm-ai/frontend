@@ -80,10 +80,14 @@ export interface IDrugEvaluationFields {
   // the infections it is given for (InfectionFocusEnum, one or more),
   // optional for a prophylaxis
   infectionFoci: number[];
-  // the intervention reasons of a non-conformity
+  // the intervention reasons of a non-conformity, or of the intervention a
+  // conforming drug records
   interventionReasons: number[];
-  // record an intervention on the drug with those reasons
+  // record an intervention on a non-conforming drug with those reasons
   createIntervention: boolean;
+  // record an intervention on a conforming drug: optional and rarer, so its
+  // fields stay hidden until asked for
+  conformingIntervention: boolean;
   // the drug recommended instead, for reasons related to another drug
   substituteDrug: ISubstituteDrug | null;
   // back to pending when the evaluation expires
@@ -281,6 +285,8 @@ export const getInitialValues = (
         interventionReasons: [],
         // a non-conformity records an intervention unless unchecked
         createIntervention: true,
+        // a conforming drug records one only when asked
+        conformingIntervention: false,
         substituteDrug: null,
         // the choices made last time, on by default
         watchExpiry: watches(
@@ -338,15 +344,33 @@ export const getExamTriggerIds = (
 };
 
 /**
- * Whether the reasons of a non-conformity ask for a substitute drug, by their
- * relation type as the intervention form takes it: "required", "optional" or
- * null
+ * Whether the drug records an intervention on a conforming verdict: asked
+ * for, and not on a record of the past (it would land on the drug prescribed
+ * now)
+ */
+export const recordsConformingIntervention = (
+  evaluation: IDrugEvaluationFields,
+) =>
+  evaluation.conforming === true &&
+  evaluation.conformingIntervention &&
+  canRecordIntervention(evaluation);
+
+/**
+ * Whether the drug is given intervention reasons: a non-conformity always, a
+ * conforming one only with the intervention it records
+ */
+export const takesReasons = (evaluation: IDrugEvaluationFields) =>
+  evaluation.conforming === false || recordsConformingIntervention(evaluation);
+
+/**
+ * Whether the reasons given ask for a substitute drug, by their relation type
+ * as the intervention form takes it: "required", "optional" or null
  */
 export const getSubstituteRelation = (
-  evaluation: Pick<IDrugEvaluationFields, "conforming" | "interventionReasons">,
+  evaluation: IDrugEvaluationFields,
   reasons: IInterventionReason[],
 ): "required" | "optional" | null => {
-  if (evaluation.conforming !== false) return null;
+  if (!takesReasons(evaluation)) return null;
 
   const chosen = reasons.filter((reason) =>
     evaluation.interventionReasons.includes(reason.id),
@@ -413,32 +437,44 @@ export const getEvaluationSchema = (
           then: (schema) =>
             schema.min(1, t("infectionControl.review.infectionFocusRequired")),
         }),
-      // a non-conformity is given its reasons and justified
+      // a non-conformity is given its reasons and justified; the
+      // intervention a conforming drug records is given its reasons
       interventionReasons: Yup.array()
         .of(Yup.number())
-        .when(["evaluate", "conforming"], {
-          is: (evaluate: boolean, conforming: boolean | null) =>
-            evaluate && conforming === false,
-          then: (schema) =>
-            schema.min(1, t("infectionControl.review.reasonsRequired")),
+        .test("reasons", function (value) {
+          const evaluation = this.parent as IDrugEvaluationFields;
+          if (
+            !evaluation.evaluate ||
+            !takesReasons(evaluation) ||
+            value?.length
+          ) {
+            return true;
+          }
+
+          return this.createError({
+            message: t(
+              evaluation.conforming
+                ? "infectionControl.review.interventionReasonsRequired"
+                : "infectionControl.review.reasonsRequired",
+            ),
+          });
         }),
       // one substitute, for a reason that requires it
       substituteDrug: Yup.mixed<ISubstituteDrug>()
         .nullable()
-        .when(["evaluate", "conforming", "interventionReasons"], {
-          is: (
-            evaluate: boolean,
-            conforming: boolean | null,
-            interventionReasons: number[],
-          ) =>
-            evaluate &&
-            getSubstituteRelation(
-              { conforming, interventionReasons },
-              reasons,
-            ) === "required",
-          then: (schema) =>
-            schema.required(t("infectionControl.review.substituteRequired")),
-        }),
+        .test(
+          "substitute",
+          t("infectionControl.review.substituteRequired"),
+          function (value) {
+            const evaluation = this.parent as IDrugEvaluationFields;
+
+            return (
+              !evaluation.evaluate ||
+              !!value ||
+              getSubstituteRelation(evaluation, reasons) !== "required"
+            );
+          },
+        ),
       notes: Yup.string().when(["evaluate", "conforming"], {
         is: (evaluate: boolean, conforming: boolean | null) =>
           evaluate && conforming === false,
@@ -553,10 +589,12 @@ export const toReviewPayload = (
       idDrug: e.idDrug,
       conforming: !!e.conforming,
       // the reasons stay in the form when the verdict changes back, but only
-      // a non-conformity carries them
-      interventionReasons: e.conforming ? [] : e.interventionReasons,
-      createIntervention:
-        !e.conforming && e.createIntervention && canRecordIntervention(e),
+      // a non-conformity, or a conforming drug recording an intervention,
+      // carries them
+      interventionReasons: takesReasons(e) ? e.interventionReasons : [],
+      createIntervention: e.conforming
+        ? recordsConformingIntervention(e)
+        : e.createIntervention && canRecordIntervention(e),
       // kept in the form like the reasons, sent while a reason asks for it
       substituteDrug: getSubstituteRelation(e, reasons)
         ? (e.substituteDrug?.id ?? null)

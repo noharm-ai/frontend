@@ -1725,6 +1725,111 @@ test.describe("with WRITE_INFECTION_CONTROL", () => {
     ]);
   });
 
+  test("records an intervention on a conforming drug only when asked", async ({
+    page,
+    mockApi,
+  }) => {
+    mockPage(mockApi, followUp());
+    let sent: any = null;
+    mockApi.override(REVIEW, async (route) => {
+      sent = JSON.parse(route.request().postData()!);
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(followUp({ status: 2, pendings: [] })),
+      });
+    });
+
+    await page.goto(PAGE_URL);
+    await openReview(page);
+
+    const dialog = page.getByRole("dialog");
+    const next = dialog.getByRole("button", { name: "Próximo" });
+    const drug = dialog.getByTestId("review-drug");
+    const heading = drug.getByRole("heading", { level: 3 });
+    const area = drug.getByTestId("review-conforming-intervention");
+    const record = area.getByRole("checkbox", {
+      name: "Registrar intervenção no medicamento",
+    });
+
+    await drug
+      .getByRole("radiogroup", { name: "Avaliação" })
+      .getByText("Conforme", { exact: true })
+      .click();
+    await fillIndication(page, drug);
+
+    // off, its fields hidden, and nothing asked for
+    await expect(record).not.toBeChecked();
+    await expect(drug.getByTestId("review-reasons")).toHaveCount(0);
+    await expect(next).toBeEnabled();
+
+    // asked for, it takes its reasons
+    await record.check();
+    await expect(area).toContainText("Motivos da intervenção");
+    await expect(area).toContainText(
+      "só pode ser alterada pelo controle de infecção",
+    );
+    await next.click();
+    await expect(heading).toHaveText("MEROPENEM 1 g SOL INJ");
+    await expect(dialog.getByTestId("review-hint")).toHaveText(
+      "Informe o motivo da intervenção",
+    );
+    const reasonsError = drug
+      .getByTestId("review-reasons")
+      .getByTestId("review-field-error");
+    await expect(reasonsError).toHaveText("Informe o motivo da intervenção");
+    await expect(reasonsError).toBeInViewport();
+    await pickReason(page, drug, "Trocar antimicrobiano");
+    await expect(drug.getByTestId("review-substitute")).toContainText(
+      "obrigatório",
+    );
+    // taken back, the substitute is no longer asked for
+    await drug
+      .getByTestId("review-reasons")
+      .locator(".ant-select-selection-item-remove")
+      .click();
+    await pickReason(page, drug, "Tempo de tratamento");
+    await expect(drug.getByTestId("review-substitute")).toHaveCount(0);
+    await drug
+      .getByLabel("Observação", { exact: true })
+      .fill("Adequado; sugerir via oral em 48h");
+    await next.click();
+
+    // turned back off, the reasons picked stay out of the review
+    await expect(heading).toHaveText("VANCOMICINA 500 mg SOL INJ");
+    await drug
+      .getByRole("radiogroup", { name: "Avaliação" })
+      .getByText("Conforme", { exact: true })
+      .click();
+    await record.check();
+    await pickReason(page, drug, "Tempo de tratamento");
+    await record.uncheck();
+    await expect(drug.getByTestId("review-reasons")).toHaveCount(0);
+    await next.click();
+    await saveReview(dialog);
+
+    await expect(
+      page.getByText("Revisão registrada com sucesso!"),
+    ).toBeVisible();
+    expect(sent.evaluations).toMatchObject([
+      {
+        idDrug: 11,
+        conforming: true,
+        interventionReasons: [32],
+        createIntervention: true,
+        substituteDrug: null,
+        notes: "Adequado; sugerir via oral em 48h",
+      },
+      {
+        idDrug: 12,
+        conforming: true,
+        interventionReasons: [],
+        createIntervention: false,
+        substituteDrug: null,
+      },
+    ]);
+  });
+
   test("records a conformity whose validity is already over", async ({
     page,
     mockApi,
