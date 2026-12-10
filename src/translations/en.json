@@ -2726,7 +2726,7 @@
     },
     "triggerDefaults": {
       "title": "Fixed triggers",
-      "description": "Whether each trigger comes on when the antimicrobial is evaluated for the first time. In later evaluations the choice of the previous one applies, and the reviewer can change it in each review.",
+      "description": "Whether each trigger comes on in the first evaluation of each course of the antimicrobial (including when it restarts as a new course) or when the previous evaluation was closed. Otherwise the choice of the previous evaluation applies, and the reviewer can change it in each review.",
       "on": "On",
       "off": "Off",
       "saved": "Trigger defaults saved",
@@ -2775,7 +2775,7 @@
         "limit": "Limit of {{count}} rules reached",
         "empty": "No rules yet",
         "ruleGone": "Someone else deleted this rule while you were editing it",
-        "description": "Rules that send the patient back to pending when an exam result meets their conditions. In the review, each rule is turned on or off per antimicrobial; the ones on by default come checked in a drug's first evaluation. Changing or deleting a rule doesn't change the evaluations already made, which keep their copy of it.",
+        "description": "Rules that send the patient back to pending when an exam result meets their conditions. In the review, each rule is turned on or off per antimicrobial; the ones on by default come checked in the first evaluation of each course of the drug, or when the previous evaluation was closed. Changing or deleting a rule doesn't change the evaluations already made, which keep their copy of it.",
         "onByDefault": "On by default",
         "count_one": "{{count}} rule",
         "count_other": "{{count}} rules",

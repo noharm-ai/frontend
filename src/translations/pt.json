@@ -2736,7 +2736,7 @@
     },
     "triggerDefaults": {
       "title": "Gatilhos fixos",
-      "description": "Se cada gatilho já vem ligado quando o antimicrobiano é avaliado pela primeira vez. Nas avaliações seguintes, vale a escolha da avaliação anterior, e o revisor pode mudar em cada revisão.",
+      "description": "Se cada gatilho já vem ligado na primeira avaliação de cada tratamento do antimicrobiano (inclusive quando ele é reiniciado como um novo tratamento) ou quando a avaliação anterior foi encerrada. Nas demais, vale a escolha da avaliação anterior, e o revisor pode mudar em cada revisão.",
       "on": "Ligado",
       "off": "Desligado",
       "saved": "Padrão dos gatilhos salvo",
@@ -2785,7 +2785,7 @@
         "limit": "Limite de {{count}} regras atingido",
         "empty": "Nenhuma regra cadastrada",
         "ruleGone": "Esta regra foi excluída por outra pessoa enquanto você editava",
-        "description": "Regras que devolvem o paciente para pendência quando sai um resultado de exame que atende às condições. Na revisão, cada regra é ligada ou desligada por antimicrobiano; as ligadas por padrão já vêm marcadas na primeira avaliação do medicamento. Alterar ou excluir uma regra não muda as avaliações já feitas, que guardam a cópia da regra.",
+        "description": "Regras que devolvem o paciente para pendência quando sai um resultado de exame que atende às condições. Na revisão, cada regra é ligada ou desligada por antimicrobiano; as ligadas por padrão já vêm marcadas na primeira avaliação de cada tratamento do medicamento ou quando a avaliação anterior foi encerrada. Alterar ou excluir uma regra não muda as avaliações já feitas, que guardam a cópia da regra.",
         "onByDefault": "Ligada por padrão",
         "count_one": "{{count}} regra",
         "count_other": "{{count}} regras",

@@ -220,8 +220,8 @@ export const isHistoryOnly = (evaluation: IDrugEvaluationFields) => {
   );
 };
 
-// the fixed triggers on in a drug's first evaluation while the schema never
-// chose (or an older backend doesn't tell): all of them
+// the fixed triggers on for a drug without an evaluation in force while the
+// schema never chose (or an older backend doesn't tell): all of them
 export const ALL_TRIGGERS_ON: ITriggerDefaults = {
   expired: true,
   posologyChanged: true,
@@ -240,9 +240,10 @@ const watches = (
  * A fresh review: one entry per running course. Drugs without an evaluation
  * in force (none, expired or with a changed posology) come selected, but for
  * the ones exempt from review (the review exceptions), which may still be
- * evaluated. The fixed triggers of a drug come as its last evaluation had
- * them, or as the schema chose for a drug evaluated for the first time
- * (`triggerDefaults`).
+ * evaluated. The fixed triggers of a drug come as its evaluation in force
+ * has them, or as the schema chose when the course has none (its first
+ * evaluation, a new course, or after the previous one was closed:
+ * `triggerDefaults`).
  */
 export const getInitialValues = (
   followUp: IFollowUp,
@@ -328,9 +329,10 @@ export const getInitialValues = (
 
 /**
  * The exam trigger rules turned on for a drug: the ones chosen, or else a
- * drug evaluated for the first time starts with the rules on by default that
+ * drug without an evaluation in force starts with the rules on by default that
  * the schema can fire (an exam mapped to them), and
- * one evaluated before with the rules it had that the schema still has.
+ * one with an evaluation in force with the rules it has that the schema
+ * still has.
  * While the rules are not loaded (or failed to), the ones it had are kept as
  * they were, so a review never turns them off unseen.
  */

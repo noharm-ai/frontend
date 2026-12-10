@@ -9,8 +9,9 @@ import { openSelectById, pickOption } from "../support/antd";
  * (src/features/infectionControl/PendingTriggerSettings), a tab of the
  * infection control settings (Configuração, on the worklist header):
  *
- * - whether each fixed trigger (expiry, posology, culture) starts on in a
- *   drug's first evaluation (GET/PUT /infection-control/trigger-defaults,
+ * - whether each fixed trigger (expiry, posology, culture) starts on in the
+ *   first evaluation of a drug's course, or after its evaluation was closed
+ *   (GET/PUT /infection-control/trigger-defaults,
  *   TriggerDefaults), each switch saved at once, with its previous version;
  * - the exam trigger rules a review turns on per drug and manages from the
  *   drug's pending triggers (GET/PUT /infection-control/exam-triggers, asked
