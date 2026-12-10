@@ -32,7 +32,7 @@ const MIN_SEARCH = 3;
  * Searches as the user types; the chosen options keep their labels
  * (labelInValue), so the printed filter list can name them.
  */
-// what the search thunks of features/lists (JS) resolve to
+// what the search thunks of features/lists resolve to
 interface ISearchResponse<T> {
   error?: unknown;
   payload: { data?: T[] };
@@ -53,8 +53,7 @@ function useSearch<T>(
         if (term.trim().length < MIN_SEARCH) return;
 
         setLoading(true);
-        // the JS thunks are typed without their params
-        const params = { term: term.trim() } as unknown as undefined;
+        const params = { term: term.trim() };
         (dispatch(thunk(params)) as Promise<unknown>).then((result) => {
           const response = result as ISearchResponse<T>;
           setLoading(false);

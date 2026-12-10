@@ -6,17 +6,13 @@ import type { SelectProps } from "antd";
 import { useAppDispatch } from "src/store";
 import { Select } from "components/Inputs";
 import LoadBox from "components/LoadBox";
-import { searchSubstances } from "features/lists/ListsSlice";
+import {
+  searchSubstances,
+  IListThunkResult,
+  ISubstance,
+} from "features/lists/ListsSlice";
 import notification from "components/notification";
 import { getErrorMessage } from "utils/errorHandler";
-
-import { IListThunkResult, listThunkParams } from "../listThunk";
-
-// a substance found by name (GET /substance/find)
-interface ISubstance {
-  sctid: string;
-  name: string;
-}
 
 // a chosen substance (labelInValue): its sctid and name
 export interface ISubstanceValue {
@@ -51,7 +47,7 @@ export function FieldSubstanceAutocomplete<
   const fetchData = async (value: string) => {
     setLoading(true);
 
-    dispatch(searchSubstances(listThunkParams({ term: value }))).then(
+    dispatch(searchSubstances({ term: value })).then(
       (response: IListThunkResult<ISubstance>) => {
         setLoading(false);
 

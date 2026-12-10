@@ -26,7 +26,6 @@ export function FieldProtocol({
   const fetchProtocols = () => {
     if (protocolType && options.length === 0) {
       const params = { protocolTypeList: protocolType, active: true };
-      // @ts-expect-error ts 2554 (legacy code)
       dispatch(getProtocols(params)).then((response: any) => {
         if (response.error) {
           notification.error({

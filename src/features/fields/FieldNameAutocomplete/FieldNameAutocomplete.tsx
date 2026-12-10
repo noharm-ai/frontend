@@ -7,23 +7,17 @@ import type { SelectProps } from "antd";
 import { useAppDispatch } from "src/store";
 import { Select } from "components/Inputs";
 import LoadBox from "components/LoadBox";
-import { searchNames } from "features/lists/ListsSlice";
+import {
+  searchNames,
+  IListThunkResult,
+  IPatientName,
+} from "features/lists/ListsSlice";
 import notification from "components/notification";
 import { getErrorMessage } from "utils/errorHandler";
 import { formatCpf } from "utils/number";
 import { formatDate } from "utils/date";
 import { FeatureService } from "services/FeatureService";
 import Feature from "models/Feature";
-
-import { IListThunkResult, listThunkParams } from "../listThunk";
-
-// a patient found by name (GET /names/search/:term)
-interface IPatientName {
-  idPatient: number;
-  name: string;
-  birthdate?: string | null;
-  number?: string | null;
-}
 
 // one id in single mode, a list of ids in the default multiple mode
 type PatientValue = number | number[];
@@ -52,7 +46,7 @@ export function FieldNameAutocomplete({
   const fetchData = async (value: string) => {
     setLoading(true);
 
-    dispatch(searchNames(listThunkParams({ term: value }))).then(
+    dispatch(searchNames({ term: value })).then(
       (response: IListThunkResult<IPatientName>) => {
         setLoading(false);
 
