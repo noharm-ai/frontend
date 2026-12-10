@@ -2720,6 +2720,18 @@
       "readOnly": "Only infection control can change this list.",
       "exemptTag": "Review not required"
     },
+    "pendingTriggers": {
+      "tab": "Pending triggers",
+      "readOnly": "Only infection control can change these triggers."
+    },
+    "triggerDefaults": {
+      "title": "Fixed triggers",
+      "description": "Whether each trigger comes on in the first evaluation of each course of the antimicrobial (including when it restarts as a new course) or when the previous evaluation was closed. Otherwise the choice of the previous evaluation applies, and the reviewer can change it in each review.",
+      "on": "On",
+      "off": "Off",
+      "saved": "Trigger defaults saved",
+      "loadError": "Couldn't load the fixed triggers"
+    },
     "examTriggers": {
       "title": "Exam triggers",
       "and": " and ",
@@ -2761,7 +2773,13 @@
         "conditionRequired": "Enter at least one condition (value or variation)",
         "variationOptionalNeedsValue": "Also set the value condition",
         "limit": "Limit of {{count}} rules reached",
-        "empty": "No rules yet"
+        "empty": "No rules yet",
+        "ruleGone": "Someone else deleted this rule while you were editing it",
+        "description": "Rules that send the patient back to pending when an exam result meets their conditions. In the review, each rule is turned on or off per antimicrobial; the ones on by default come checked in the first evaluation of each course of the drug, or when the previous evaluation was closed. Changing or deleting a rule doesn't change the evaluations already made, which keep their copy of it.",
+        "onByDefault": "On by default",
+        "count_one": "{{count}} rule",
+        "count_other": "{{count}} rules",
+        "loadError": "Couldn't load the exam triggers"
       },
       "fromCourseDay": "from D{{day}} on",
       "resultOn": "{{value}} on {{date}}",

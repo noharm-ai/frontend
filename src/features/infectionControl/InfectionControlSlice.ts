@@ -150,6 +150,19 @@ export interface IExamHistory {
   history: IExamHistoryItem[];
 }
 
+/**
+ * Whether each fixed trigger of a drug evaluation starts on when the drug is
+ * evaluated for the first time (the schema's choice, all on without one)
+ */
+export interface ITriggerDefaults {
+  // back to pending when the evaluation expires
+  expired: boolean;
+  // back to pending when the posology changes
+  posologyChanged: boolean;
+  // back to pending when a culture result is released
+  cultureResult: boolean;
+}
+
 export interface IAntimicrobialTimeline {
   // server time the courses were judged at
   now: string;
@@ -166,6 +179,9 @@ export interface IAntimicrobialTimeline {
   // as the schema chose them; null while it never chose (and absent from an
   // older backend): the default ones then (TIMELINE_EXAMS)
   timelineExams?: string[] | null;
+  // whether each fixed trigger starts on in a drug's first evaluation, as the
+  // schema chose (absent from an older backend: all on)
+  triggerDefaults?: ITriggerDefaults | null;
 }
 
 // the antimicrobial timeline comes with the follow-up, judged from the same
@@ -640,6 +656,9 @@ interface IInfectionControlSlice {
     // the patient's current result of each exam, by its reference
     current: Record<string, IExamTriggerResult | null>;
     saveStatus: Status;
+    // the latest load: the review and the settings load the rules with
+    // different parameters, and only the latest one asked counts
+    requestId: string | null;
   };
   // the drugs found for a substitute, by the latest search
   substituteSearch: {
@@ -699,6 +718,7 @@ const initialState: IInfectionControlSlice = {
     exams: [],
     current: {},
     saveStatus: "idle",
+    requestId: null,
   },
   substituteSearch: {
     status: "idle",
@@ -883,11 +903,12 @@ export const fetchClinicalNoteTypes = createAsyncThunk(
   },
 );
 
-// the rules an admin may change between reviews: loaded each time one opens,
-// with the current results of the admission reviewed
+// the rules an admin may change between reviews: loaded each time a review
+// opens, with the current results of the admission reviewed, and each time
+// the settings open, without an admission (no current results)
 export const fetchExamTriggers = createAsyncThunk(
   "infectionControl/fetchExamTriggers",
-  async (params: { admissionNumber: number }, thunkAPI) => {
+  async (params: { admissionNumber?: number }, thunkAPI) => {
     try {
       const response = await api.infectionControl.getExamTriggers(
         params.admissionNumber,
@@ -1059,17 +1080,20 @@ const infectionControlSlice = createSlice({
         state.clinicalNoteTypes.status = "failed";
       })
       // another admission's results are never shown while loading
-      .addCase(fetchExamTriggers.pending, (state) => {
+      .addCase(fetchExamTriggers.pending, (state, action) => {
         state.examTriggers.status = "loading";
         state.examTriggers.current = {};
+        state.examTriggers.requestId = action.meta.requestId;
       })
       .addCase(fetchExamTriggers.fulfilled, (state, action) => {
+        if (state.examTriggers.requestId !== action.meta.requestId) return;
         state.examTriggers.status = "succeeded";
         state.examTriggers.list = action.payload?.rules ?? [];
         state.examTriggers.exams = action.payload?.exams ?? [];
         state.examTriggers.current = action.payload?.current ?? {};
       })
-      .addCase(fetchExamTriggers.rejected, (state) => {
+      .addCase(fetchExamTriggers.rejected, (state, action) => {
+        if (state.examTriggers.requestId !== action.meta.requestId) return;
         state.examTriggers.status = "failed";
         state.examTriggers.list = [];
         state.examTriggers.exams = [];

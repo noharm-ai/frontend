@@ -3183,6 +3183,52 @@ test.describe("with WRITE_INFECTION_CONTROL", () => {
     await expect(page.getByRole("button", { name: "Revisar" })).toBeVisible();
   });
 
+  test("a drug evaluated for the first time starts with the hospital's trigger defaults", async ({
+    page,
+    mockApi,
+  }) => {
+    // the hospital turned the posology and culture triggers off by default
+    mockPage(mockApi, followUp(), {
+      ...TIMELINE_DATA,
+      data: {
+        ...TIMELINE_DATA.data,
+        triggerDefaults: {
+          expired: true,
+          posologyChanged: false,
+          cultureResult: false,
+        },
+      },
+    });
+
+    await page.goto(PAGE_URL);
+    await openReview(page);
+
+    const drug = page.getByRole("dialog").getByTestId("review-drug");
+    await drug
+      .getByRole("radiogroup", { name: "Avaliação" })
+      .getByText("Conforme", { exact: true })
+      .click();
+    const triggers = drug.getByTestId("review-triggers");
+    await expect(triggers.getByTestId("review-triggers-count")).toHaveText(
+      "1 ativo",
+    );
+    await triggers.getByRole("button", { name: "Alterar" }).click();
+    await expect(
+      drug.getByRole("checkbox", { name: WATCH_EXPIRY }),
+    ).toBeChecked();
+    await expect(
+      drug.getByRole("checkbox", { name: WATCH_POSOLOGY }),
+    ).not.toBeChecked();
+    await expect(
+      drug.getByRole("checkbox", { name: WATCH_CULTURE }),
+    ).not.toBeChecked();
+    // the reviewer may still turn them on for this drug
+    await drug.getByRole("checkbox", { name: WATCH_CULTURE }).check();
+    await expect(triggers.getByTestId("review-triggers-count")).toHaveText(
+      "2 ativos",
+    );
+  });
+
   test("does not start the follow-up without a running antimicrobial", async ({
     page,
     mockApi,
@@ -3510,26 +3556,36 @@ test.describe("with WRITE_INFECTION_CONTROL", () => {
 
     /**
      * Answers the save of the rules with the ones sent, giving the new ones
-     * an id, and returns what was sent
+     * an id, and returns what was sent. The rules saved are the ones the
+     * backend answers from then on (each change fetches them again first)
      */
     const mockSaveRules = (mockApi: MockApi) => {
       const sent: any[] = [];
-      mockApi.override(SAVE_EXAM_TRIGGERS, async (route) => {
-        const body = JSON.parse(route.request().postData()!);
-        sent.push(body);
+      let rules: any[] = EXAM_RULES;
+      mockApi.override(EXAM_TRIGGERS, async (route) => {
         await route.fulfill({
           status: 200,
           contentType: "application/json",
           body: JSON.stringify({
             status: "success",
-            data: {
-              rules: body.rules.map((item: any, index: number) => ({
-                available: true,
-                ...item,
-                id: item.id ?? `new${index}`,
-              })),
-              exams: EXAMS,
-            },
+            data: { rules, exams: EXAMS },
+          }),
+        });
+      });
+      mockApi.override(SAVE_EXAM_TRIGGERS, async (route) => {
+        const body = JSON.parse(route.request().postData()!);
+        sent.push(body);
+        rules = body.rules.map((item: any, index: number) => ({
+          available: true,
+          ...item,
+          id: item.id ?? `new${index}`,
+        }));
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            status: "success",
+            data: { rules, exams: EXAMS },
           }),
         });
       });
