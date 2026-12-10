@@ -57,9 +57,12 @@ export function WorklistSort({ sort, onChange }: WorklistSortProps) {
 
   return (
     <SortBox data-kb="infectionControl.worklist.orderBy">
-      <Tooltip title={t("infectionControl.worklist.orderByHint")}>
-        <div className="sort-label">{label}:</div>
-      </Tooltip>
+      {/* above the field, as the prescription prioritization shows it */}
+      <div className="sort-label">
+        <Tooltip title={t("infectionControl.worklist.orderByHint")}>
+          <span>{label}:</span>
+        </Tooltip>
+      </div>
       <Select
         className="sort-select"
         mode="multiple"

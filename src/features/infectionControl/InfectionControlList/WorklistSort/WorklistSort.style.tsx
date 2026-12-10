@@ -8,8 +8,11 @@ import { get } from "styles/utils";
 export const SortBox = styled.div`
   .sort-label {
     color: ${get("colors.text")};
-    display: inline-block;
     font-weight: 500;
+
+    span {
+      cursor: help;
+    }
   }
 
   .sort-select {
