@@ -18,6 +18,7 @@ import {
   getNextReviewDate,
   IDrugEvaluationFields,
   IReviewFields,
+  takesReasons,
   verdictLabel,
 } from "./reviewForm";
 
@@ -58,8 +59,8 @@ const listOr = (lines: string[], empty: string) =>
   lines.length ? lines.join("\n") : empty;
 
 // "- MEROPENEM: Não conforme · Vigência ...", with the indication, the
-// reasons, the substitute and the notes of a non-conformity on lines of their
-// own
+// reasons and the substitute of a non-conformity (or of the intervention a
+// conforming drug records) and the notes on lines of their own
 const describeEvaluation = (
   evaluation: IDrugEvaluationFields,
   context: IClinicalNoteContext,
@@ -79,7 +80,7 @@ const describeEvaluation = (
   if (indication) {
     lines.push(`  ${t("infectionControl.indication.label", { indication })}`);
   }
-  if (!evaluation.conforming) {
+  if (takesReasons(evaluation)) {
     const reasonNames = reasons
       .filter((reason) => evaluation.interventionReasons.includes(reason.id))
       .map((reason) => reason.name)

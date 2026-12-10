@@ -432,7 +432,11 @@ export function ReviewModal({
             };
           } else if (stepErrors?.interventionReasons) {
             hint = {
-              text: t("infectionControl.review.hintReasons"),
+              text: t(
+                values.evaluations[step]?.conforming
+                  ? "infectionControl.review.hintInterventionReasons"
+                  : "infectionControl.review.hintReasons",
+              ),
               error: true,
             };
           } else if (stepErrors?.substituteDrug) {

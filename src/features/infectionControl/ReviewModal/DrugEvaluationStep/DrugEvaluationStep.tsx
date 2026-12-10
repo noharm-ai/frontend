@@ -184,6 +184,82 @@ export function DrugEvaluationStep({
     !!fieldError("startDate") ||
     !!fieldError("endDate");
 
+  // the reasons of a non-conformity, or of the intervention a conforming
+  // drug records, and the substitute they may ask for
+  const reasonFields = (
+    <>
+      <div className="drug-notes-header">
+        <label
+          className="drug-section-title"
+          htmlFor={field("interventionReasons")}
+        >
+          {t(
+            nonConforming
+              ? "infectionControl.review.reasons"
+              : "infectionControl.review.interventionReasons",
+          )}
+        </label>
+        <span className="drug-notes-hint required">
+          {t("infectionControl.review.required")}
+        </span>
+      </div>
+      <Select
+        id={field("interventionReasons")}
+        status={fieldError("interventionReasons") ? "error" : undefined}
+        mode="multiple"
+        allowClear
+        optionFilterProp="children"
+        style={{ width: "100%" }}
+        placeholder={t("infectionControl.review.reasonsPlaceholder")}
+        loading={interventionReasons.status === "loading"}
+        notFoundContent={
+          interventionReasons.status === "succeeded"
+            ? t("infectionControl.review.reasonsEmpty")
+            : undefined
+        }
+        value={evaluation.interventionReasons}
+        onChange={(value: any) =>
+          setFieldValue(field("interventionReasons"), value)
+        }
+      >
+        {interventionReasons.list.map((reason) => (
+          <Select.Option key={reason.id} value={reason.id}>
+            {reason.name}
+          </Select.Option>
+        ))}
+      </Select>
+      <FieldError message={fieldError("interventionReasons")} />
+      {substituteRelation && (
+        <div className="drug-notes" data-testid="review-substitute">
+          <div className="drug-notes-header">
+            <label
+              className="drug-section-title"
+              htmlFor={field("substituteDrug")}
+            >
+              {t("infectionControl.review.substitute")}
+            </label>
+            <span
+              className={`drug-notes-hint ${substituteRelation === "required" ? "required" : ""}`}
+            >
+              {t(
+                substituteRelation === "required"
+                  ? "infectionControl.review.substituteHintRequired"
+                  : "infectionControl.review.substituteHintOptional",
+              )}
+            </span>
+          </div>
+          <SubstituteDrugSelect
+            id={field("substituteDrug")}
+            value={evaluation.substituteDrug}
+            onChange={(drug) => setFieldValue(field("substituteDrug"), drug)}
+            status={fieldError("substituteDrug") ? "error" : undefined}
+          />
+          <FieldError message={fieldError("substituteDrug")} />
+        </div>
+      )}
+    </>
+  );
+
   // the exam trigger rules of the schema and the ones turned on for the drug;
   // until they load (or when they failed to), the ones the evaluation on
   // record has, so what is sent stays in sight
@@ -714,73 +790,7 @@ export function DrugEvaluationStep({
               data-kb="infectionControl.review.reasons"
               data-testid="review-reasons"
             >
-              <div className="drug-notes-header">
-                <label
-                  className="drug-section-title"
-                  htmlFor={field("interventionReasons")}
-                >
-                  {t("infectionControl.review.reasons")}
-                </label>
-                <span className="drug-notes-hint required">
-                  {t("infectionControl.review.required")}
-                </span>
-              </div>
-              <Select
-                id={field("interventionReasons")}
-                status={fieldError("interventionReasons") ? "error" : undefined}
-                mode="multiple"
-                allowClear
-                optionFilterProp="children"
-                style={{ width: "100%" }}
-                placeholder={t("infectionControl.review.reasonsPlaceholder")}
-                loading={interventionReasons.status === "loading"}
-                notFoundContent={
-                  interventionReasons.status === "succeeded"
-                    ? t("infectionControl.review.reasonsEmpty")
-                    : undefined
-                }
-                value={evaluation.interventionReasons}
-                onChange={(value: any) =>
-                  setFieldValue(field("interventionReasons"), value)
-                }
-              >
-                {interventionReasons.list.map((reason) => (
-                  <Select.Option key={reason.id} value={reason.id}>
-                    {reason.name}
-                  </Select.Option>
-                ))}
-              </Select>
-              <FieldError message={fieldError("interventionReasons")} />
-              {substituteRelation && (
-                <div className="drug-notes" data-testid="review-substitute">
-                  <div className="drug-notes-header">
-                    <label
-                      className="drug-section-title"
-                      htmlFor={field("substituteDrug")}
-                    >
-                      {t("infectionControl.review.substitute")}
-                    </label>
-                    <span
-                      className={`drug-notes-hint ${substituteRelation === "required" ? "required" : ""}`}
-                    >
-                      {t(
-                        substituteRelation === "required"
-                          ? "infectionControl.review.substituteHintRequired"
-                          : "infectionControl.review.substituteHintOptional",
-                      )}
-                    </span>
-                  </div>
-                  <SubstituteDrugSelect
-                    id={field("substituteDrug")}
-                    value={evaluation.substituteDrug}
-                    onChange={(drug) =>
-                      setFieldValue(field("substituteDrug"), drug)
-                    }
-                    status={fieldError("substituteDrug") ? "error" : undefined}
-                  />
-                  <FieldError message={fieldError("substituteDrug")} />
-                </div>
-              )}
+              {reasonFields}
               {canRecordIntervention(evaluation) && (
                 <div data-testid="review-create-intervention">
                   <Checkbox
@@ -800,6 +810,36 @@ export function DrugEvaluationStep({
                     </div>
                   )}
                 </div>
+              )}
+            </div>
+          )}
+
+          {decision === "conforming" && canRecordIntervention(evaluation) && (
+            <div
+              className="drug-notes"
+              data-kb="infectionControl.review.conformingIntervention"
+              data-testid="review-conforming-intervention"
+            >
+              <Checkbox
+                checked={evaluation.conformingIntervention}
+                onChange={(e: any) =>
+                  setFieldValue(
+                    field("conformingIntervention"),
+                    e.target.checked,
+                  )
+                }
+              >
+                {t("infectionControl.review.createIntervention")}
+              </Checkbox>
+              {evaluation.conformingIntervention && (
+                <>
+                  <div className="drug-field-info">
+                    {t("infectionControl.review.createInterventionInfo")}
+                  </div>
+                  <div className="drug-notes" data-testid="review-reasons">
+                    {reasonFields}
+                  </div>
+                </>
               )}
             </div>
           )}

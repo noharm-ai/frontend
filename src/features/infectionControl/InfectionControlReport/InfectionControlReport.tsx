@@ -607,7 +607,13 @@ export function InfectionControlReport({
             ...(!evaluation.conforming || reasons
               ? [
                   {
-                    label: t("infectionControl.review.reasons"),
+                    // a conforming drug has reasons only for the
+                    // intervention it recorded
+                    label: t(
+                      evaluation.conforming
+                        ? "infectionControl.review.interventionReasons"
+                        : "infectionControl.review.reasons",
+                    ),
                     value: reasons || null,
                   },
                 ]
