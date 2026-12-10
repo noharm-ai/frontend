@@ -5307,6 +5307,135 @@ test.describe("worklist", () => {
         `${PAGE_URL}?idSegment=1&idDepartment=10`,
       );
     });
+
+    // a saved filter, of the logged in user (id 1), for each department given
+    const mockSavedFilters = (mockApi: MockApi, departments: number[][]) =>
+      mockApi.override("GET /memory/infection_control_list_1", {
+        json: {
+          status: "success",
+          data: [
+            {
+              key: 1,
+              value: departments.map((idDepartment) => ({
+                name: `Setores ${idDepartment.join(",")}`,
+                data: { status: [2], idDepartment },
+                active: true,
+              })),
+            },
+          ],
+        },
+      });
+
+    const applySavedFilter = async (page: Page, name: string) => {
+      await pickMenuItem(
+        page,
+        page.locator("button:has(.anticon-filter)"),
+        /Abrir filtros salvos/,
+      );
+      const modal = page.locator(".ant-modal:visible");
+      await modal
+        .locator(".ant-list-item", { hasText: name })
+        .getByRole("button", { name: /Aplicar/ })
+        .first()
+        .click();
+      await expect(modal).toBeHidden();
+    };
+
+    const openWorklist = async (page: Page, mockApi: MockApi) => {
+      await page.goto("/controle-infeccao");
+      await expect(
+        page.getByRole("heading", { name: "Controle de Infecção" }),
+      ).toBeVisible({ timeout: 15000 });
+      await expect.poll(() => lists(mockApi).length).toBeGreaterThan(0);
+    };
+
+    const departmentFetches = (mockApi: MockApi) =>
+      mockApi.requests.filter(
+        (r) => r.method === "GET" && r.path === "/segments/departments",
+      ).length;
+
+    test("drops a department of another segment picked while the departments load", async ({
+      page,
+      mockApi,
+    }) => {
+      mockSavedFilters(mockApi, [[30]]);
+      let release = () => {};
+      const released = new Promise<void>((resolve) => (release = resolve));
+      mockApi.override("GET /segments/departments", async (route) => {
+        await released;
+        await route.fulfill({
+          json: {
+            status: "success",
+            data: [
+              { idDepartment: 10, idSegment: 1, label: "UTI Adulto" },
+              { idDepartment: 30, idSegment: 2, label: "UTI Pediátrica" },
+            ],
+          },
+        });
+      });
+
+      await openWorklist(page, mockApi);
+      await applySavedFilter(page, "Setores 30");
+      await expect.poll(() => departmentFetches(mockApi)).toBe(1);
+
+      // the segment is picked before the departments arrive
+      await pickOption(page, "#segments", "Adulto");
+      release();
+
+      await expect(
+        page.locator(".ant-select-selection-item", {
+          hasText: "UTI Pediátrica",
+        }),
+      ).toHaveCount(0);
+      await page.locator(".gtm-btn-search").click();
+      await expect
+        .poll(() => lists(mockApi).at(-1))
+        .toMatchObject({ idSegment: [1], idDepartment: [] });
+    });
+
+    test("reports a failed fetch of the departments, and tries again when they change", async ({
+      page,
+      mockApi,
+    }) => {
+      mockSavedFilters(mockApi, [[10], [20]]);
+      let calls = 0;
+      mockApi.override("GET /segments/departments", async (route) => {
+        calls += 1;
+        if (calls === 1) {
+          await route.fulfill({
+            status: 500,
+            json: { status: "error", message: "Falha ao buscar setores" },
+          });
+          return;
+        }
+        await route.fulfill({
+          json: {
+            status: "success",
+            data: [
+              { idDepartment: 10, idSegment: 1, label: "UTI Adulto" },
+              { idDepartment: 20, idSegment: 1, label: "Clínica Médica" },
+            ],
+          },
+        });
+      });
+
+      await openWorklist(page, mockApi);
+      await applySavedFilter(page, "Setores 10");
+      await expect(
+        page.locator(".ant-notification-notice", {
+          hasText: "Falha ao buscar setores",
+        }),
+      ).toBeVisible();
+
+      // another saved filter, other departments: fetched again
+      await applySavedFilter(page, "Setores 20");
+      await expect(
+        page.locator(".ant-select-selection-item", {
+          hasText: "Clínica Médica",
+        }),
+      ).toBeVisible();
+      expect(departmentFetches(mockApi)).toBe(2);
+    });
   });
 
   test("keeps the filter picked last when an earlier list answers late", async ({

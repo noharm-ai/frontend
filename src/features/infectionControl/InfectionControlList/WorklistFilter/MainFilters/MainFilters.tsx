@@ -9,6 +9,8 @@ import { Col } from "components/Grid";
 import { AdvancedFilterContext } from "components/AdvancedFilter";
 import { getSegmentDepartments } from "features/lists/ListsSlice";
 import { getUniqBy } from "utils/report";
+import { getErrorMessage } from "utils/errorHandler";
+import notification from "components/notification";
 import { InfectionControlStatusEnum } from "models/InfectionControlEnum";
 
 import { StatusChips } from "./MainFilters.style";
@@ -55,35 +57,53 @@ export function MainFilters() {
     );
 
   // the departments are fetched only when needed: when the user opens the
-  // department filter, or when the filter already holds departments (the
-  // filters of the last visit, a saved filter applied), so the chosen ones
-  // show their names. A list another screen loaded is kept (the lists are
-  // cleared on a schema switch); a failed fetch is tried again on the next open
+  // department filter, or when the filter holds departments (the filters of
+  // the last visit, a saved filter applied), so the chosen ones show their
+  // names. A list another screen loaded is kept (the lists are cleared on a
+  // schema switch); a failed fetch is reported, and tried again on the next
+  // open or when the chosen departments change
   const loadDepartments = () => {
     if (["loading", "succeeded"].includes(departments.status)) return;
-    dispatch(getSegmentDepartments());
-  };
-
-  const hasChosenDepartments = (values.idDepartment ?? []).length > 0;
-  useEffect(() => {
-    if (hasChosenDepartments) loadDepartments();
-  }, [hasChosenDepartments]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // a department left out of the chosen segments is dropped from the filter,
-  // once the departments are known (none is dropped while they load)
-  const handleSegmentChange = (idSegment: number[]) => {
-    if (departments.status !== "succeeded") {
-      setFieldValue({ idSegment });
-      return;
-    }
-    const available = departmentsOf(idSegment).map((d) => d.idDepartment);
-    setFieldValue({
-      idSegment,
-      idDepartment: (values.idDepartment ?? []).filter((id: number) =>
-        available.includes(id),
-      ),
+    dispatch(getSegmentDepartments()).then((response: any) => {
+      if (response.error) {
+        notification.error({ message: getErrorMessage(response, t) });
+      }
     });
   };
+
+  const chosenDepartments = (values.idDepartment ?? []).join(",");
+  useEffect(() => {
+    if (chosenDepartments) loadDepartments();
+  }, [chosenDepartments]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the chosen departments that belong to the chosen segments
+  const departmentsIn = (idSegment: number[], idDepartment: number[]) => {
+    const available = departmentsOf(idSegment).map((d) => d.idDepartment);
+    return idDepartment.filter((id) => available.includes(id));
+  };
+
+  // a department left out of the chosen segments is dropped from the filter;
+  // with no departments known yet none is dropped (it would drop them all),
+  // the effect below does it once they arrive
+  const handleSegmentChange = (idSegment: number[]) => {
+    const known =
+      departments.status === "succeeded" || departments.list.length > 0;
+    setFieldValue({
+      idSegment,
+      idDepartment: known
+        ? departmentsIn(idSegment, values.idDepartment ?? [])
+        : values.idDepartment,
+    });
+  };
+
+  // the segments changed while the departments loaded: drop, now they are
+  // known, the ones left out of the chosen segments
+  useEffect(() => {
+    if (departments.status !== "succeeded") return;
+    const chosen: number[] = values.idDepartment ?? [];
+    const kept = departmentsIn(values.idSegment ?? [], chosen);
+    if (kept.length !== chosen.length) setFieldValue({ idDepartment: kept });
+  }, [departments.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
