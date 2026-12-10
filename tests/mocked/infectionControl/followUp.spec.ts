@@ -5646,10 +5646,19 @@ test.describe("worklist", () => {
     ).toHaveText(["UTI Adulto"]);
     expect(departmentFetches(mockApi)).toBe(1);
 
-    // opened again, the list it has is kept
+    // opened again, the list it has is kept: counted after a later request
+    // (the search), so a fetch sent by the second open would be recorded
     await page.keyboard.press("Escape");
     await page.locator("#departments").click();
+    await expect(
+      page.locator(
+        ".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option",
+      ),
+    ).toHaveText(["UTI Adulto"]);
     await page.keyboard.press("Escape");
+    const searches = lists(mockApi).length;
+    await page.locator(".gtm-btn-search").click();
+    await expect.poll(() => lists(mockApi).length).toBeGreaterThan(searches);
     expect(departmentFetches(mockApi)).toBe(1);
   });
 

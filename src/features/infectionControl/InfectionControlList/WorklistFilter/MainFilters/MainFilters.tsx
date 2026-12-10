@@ -1,4 +1,4 @@
-import { useContext, useEffect } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Tag } from "antd";
 
@@ -59,11 +59,15 @@ export function MainFilters() {
   // the departments are fetched only when needed: when the user opens the
   // department filter, or when the filter holds departments (the filters of
   // the last visit, a saved filter applied), so the chosen ones show their
-  // names. A list another screen loaded is kept (the lists are cleared on a
-  // schema switch); a failed fetch is reported, and tried again on the next
-  // open or when the chosen departments change
+  // names. Fetched once per visit to the worklist, as before: the list
+  // another screen left in the store is shown meanwhile, but a department
+  // created or moved since, or a list a request sent before a schema switch
+  // left behind, is replaced. A failed fetch is reported, and tried again on
+  // the next open or when the chosen departments change
+  const fetchedHere = useRef(false);
   const loadDepartments = () => {
-    if (["loading", "succeeded"].includes(departments.status)) return;
+    if (fetchedHere.current && departments.status !== "failed") return;
+    fetchedHere.current = true;
     dispatch(getSegmentDepartments()).then((response: unknown) => {
       if (getSegmentDepartments.rejected.match(response)) {
         notification.error({ message: getErrorMessage(response, t) });
