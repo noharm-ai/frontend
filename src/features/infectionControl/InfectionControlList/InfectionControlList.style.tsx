@@ -49,6 +49,17 @@ export const ListInfo = styled.div`
     margin-left: 10px;
   }
 
+  /* pinned to the top while the list scrolls, as the prescription
+     prioritization pins its order */
+  &.affixed {
+    background: #fff;
+    border-bottom-left-radius: 4px;
+    border-bottom-right-radius: 4px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+    margin-bottom: 0;
+    padding: 5px 1rem 8px;
+  }
+
   /* the columns and the pages, on the right */
   .list-options {
     align-items: center;

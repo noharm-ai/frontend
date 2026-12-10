@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Affix,
   Alert,
   Button,
   Empty,
@@ -103,6 +104,7 @@ export function InfectionControlList() {
   const [hiddenColumns, setHiddenColumns] =
     useState<WorklistColumn[]>(loadHiddenColumns);
   const [searchText, setSearchText] = useState("");
+  const [affixed, setAffixed] = useState(false);
   const [page, setPage] = useState(1);
   const search = normalize(useDeferredValue(searchText));
 
@@ -345,6 +347,47 @@ export function InfectionControlList() {
     (column) => !hiddenColumns.includes(column.key as WorklistColumn),
   );
 
+  const listInfo = (
+    <ListInfo
+      data-kb="infectionControl.worklist.search"
+      className={affixed && !isMobile ? "affixed" : ""}
+    >
+      <WorklistSort sort={sort} onChange={changeSort} />
+      <Input
+        placeholder={t("infectionControl.worklist.searchPlaceholder")}
+        style={{ width: isMobile ? "100%" : 300 }}
+        allowClear
+        value={searchText}
+        onChange={(event) => setSearchText(event.target.value)}
+        className={search ? "active" : ""}
+      />
+      <span className="list-count">
+        {t("infectionControl.worklist.patients")}
+        <Tag>
+          {search ? `${shownList.length} / ${list.length}` : list.length}
+        </Tag>
+      </span>
+      <div className="list-options">
+        {/* the cards on phones show every field, and page themselves */}
+        {!isMobile && (
+          <WorklistColumns hidden={hiddenColumns} onChange={changeColumns} />
+        )}
+        {/* the table's pages, above it; the table pages below too */}
+        {!isMobile && status === "succeeded" && (
+          <Pagination
+            className="list-pagination"
+            current={page}
+            pageSize={PAGE_SIZE}
+            total={shownList.length}
+            showSizeChanger={false}
+            hideOnSinglePage
+            onChange={changePage}
+          />
+        )}
+      </div>
+    </ListInfo>
+  );
+
   return (
     <>
       <Header>
@@ -370,44 +413,15 @@ export function InfectionControlList() {
       <WorklistFilter />
 
       <ListBox>
-        <ListInfo data-kb="infectionControl.worklist.search">
-          <WorklistSort sort={sort} onChange={changeSort} />
-          <Input
-            placeholder={t("infectionControl.worklist.searchPlaceholder")}
-            style={{ width: isMobile ? "100%" : 300 }}
-            allowClear
-            value={searchText}
-            onChange={(event) => setSearchText(event.target.value)}
-            className={search ? "active" : ""}
-          />
-          <span className="list-count">
-            {t("infectionControl.worklist.patients")}
-            <Tag>
-              {search ? `${shownList.length} / ${list.length}` : list.length}
-            </Tag>
-          </span>
-          <div className="list-options">
-            {/* the cards on phones show every field, and page themselves */}
-            {!isMobile && (
-              <WorklistColumns
-                hidden={hiddenColumns}
-                onChange={changeColumns}
-              />
-            )}
-            {/* the table's pages, above it; the table pages below too */}
-            {!isMobile && status === "succeeded" && (
-              <Pagination
-                className="list-pagination"
-                current={page}
-                pageSize={PAGE_SIZE}
-                total={shownList.length}
-                showSizeChanger={false}
-                hideOnSinglePage
-                onChange={changePage}
-              />
-            )}
-          </div>
-        </ListInfo>
+        {/* the order, search and pages stay in sight while the list scrolls;
+            not on phones, where the row wraps into half the screen */}
+        {isMobile ? (
+          listInfo
+        ) : (
+          <Affix offsetTop={0} onChange={(value) => setAffixed(!!value)}>
+            {listInfo}
+          </Affix>
+        )}
 
         {/* the closed ones grow without end: only the latest are listed,
             unless searched by admission number */}
