@@ -4249,7 +4249,7 @@ test.describe("worklist", () => {
     const awareColumn = await page
       .locator(".ant-table-thead th")
       .evaluateAll((ths) =>
-        ths.findIndex((th) => th.textContent?.includes("Escore AWaRe")),
+        ths.findIndex((th) => th.textContent?.trim() === "AWaRe"),
       );
     expect(awareColumn).toBeGreaterThanOrEqual(0);
     await expect(row.getByRole("cell").nth(awareColumn)).toHaveText("2");
@@ -4444,11 +4444,14 @@ test.describe("worklist", () => {
     // the column headers don't order the list
     const listsBefore = lists(mockApi).length;
     const scoreHeader = page.getByRole("columnheader", {
-      name: "Escore global",
+      name: "Global",
+      exact: true,
     });
     await expect(scoreHeader).not.toHaveAttribute("aria-sort");
     await scoreHeader.click();
-    await page.getByRole("columnheader", { name: "Escore AWaRe" }).click();
+    await page
+      .getByRole("columnheader", { name: "AWaRe", exact: true })
+      .click();
     await page.waitForTimeout(300);
     expect(lists(mockApi).length).toBe(listsBefore);
   });
@@ -4488,8 +4491,8 @@ test.describe("worklist", () => {
       page.getByRole("row", { name: new RegExp(`${number}`) });
     await expect(row(ADMISSION)).toBeVisible({ timeout: 15000 });
     const headers = page.locator(".ant-table-thead th");
-    await expect(headers.nth(0)).toHaveText("Escore global");
-    await expect(headers.nth(1)).toHaveText("Escore AWaRe");
+    await expect(headers.nth(0)).toHaveText("Global");
+    await expect(headers.nth(1)).toHaveText("AWaRe");
     await expect(headers.nth(2)).toHaveText("Paciente");
 
     const badges = (number: number) => row(number).locator(".score-badge");
@@ -4536,7 +4539,7 @@ test.describe("worklist", () => {
     await page.goto("/controle-infeccao");
     const headers = page.locator(".ant-table-thead th");
     await expect(
-      page.getByRole("columnheader", { name: "Escore global" }),
+      page.getByRole("columnheader", { name: "Global", exact: true }),
     ).toBeVisible({ timeout: 15000 });
 
     // an icon button, named by its tooltip
@@ -4547,21 +4550,21 @@ test.describe("worklist", () => {
     await columnsButton.click();
     const picker = page.locator(".ant-popover:not(.ant-popover-hidden)");
     await picker.getByRole("checkbox", { name: "Escore global" }).uncheck();
-    await picker.getByRole("checkbox", { name: "Setor" }).uncheck();
+    await picker.getByRole("checkbox", { name: "Prazos" }).uncheck();
 
-    await expect(headers.filter({ hasText: "Escore global" })).toHaveCount(0);
-    await expect(headers.filter({ hasText: "Setor" })).toHaveCount(0);
+    await expect(headers.filter({ hasText: /^Global$/ })).toHaveCount(0);
+    await expect(headers.filter({ hasText: "Prazos" })).toHaveCount(0);
     await expect(
       page.getByRole("row", { name: new RegExp(`${ADMISSION}`) }),
-    ).not.toContainText("UTI Adulto");
+    ).not.toContainText("Revisão");
 
     // kept in this browser
     await page.reload();
     await expect(
       page.getByRole("columnheader", { name: "Paciente" }),
     ).toBeVisible({ timeout: 15000 });
-    await expect(headers.filter({ hasText: "Escore global" })).toHaveCount(0);
-    await expect(headers.filter({ hasText: "Setor" })).toHaveCount(0);
+    await expect(headers.filter({ hasText: /^Global$/ })).toHaveCount(0);
+    await expect(headers.filter({ hasText: "Prazos" })).toHaveCount(0);
 
     // the last column shown can't be hidden
     await page.locator('[data-kb="infectionControl.worklist.columns"]').click();
@@ -4582,10 +4585,10 @@ test.describe("worklist", () => {
     // back to every column
     await picker.getByRole("button", { name: "Restaurar padrão" }).click();
     await expect(
-      page.getByRole("columnheader", { name: "Escore global" }),
+      page.getByRole("columnheader", { name: "Global", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("columnheader", { name: "Setor" }),
+      page.getByRole("columnheader", { name: "Prazos" }),
     ).toBeVisible();
   });
 

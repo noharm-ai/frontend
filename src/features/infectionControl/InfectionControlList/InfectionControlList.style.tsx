@@ -15,9 +15,28 @@ export const ListBox = styled.div`
     font-weight: 500;
   }
 
-  .pendings {
-    margin: 0;
-    padding-left: 16px;
+  .patient-name {
+    font-weight: 600;
+  }
+
+  .status-since {
+    margin-top: 2px;
+    width: fit-content;
+  }
+
+  /* the first pending reason, the others a hover away */
+  .pending-cell {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+
+    .ant-tag {
+      margin: 0;
+    }
+  }
+
+  .deadlines {
+    white-space: nowrap;
   }
 `;
 

@@ -2,16 +2,15 @@ import { getStorageItem, setStorageItem } from "utils/storage";
 
 // the worklist columns each user may show or hide, in the table's order (the
 // open button is always there)
+// (the patient carries the admission, department and bed; the deadlines the
+// next review and the earliest validity)
 export const WORKLIST_COLUMNS = [
   "globalScore",
   "awareScore",
   "patient",
-  "admission",
-  "department",
   "status",
   "pendings",
-  "nextReview",
-  "validity",
+  "deadlines",
 ] as const;
 
 export type WorklistColumn = (typeof WORKLIST_COLUMNS)[number];

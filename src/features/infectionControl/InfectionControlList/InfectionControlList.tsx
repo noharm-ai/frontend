@@ -200,17 +200,33 @@ export function InfectionControlList() {
         })
       : undefined;
 
+  // how long ago, short: the full date is one hover away
+  const since = (date: string) => {
+    const minutes = Math.max(now.diff(dayjs(date), "minute"), 0);
+    if (minutes < 60)
+      return t("infectionControl.worklist.sinceMinutes", { count: minutes });
+    const hours = Math.floor(minutes / 60);
+    if (hours < 48)
+      return t("infectionControl.worklist.sinceHours", { count: hours });
+    return t("infectionControl.worklist.sinceDays", {
+      count: Math.floor(hours / 24),
+    });
+  };
+
+  // a few columns, each grouping what goes together, so nothing wraps into
+  // a narrow column: the patient with the admission and where they are, the
+  // two deadlines together
   const allColumns: ColumnsType<IFollowedAdmission> = [
-    // the scores first, as badges in their colors; ordered only by "Priorizar
-    // por", not by the headers
+    // the scores first; ordered only by "Priorizar por", not by the headers
     {
       title: (
         <Tooltip title={t("infectionControl.worklist.globalScoreHint")}>
-          {t("infectionControl.worklist.globalScore")}
+          {t("infectionControl.worklist.globalScoreShort")}
         </Tooltip>
       ),
       key: "globalScore",
       align: "center",
+      width: 80,
       render: (_, admission) => (
         <ScoreBadge value={admission.globalScore} color={globalScoreColor} />
       ),
@@ -218,11 +234,12 @@ export function InfectionControlList() {
     {
       title: (
         <Tooltip title={t("infectionControl.worklist.awareScoreHint")}>
-          {t("infectionControl.worklist.awareScore")}
+          {t("infectionControl.worklist.awareScoreShort")}
         </Tooltip>
       ),
       key: "awareScore",
       align: "center",
+      width: 80,
       render: (_, admission) => (
         <ScoreBadge
           value={admission.awareScore}
@@ -234,95 +251,118 @@ export function InfectionControlList() {
     {
       title: t("infectionControl.worklist.patient"),
       key: "patient",
-      render: (_, admission) =>
-        admission.idPatient ? (
-          <PatientNameCache idPatient={admission.idPatient} />
-        ) : (
-          "-"
-        ),
-    },
-    {
-      title: t("infectionControl.worklist.admission"),
-      key: "admission",
-      render: (_, admission) => (
-        <a
-          href={patientUrl(admission)}
-          target="_blank"
-          rel="noreferrer"
-          onClick={trackOpenPatient}
-        >
-          {admission.admissionNumber}
-        </a>
-      ),
-    },
-    {
-      title: t("infectionControl.worklist.department"),
-      key: "department",
       render: (_, admission) => (
         <>
-          <div>{admission.department ?? "-"}</div>
-          {admission.bed && (
-            <div className="muted">
-              {t("infectionControl.worklist.bed")} {admission.bed}
-            </div>
-          )}
+          <div className="patient-name">
+            {admission.idPatient ? (
+              <PatientNameCache idPatient={admission.idPatient} />
+            ) : (
+              "-"
+            )}
+          </div>
+          <div className="muted">
+            <a
+              href={patientUrl(admission)}
+              target="_blank"
+              rel="noreferrer"
+              onClick={trackOpenPatient}
+            >
+              {admission.admissionNumber}
+            </a>
+            {admission.department && <> · {admission.department}</>}
+            {admission.bed && (
+              <>
+                {" · "}
+                {t("infectionControl.worklist.bed")} {admission.bed}
+              </>
+            )}
+          </div>
         </>
       ),
     },
     {
       title: t("infectionControl.worklist.status"),
       key: "status",
+      width: 130,
       render: (_, admission) => (
         <>
           <Tag color={InfectionControlStatusEnum.getColor(admission.status)}>
             {t(`infectionControl.followUp.status.${admission.status}`)}
           </Tag>
-          <div className="muted">
-            {t("infectionControl.followUp.since", {
+          <Tooltip
+            title={t("infectionControl.followUp.since", {
               date: formatDateTime(admission.statusDate),
             })}
-          </div>
+          >
+            <div className="muted status-since">
+              {since(admission.statusDate)}
+            </div>
+          </Tooltip>
         </>
       ),
     },
     {
       title: t("infectionControl.worklist.pendings"),
       key: "pendings",
-      render: (_, admission) =>
-        admission.pendings.length === 0 ? (
-          "-"
-        ) : (
-          <ul className="pendings">
-            {admission.pendings.map((pending) => (
-              <li key={pending.id}>{describePending(pending, {}, t)}</li>
-            ))}
-          </ul>
-        ),
+      render: (_, admission) => {
+        if (admission.pendings.length === 0) return "-";
+        const [first, ...others] = admission.pendings.map((pending) =>
+          describePending(pending, {}, t),
+        );
+        // the first one in the row, every one a hover away
+        return (
+          <div className="pending-cell">
+            <span className="pendings-first">{first}</span>
+            {others.length > 0 && (
+              <Tooltip
+                title={
+                  <ul style={{ margin: 0, paddingLeft: 16 }}>
+                    {[first, ...others].map((text, index) => (
+                      <li key={index}>{text}</li>
+                    ))}
+                  </ul>
+                }
+              >
+                <Tag className="pendings-more">+{others.length}</Tag>
+              </Tooltip>
+            )}
+          </div>
+        );
+      },
     },
     {
-      title: t("infectionControl.worklist.nextReview"),
-      key: "nextReview",
+      title: t("infectionControl.worklist.deadlines"),
+      key: "deadlines",
+      width: 150,
       render: (_, admission) =>
-        admission.nextReviewDate ? (
-          <span className={isPast(admission.nextReviewDate) ? "overdue" : ""}>
-            {formatDate(admission.nextReviewDate)}
-          </span>
-        ) : (
+        !admission.nextReviewDate && !admission.earliestValidUntil ? (
           "-"
-        ),
-    },
-    {
-      title: t("infectionControl.worklist.validity"),
-      key: "validity",
-      render: (_, admission) =>
-        admission.earliestValidUntil ? (
-          <span
-            className={isPast(admission.earliestValidUntil) ? "overdue" : ""}
-          >
-            {formatDate(admission.earliestValidUntil)}
-          </span>
         ) : (
-          "-"
+          <div className="deadlines">
+            {(
+              [
+                ["deadlineReview", "nextReview", admission.nextReviewDate],
+                ["deadlineValidity", "validity", admission.earliestValidUntil],
+              ] as const
+            ).map(
+              ([label, hint, date]) =>
+                date && (
+                  <Tooltip
+                    key={label}
+                    title={t(`infectionControl.worklist.${hint}`)}
+                  >
+                    <div>
+                      <span className="muted">
+                        {t(`infectionControl.worklist.${label}`)}
+                      </span>{" "}
+                      <span className={isPast(date) ? "overdue" : ""}>
+                        {formatDate(date)}
+                      </span>
+                    </div>
+                  </Tooltip>
+                ),
+            )}
+          </div>
         ),
     },
     {
