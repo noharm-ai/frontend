@@ -45,7 +45,7 @@ export interface IFollowedAdmission {
   // prioritization shows it; null before it is calculated
   globalScore: number | null;
   // the sum of the AWaRe weights of the antimicrobials still prescribed
-  // (Access 1, Watch 2, Reserve 4, Not recommended 4, no group 1), as the
+  // (Access 1, Watch 2, Reserve 3, Not recommended 4, no group 1), as the
   // rule last saw them; null before the rule runs on the record
   awareScore: number | null;
   // the highest AWaRe group (1 Access ... 4 Not recommended) among those

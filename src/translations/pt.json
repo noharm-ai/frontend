@@ -2598,7 +2598,7 @@
       "globalScore": "Escore global",
       "globalScoreHint": "Escore global da prescrição mais recente do paciente, o mesmo da priorização de prescrições: Exames + Alertas + Alta Vigilância + Antimicrobianos + Diferentes + Escore Total da Prescrição. A cor segue as faixas da priorização: até 10 verde, até 60 amarelo, até 90 laranja, acima de 90 vermelho.",
       "awareScore": "Escore AWaRe",
-      "awareScoreHint": "Soma dos pesos AWaRe dos antimicrobianos ainda prescritos: Acesso 1, Observe 2, Reserva 4, Não recomendado 4, sem classificação 1. A cor é a do grupo mais alto em uso. Atualizado a cada execução do controle de infecção.",
+      "awareScoreHint": "Soma dos pesos AWaRe dos antimicrobianos ainda prescritos: Acesso 1, Observe 2, Reserva 3, Não recomendado 4, sem classificação 1. A cor é a do grupo mais alto em uso. Atualizado a cada execução do controle de infecção.",
       "awareScoreLevel": "Grupo AWaRe mais alto em uso: {{group}}",
       "orderBy": "Priorizar por",
       "orderByHint": "A lista segue o primeiro critério; os seguintes desempatam. Clique na seta de um critério para inverter sua ordem.",
