@@ -4582,7 +4582,7 @@ test.describe("worklist", () => {
       picker.getByRole("checkbox", { checked: true }),
     ).toBeDisabled();
 
-    // back to every column
+    // back to the default columns
     await picker.getByRole("button", { name: "Restaurar padrão" }).click();
     await expect(
       page.getByRole("columnheader", { name: "Global", exact: true }),
@@ -4590,6 +4590,52 @@ test.describe("worklist", () => {
     await expect(
       page.getByRole("columnheader", { name: "Prazos" }),
     ).toBeVisible();
+    await expect(headers.filter({ hasText: "Setor" })).toHaveCount(0);
+  });
+
+  test("adds the optional columns, leaving them out of the patient cell", async ({
+    page,
+    mockApi,
+  }) => {
+    mockApi.override(LIST, {
+      json: { status: "success", data: { count: 1, admissions: [admission] } },
+    });
+
+    await page.goto("/controle-infeccao");
+    const row = page.getByRole("row", { name: new RegExp(`${ADMISSION}`) });
+    await expect(row).toBeVisible({ timeout: 15000 });
+    const headers = page.locator(".ant-table-thead th");
+    const patientCell = row.getByRole("cell").nth(2);
+    // the patient carries the department and bed until they have a column
+    await expect(patientCell).toContainText("UTI Adulto · Leito 7B");
+    await expect(headers.filter({ hasText: "Setor" })).toHaveCount(0);
+
+    await page.locator('[data-kb="infectionControl.worklist.columns"]').click();
+    const picker = page.locator(".ant-popover:not(.ant-popover-hidden)");
+    await expect(picker).toContainText("Mais colunas");
+    await expect(
+      picker.getByRole("checkbox", { name: "Setor" }),
+    ).not.toBeChecked();
+    await picker.getByRole("checkbox", { name: "Setor" }).check();
+    await picker.getByRole("checkbox", { name: "Próxima revisão" }).check();
+
+    await expect(
+      page.getByRole("columnheader", { name: "Setor" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("columnheader", { name: "Próxima revisão" }),
+    ).toBeVisible();
+    await expect(patientCell).not.toContainText("UTI Adulto");
+    await expect(patientCell).toContainText("Leito 7B");
+
+    // kept in this browser
+    await page.reload();
+    await expect(page.getByRole("columnheader", { name: "Setor" })).toBeVisible(
+      {
+        timeout: 15000,
+      },
+    );
+    await expect(patientCell).not.toContainText("UTI Adulto");
   });
 
   test("filters by status, department, pending reason and the other filters", async ({

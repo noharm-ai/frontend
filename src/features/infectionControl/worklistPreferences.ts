@@ -1,10 +1,11 @@
 import { getStorageItem, setStorageItem } from "utils/storage";
 
-// the worklist columns each user may show or hide, in the table's order (the
-// open button is always there)
-// (the patient carries the admission, department and bed; the deadlines the
-// next review and the earliest validity)
-export const WORKLIST_COLUMNS = [
+// the worklist columns each user may show or hide (the open button is always
+// there): the default ones, each grouping what goes together (the patient
+// carries the admission, department and bed; the deadlines the next review
+// and the earliest validity), then the optional ones, hidden until a user
+// adds them, to see one of those apart
+export const DEFAULT_COLUMNS = [
   "globalScore",
   "awareScore",
   "patient",
@@ -13,7 +14,29 @@ export const WORKLIST_COLUMNS = [
   "deadlines",
 ] as const;
 
-export type WorklistColumn = (typeof WORKLIST_COLUMNS)[number];
+export const OPTIONAL_COLUMNS = [
+  "admission",
+  "department",
+  "bed",
+  "statusDate",
+  "nextReview",
+  "validity",
+  "admissionDate",
+  "age",
+] as const;
+
+export const WORKLIST_COLUMNS = [...DEFAULT_COLUMNS, ...OPTIONAL_COLUMNS];
+
+export type WorklistColumn =
+  | (typeof DEFAULT_COLUMNS)[number]
+  | (typeof OPTIONAL_COLUMNS)[number];
+
+// the columns hidden until a user changes them
+export const DEFAULT_HIDDEN: WorklistColumn[] = [...OPTIONAL_COLUMNS];
+
+/** Whether a column is one of the optional ones */
+const isOptional = (column: WorklistColumn) =>
+  (OPTIONAL_COLUMNS as readonly WorklistColumn[]).includes(column);
 
 // the keys the backend orders the worklist by, before its limit cuts it:
 // "status" the open ones longest in their status first, then the closed ones
@@ -98,30 +121,50 @@ export const sortFromParam = (param: string | null): IWorklistSort =>
       }),
   );
 
-// kept in this browser: the columns hidden (not the ones shown, so a column
-// added later shows up) and the order (a key of its own: the single order
-// kept before, under other keys, is left behind for the new default)
+// kept in this browser: the default columns hidden and the optional ones
+// shown (so a column added later shows up, or not, as its group does), and
+// the order (a key of its own: the single order kept before, under other
+// keys, is left behind for the new default)
 const HIDDEN_COLUMNS_KEY = "infectionControl.worklist.hiddenColumns";
+const EXTRA_COLUMNS_KEY = "infectionControl.worklist.extraColumns";
 const SORT_KEY = "infectionControl.worklist.sort";
 
-/** The columns hidden in this browser; anything not a column is dropped, and
- * never all of them */
-export function loadHiddenColumns(): WorklistColumn[] {
-  let parsed: unknown;
+/** A list kept in this browser, empty when it can't be read */
+const loadList = (key: string): unknown[] => {
   try {
-    parsed = JSON.parse(getStorageItem(HIDDEN_COLUMNS_KEY) ?? "[]");
+    const parsed = JSON.parse(getStorageItem(key) ?? "[]");
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
-  if (!Array.isArray(parsed)) return [];
+};
 
-  const hidden = WORKLIST_COLUMNS.filter((column) => parsed.includes(column));
-  return hidden.length < WORKLIST_COLUMNS.length ? hidden : [];
+/** The columns hidden in this browser: the default ones hidden there and the
+ * optional ones not added; anything not a column is dropped, and never all
+ * of them */
+export function loadHiddenColumns(): WorklistColumn[] {
+  const hiddenDefaults = loadList(HIDDEN_COLUMNS_KEY);
+  const extras = loadList(EXTRA_COLUMNS_KEY);
+  const hidden = WORKLIST_COLUMNS.filter((column) =>
+    isOptional(column)
+      ? !extras.includes(column)
+      : hiddenDefaults.includes(column),
+  );
+  return hidden.length < WORKLIST_COLUMNS.length ? hidden : DEFAULT_HIDDEN;
 }
 
 /** Keeps the columns hidden in this browser */
 export function saveHiddenColumns(hidden: WorklistColumn[]) {
-  setStorageItem(HIDDEN_COLUMNS_KEY, JSON.stringify(hidden));
+  setStorageItem(
+    HIDDEN_COLUMNS_KEY,
+    JSON.stringify(hidden.filter((column) => !isOptional(column))),
+  );
+  setStorageItem(
+    EXTRA_COLUMNS_KEY,
+    JSON.stringify(
+      OPTIONAL_COLUMNS.filter((column) => !hidden.includes(column)),
+    ),
+  );
 }
 
 /** The worklist order chosen in this browser, the default without one */

@@ -21,6 +21,7 @@ import { InfectionControlStatusEnum } from "models/InfectionControlEnum";
 import Permission from "models/Permission";
 import PermissionService from "services/PermissionService";
 import { formatDate, formatDateTime } from "utils/date";
+import { formatAge } from "utils/transformers/utils";
 import { peekPatient, subscribe } from "utils/patientCache";
 import { PageCard } from "styles/Utils.style";
 import { useIsMobile } from "hooks/useIsMobile";
@@ -200,6 +201,8 @@ export function InfectionControlList() {
         })
       : undefined;
 
+  const isShown = (column: WorklistColumn) => !hiddenColumns.includes(column);
+
   // how long ago, short: the full date is one hover away
   const since = (date: string) => {
     const minutes = Math.max(now.diff(dayjs(date), "minute"), 0);
@@ -260,25 +263,66 @@ export function InfectionControlList() {
               "-"
             )}
           </div>
+          {/* what a column of its own shows is left out here */}
           <div className="muted">
-            <a
-              href={patientUrl(admission)}
-              target="_blank"
-              rel="noreferrer"
-              onClick={trackOpenPatient}
-            >
-              {admission.admissionNumber}
-            </a>
-            {admission.department && <> · {admission.department}</>}
-            {admission.bed && (
-              <>
-                {" · "}
-                {t("infectionControl.worklist.bed")} {admission.bed}
-              </>
-            )}
+            {[
+              !isShown("admission") && (
+                <a
+                  key="admission"
+                  href={patientUrl(admission)}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={trackOpenPatient}
+                >
+                  {admission.admissionNumber}
+                </a>
+              ),
+              !isShown("department") && admission.department,
+              !isShown("bed") &&
+                admission.bed &&
+                `${t("infectionControl.worklist.bed")} ${admission.bed}`,
+            ]
+              .filter(Boolean)
+              .flatMap((part, index) => (index ? [" · ", part] : [part]))}
           </div>
         </>
       ),
+    },
+    {
+      title: t("infectionControl.worklist.admission"),
+      key: "admission",
+      render: (_, admission) => (
+        <a
+          href={patientUrl(admission)}
+          target="_blank"
+          rel="noreferrer"
+          onClick={trackOpenPatient}
+        >
+          {admission.admissionNumber}
+        </a>
+      ),
+    },
+    {
+      title: t("infectionControl.worklist.department"),
+      key: "department",
+      render: (_, admission) => admission.department ?? "-",
+    },
+    {
+      title: t("infectionControl.worklist.bed"),
+      key: "bed",
+      render: (_, admission) => admission.bed ?? "-",
+    },
+    {
+      title: t("infectionControl.worklist.age"),
+      key: "age",
+      render: (_, admission) =>
+        admission.birthdate ? formatAge(admission.birthdate) : "-",
+    },
+    {
+      title: t("infectionControl.worklist.admissionDate"),
+      key: "admissionDate",
+      render: (_, admission) =>
+        admission.admissionDate ? formatDate(admission.admissionDate) : "-",
     },
     {
       title: t("infectionControl.worklist.status"),
@@ -300,6 +344,11 @@ export function InfectionControlList() {
           </Tooltip>
         </>
       ),
+    },
+    {
+      title: t("infectionControl.worklist.statusDate"),
+      key: "statusDate",
+      render: (_, admission) => formatDateTime(admission.statusDate),
     },
     {
       title: t("infectionControl.worklist.pendings"),
@@ -363,6 +412,32 @@ export function InfectionControlList() {
                 ),
             )}
           </div>
+        ),
+    },
+    {
+      title: t("infectionControl.worklist.nextReview"),
+      key: "nextReview",
+      render: (_, admission) =>
+        admission.nextReviewDate ? (
+          <span className={isPast(admission.nextReviewDate) ? "overdue" : ""}>
+            {formatDate(admission.nextReviewDate)}
+          </span>
+        ) : (
+          "-"
+        ),
+    },
+    {
+      title: t("infectionControl.worklist.validity"),
+      key: "validity",
+      render: (_, admission) =>
+        admission.earliestValidUntil ? (
+          <span
+            className={isPast(admission.earliestValidUntil) ? "overdue" : ""}
+          >
+            {formatDate(admission.earliestValidUntil)}
+          </span>
+        ) : (
+          "-"
         ),
     },
     {
