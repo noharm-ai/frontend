@@ -665,6 +665,7 @@ test("opens a printable report detailing the courses in use and every review", a
   await expect(evaluation).toContainText(
     "Quando a avaliação vencer; Quando a posologia mudar",
   );
+  await expect(evaluation).toContainText("Motivos da não conformidade");
   await expect(evaluation).toContainText("Tempo de tratamento");
   await expect(evaluation).toContainText("CEFTRIAXONA 1 g SOL INJ");
   await expect(evaluation).toContainText("Pendente");
@@ -682,6 +683,45 @@ test("opens a printable report detailing the courses in use and every review", a
   await expect(report).toHaveCount(0);
   await pickMoreAction(page, "Relatório");
   await expect(report).toBeVisible();
+});
+
+test("labels the reasons of a conforming drug's intervention in the report", async ({
+  page,
+  mockApi,
+}) => {
+  const conformingWithIntervention = {
+    ...vancomycinEvaluation,
+    interventionReasons: [{ id: 32, name: "Tempo de tratamento" }],
+    interventions: [{ id: "7002", status: "s" }],
+  };
+  mockPage(
+    mockApi,
+    followUp({
+      courses: [
+        {
+          idDrug: 12,
+          start: VANCOMYCIN_START,
+          ongoing: true,
+          evaluation: conformingWithIntervention,
+          history: [conformingWithIntervention],
+        },
+      ],
+    }),
+  );
+
+  await page.goto(PAGE_URL);
+  const box = page.getByTestId("follow-up");
+  await expect(box).toBeVisible({ timeout: 15000 });
+  await box.getByTestId("follow-up-last-review").click();
+  await page.getByTestId("history-open-report").click();
+
+  const evaluation = page
+    .getByTestId("infection-control-report")
+    .getByTestId("report-evaluation");
+  await expect(evaluation).toContainText("Conforme");
+  await expect(evaluation).toContainText("Motivos da intervenção");
+  await expect(evaluation).toContainText("Tempo de tratamento");
+  await expect(evaluation).not.toContainText("Motivos da não conformidade");
 });
 
 test("adds the recent cultures to the report, without the exams of the screening", async ({

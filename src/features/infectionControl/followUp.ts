@@ -17,7 +17,8 @@ import {
   IFollowUpPending,
 } from "./InfectionControlSlice";
 
-// the reasons a non-conformity was given, by name
+// the reasons of a non-conformity, or of the intervention a conforming
+// evaluation recorded, by name
 export const describeReasons = (evaluation: IAntimicrobialEvaluation) =>
   (evaluation.interventionReasons ?? [])
     .map((reason) => reason.name)
@@ -190,7 +191,11 @@ export function isEvaluationExpired(
 // how an evaluation stopped being in force, or that it still is
 // (retroactive: recorded for a period before the one in force, history only)
 export type EvaluationOutcome =
-  "valid" | "expired" | "superseded" | "closed" | "retroactive";
+  | "valid"
+  | "expired"
+  | "superseded"
+  | "closed"
+  | "retroactive";
 
 /**
  * Whether an evaluation over before the one in force starts: it is recorded
