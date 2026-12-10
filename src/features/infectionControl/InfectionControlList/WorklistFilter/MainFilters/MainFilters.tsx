@@ -66,7 +66,7 @@ export function MainFilters() {
   };
 
   useEffect(() => {
-    dispatch(getSegmentDepartments() as any);
+    dispatch(getSegmentDepartments());
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

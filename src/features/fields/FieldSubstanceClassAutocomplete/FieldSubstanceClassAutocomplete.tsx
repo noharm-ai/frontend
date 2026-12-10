@@ -8,18 +8,13 @@ import type { SelectProps } from "antd";
 import { useAppDispatch } from "src/store";
 import { Select } from "components/Inputs";
 import LoadBox from "components/LoadBox";
-import { searchSubstanceClasses } from "features/lists/ListsSlice";
+import {
+  searchSubstanceClasses,
+  IListThunkResult,
+  ISubstanceClass,
+} from "features/lists/ListsSlice";
 import notification from "components/notification";
 import { getErrorMessage } from "utils/errorHandler";
-
-import { IListThunkResult, listThunkParams } from "../listThunk";
-
-// a substance class found by name (GET /substance/class/find)
-interface ISubstanceClass {
-  id: string;
-  name: string;
-  parent?: string | null;
-}
 
 // a chosen class (labelInValue): its id and name
 export interface ISubstanceClassValue {
@@ -52,7 +47,7 @@ export function FieldSubstanceClassAutocomplete({
   const fetchData = async (value: string) => {
     setLoading(true);
 
-    dispatch(searchSubstanceClasses(listThunkParams({ term: value }))).then(
+    dispatch(searchSubstanceClasses({ term: value })).then(
       (response: IListThunkResult<ISubstanceClass>) => {
         setLoading(false);
 

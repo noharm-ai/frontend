@@ -41,7 +41,7 @@ export function SecondaryFilters() {
   const fetchUsers = (term: string) => {
     setLoadingUsers(true);
 
-    dispatch(searchUsers({ term } as any) as any).then((response: any) => {
+    dispatch(searchUsers({ term })).then((response: any) => {
       setLoadingUsers(false);
 
       if (response.error) {

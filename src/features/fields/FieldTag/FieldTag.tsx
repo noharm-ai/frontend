@@ -4,16 +4,9 @@ import type { SelectProps } from "antd";
 
 import { useAppDispatch, useAppSelector } from "src/store";
 import { Select } from "components/Inputs";
-import { getTags } from "features/lists/ListsSlice";
+import { getTags, IListThunkResult, ITag } from "features/lists/ListsSlice";
 import notification from "components/notification";
 import { getErrorMessage } from "utils/errorHandler";
-
-import { IListThunkResult, listThunkParams } from "../listThunk";
-
-// a tag of the list (GET /tag/list); tags are chosen by name
-interface ITag {
-  name: string;
-}
 
 interface IFieldTagProps extends Omit<SelectProps, "value" | "onChange"> {
   value?: string[] | null;
@@ -35,7 +28,7 @@ export function FieldTag({
 
   const fetchTags = () => {
     if (tagType && options.length === 0) {
-      dispatch(getTags(listThunkParams({ tagType, active: true }))).then(
+      dispatch(getTags({ tagType, active: true })).then(
         (response: IListThunkResult<ITag>) => {
           if (response.error) {
             notification.error({

@@ -54,7 +54,6 @@ export function ConfigManagerContact({ action }: Props) {
 
     // fetched on open, and only once per session
     if (list.length === 0) {
-      // @ts-expect-error ts 2554 - ListsSlice is not typed
       dispatch(getContactList({ role: "CONFIG_MANAGER" })).then(
         (response: any) => {
           if (response.error) {
