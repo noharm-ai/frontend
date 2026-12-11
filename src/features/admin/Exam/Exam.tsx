@@ -15,13 +15,13 @@ import BackTop from "components/BackTop";
 import { useAppDispatch, useAppSelector } from "src/store";
 import { PageHeader } from "styles/PageHeader.style";
 import { PageCard } from "styles/Utils.style";
-import CopyExamsModal from "features/admin/Exam/CopyExams/CopyExams";
-import MostFrequentExamsModal from "features/admin/Exam/MostFrequent/MostFrequent";
+import { CopyExams } from "features/admin/Exam/CopyExams/CopyExams";
+import { MostFrequent } from "features/admin/Exam/MostFrequent/MostFrequent";
 import { toDataSource } from "utils/index";
 import { setExam } from "./ExamForm/ExamFormSlice";
 import { upsertExamInList, IAdminExam } from "./ExamSlice";
 import { ExamForm } from "./ExamForm/ExamForm";
-import ExamsOrder from "./ExamsOrder/ExamsOrder";
+import { ExamsOrder } from "./ExamsOrder/ExamsOrder";
 import { Filter } from "./Filter/Filter";
 import { examColumns, IExamRow } from "./Table/columns";
 import PermissionService from "services/PermissionService";
@@ -140,8 +140,8 @@ export function Exam() {
         onAfterSave={(exam: IAdminExam) => dispatch(upsertExamInList(exam))}
       />
       <ExamsOrder open={examsOrderVisible} setOpen={setExamsOrderVisible} />
-      <CopyExamsModal open={copyExamsVisible} setOpen={setCopyExamsVisible} />
-      <MostFrequentExamsModal
+      <CopyExams open={copyExamsVisible} setOpen={setCopyExamsVisible} />
+      <MostFrequent
         open={mostFrequentModalVisible}
         setOpen={setMostFrequentModalVisible}
       />

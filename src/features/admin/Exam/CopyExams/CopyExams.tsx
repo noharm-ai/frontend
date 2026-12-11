@@ -1,6 +1,5 @@
-import React from "react";
-import { useSelector, useDispatch } from "react-redux";
 import { Formik } from "formik";
+import type { ModalProps } from "antd";
 import * as Yup from "yup";
 import { useTranslation } from "react-i18next";
 
@@ -10,14 +9,20 @@ import DefaultModal from "components/Modal";
 import { Select } from "components/Inputs";
 import { Form } from "styles/Form.style";
 import { getErrorMessage } from "utils/errorHandler";
+import { useAppDispatch, useAppSelector } from "src/store";
 
-import { copyExams } from "../ExamSlice";
+import { copyExams, ICopyExamsParams } from "../ExamSlice";
 
-function CopyExamsModal({ open, setOpen, ...props }) {
+interface ICopyExamsProps extends Omit<ModalProps, "open"> {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}
+
+export function CopyExams({ open, setOpen, ...props }: ICopyExamsProps) {
   const { t } = useTranslation();
-  const dispatch = useDispatch();
-  const status = useSelector((state) => state.admin.exam.copyExams.status);
-  const segmentList = useSelector((state) => state.segments.list);
+  const dispatch = useAppDispatch();
+  const status = useAppSelector((state) => state.admin.exam.copyExams.status);
+  const segmentList = useAppSelector((state) => state.segments.list);
 
   const validationSchema = Yup.object().shape({
     idSegmentOrigin: Yup.string()
@@ -27,18 +32,18 @@ function CopyExamsModal({ open, setOpen, ...props }) {
       .nullable()
       .required(t("validation.requiredField")),
   });
-  const initialValues = {
+  const initialValues: ICopyExamsParams = {
     idSegmentOrigin: null,
     idSegmentDestiny: null,
   };
 
-  const onSave = (params) => {
-    dispatch(copyExams(params)).then((response) => {
-      if (response.error) {
+  const onSave = (params: ICopyExamsParams) => {
+    dispatch(copyExams(params)).then((response: unknown) => {
+      if (copyExams.rejected.match(response)) {
         notification.error({
           message: getErrorMessage(response, t),
         });
-      } else {
+      } else if (copyExams.fulfilled.match(response)) {
         setOpen(false);
 
         notification.success({
@@ -67,7 +72,7 @@ function CopyExamsModal({ open, setOpen, ...props }) {
           centered
           destroyOnHidden
           onCancel={onCancel}
-          onOk={handleSubmit}
+          onOk={() => handleSubmit()}
           okText="Iniciar cópia"
           cancelText={t("actions.cancel")}
           confirmLoading={status === "loading"}
@@ -107,7 +112,7 @@ function CopyExamsModal({ open, setOpen, ...props }) {
                   status={
                     errors.idSegmentOrigin && touched.idSegmentOrigin
                       ? "error"
-                      : null
+                      : undefined
                   }
                   optionFilterProp="children"
                   showSearch
@@ -141,7 +146,7 @@ function CopyExamsModal({ open, setOpen, ...props }) {
                   status={
                     errors.idSegmentDestiny && touched.idSegmentDestiny
                       ? "error"
-                      : null
+                      : undefined
                   }
                   optionFilterProp="children"
                   showSearch
@@ -165,5 +170,3 @@ function CopyExamsModal({ open, setOpen, ...props }) {
     </Formik>
   );
 }
-
-export default CopyExamsModal;

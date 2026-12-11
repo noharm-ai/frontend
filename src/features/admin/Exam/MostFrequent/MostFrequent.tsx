@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from "react";
-import { useSelector, useDispatch } from "react-redux";
+import { useEffect, useState } from "react";
+import type { ChangeEvent, Key } from "react";
 import { Formik } from "formik";
+import type { TableColumnsType } from "antd";
+import type { TableRowSelection } from "antd/es/table/interface";
 import * as Yup from "yup";
 import { useTranslation } from "react-i18next";
 
@@ -12,31 +14,49 @@ import Empty from "components/Empty";
 import { Input, Select } from "components/Inputs";
 import { getErrorMessage } from "utils/errorHandler";
 import { Form } from "styles/Form.style";
+import { useAppDispatch, useAppSelector } from "src/store";
 
 import { fetchMostFrequent, addMostFrequent } from "../ExamSlice";
-import columns from "./columns";
+import { mostFrequentColumns, IMostFrequentRow } from "./columns";
 import { FilterContainer } from "./MostFrequent.style";
 
-function MostFrequentForm({ open, setOpen }) {
+interface IMostFrequentProps {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}
+
+interface IMostFrequentValues {
+  selectedKeys: Key[];
+  selectedExams: IMostFrequentRow[];
+  idSegment: number | null;
+}
+
+interface IFilter {
+  type: string | null;
+}
+
+export function MostFrequent({ open, setOpen }: IMostFrequentProps) {
   const { t } = useTranslation();
-  const dispatch = useDispatch();
-  const segmentList = useSelector((state) => state.segments.list);
-  const exams = useSelector((state) => state.admin.exam.fetchMostFrequent.list);
-  const fetchStatus = useSelector(
+  const dispatch = useAppDispatch();
+  const segmentList = useAppSelector((state) => state.segments.list);
+  const exams = useAppSelector(
+    (state) => state.admin.exam.fetchMostFrequent.list,
+  );
+  const fetchStatus = useAppSelector(
     (state) => state.admin.exam.fetchMostFrequent.status,
   );
-  const saveStatus = useSelector(
+  const saveStatus = useAppSelector(
     (state) => state.admin.exam.addMostFrequent.status,
   );
 
-  const [filter, setFilter] = useState({
+  const [filter, setFilter] = useState<IFilter>({
     type: null,
   });
 
   useEffect(() => {
     if (open) {
-      dispatch(fetchMostFrequent()).then((response) => {
-        if (response.error) {
+      dispatch(fetchMostFrequent()).then((response: unknown) => {
+        if (fetchMostFrequent.rejected.match(response)) {
           notification.error({
             message: getErrorMessage(response, t),
           });
@@ -50,7 +70,7 @@ function MostFrequentForm({ open, setOpen }) {
     selectedExams: Yup.array().min(1, "Selecione ao menos um exame"),
   });
 
-  const initialValues = {
+  const initialValues: IMostFrequentValues = {
     selectedKeys: [],
     selectedExams: [],
     idSegment: null,
@@ -63,22 +83,23 @@ function MostFrequentForm({ open, setOpen }) {
       let show = true;
 
       if (filter.type) {
-        show = show && i.type.toLowerCase().includes(filter.type.toLowerCase());
+        const type = filter.type;
+        show = show && i.type.toLowerCase().includes(type.toLowerCase());
       }
 
       return show;
     });
   };
 
-  const onSave = (params) => {
+  const onSave = (params: IMostFrequentValues) => {
     const save = () => {
       const payload = {
         idSegment: params.idSegment,
         examTypes: params.selectedExams.map((e) => e.type),
       };
 
-      dispatch(addMostFrequent(payload)).then((response) => {
-        if (response.error) {
+      dispatch(addMostFrequent(payload)).then((response: unknown) => {
+        if (addMostFrequent.rejected.match(response)) {
           notification.error({
             message: getErrorMessage(response, t),
           });
@@ -116,14 +137,18 @@ function MostFrequentForm({ open, setOpen }) {
     });
   };
 
-  const getDatasource = () => {
+  const getDatasource = (): IMostFrequentRow[] => {
     return filterList().map((d) => ({
       key: `${d.type}`,
       ...d,
     }));
   };
 
-  const rowSelection = (selected, setFieldValue) => ({
+  const rowSelection = (
+    selected: Key[],
+    setFieldValue: (field: string, value: unknown) => unknown,
+    // components/Table is still JS, so it types its rows as unknown
+  ): TableRowSelection<unknown> => ({
     type: "checkbox",
     selectedRowKeys: selected,
     preserveSelectedRowKeys: true,
@@ -151,7 +176,7 @@ function MostFrequentForm({ open, setOpen }) {
           centered
           destroyOnHidden
           onCancel={onCancel}
-          onOk={handleSubmit}
+          onOk={() => handleSubmit()}
           okText="Adicionar Exames"
           cancelText={t("actions.cancel")}
           confirmLoading={saveStatus === "loading"}
@@ -179,7 +204,7 @@ function MostFrequentForm({ open, setOpen }) {
                   style={{ width: 300 }}
                   placeholder="Procurar por exame"
                   allowClear
-                  onChange={(ev) =>
+                  onChange={(ev: ChangeEvent<HTMLInputElement>) =>
                     setFilter({
                       ...filter,
                       ...{ type: ev.target.value },
@@ -190,13 +215,12 @@ function MostFrequentForm({ open, setOpen }) {
             </FilterContainer>
 
             {errors.selectedExams && touched.selectedExams && (
-              <div className="form-error">{errors.selectedExams}</div>
+              <div className="form-error">{String(errors.selectedExams)}</div>
             )}
 
             <ExpandableTable
               rowSelection={rowSelection(values.selectedKeys, setFieldValue)}
-              columns={columns(t)}
-              pagination={true}
+              columns={mostFrequentColumns() as TableColumnsType<unknown>}
               loading={fetchStatus === "loading"}
               locale={{
                 emptyText: (
@@ -206,9 +230,7 @@ function MostFrequentForm({ open, setOpen }) {
                   />
                 ),
               }}
-              dataSource={
-                fetchStatus !== "loading" ? getDatasource(values) : []
-              }
+              dataSource={fetchStatus !== "loading" ? getDatasource() : []}
               showSorterTooltip={false}
             />
 
@@ -225,7 +247,7 @@ function MostFrequentForm({ open, setOpen }) {
                   onChange={(value) => setFieldValue("idSegment", value)}
                   value={values.idSegment}
                   status={
-                    errors.idSegment && touched.idSegment ? "error" : null
+                    errors.idSegment && touched.idSegment ? "error" : undefined
                   }
                   optionFilterProp="children"
                   showSearch
@@ -249,5 +271,3 @@ function MostFrequentForm({ open, setOpen }) {
     </Formik>
   );
 }
-
-export default MostFrequentForm;

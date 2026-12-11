@@ -1,5 +1,3 @@
-import React from "react";
-import { useSelector, useDispatch } from "react-redux";
 import { Formik } from "formik";
 import * as Yup from "yup";
 import { useTranslation } from "react-i18next";
@@ -9,18 +7,26 @@ import Heading from "components/Heading";
 import DefaultModal from "components/Modal";
 import { Form } from "styles/Form.style";
 import { getErrorMessage } from "utils/errorHandler";
+import { useAppDispatch, useAppSelector } from "src/store";
 import { setExamsOrder } from "../ExamSlice";
-import ExamsOrderBase from "./Base";
+import { ExamsOrderBase, IExamsOrderValues } from "./Base";
 
-export default function ExamsOrder({ open, setOpen }) {
+interface IExamsOrderProps {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}
+
+export function ExamsOrder({ open, setOpen }: IExamsOrderProps) {
   const { t } = useTranslation();
-  const dispatch = useDispatch();
-  const status = useSelector((state) => state.admin.exam.setExamsOrder.status);
+  const dispatch = useAppDispatch();
+  const status = useAppSelector(
+    (state) => state.admin.exam.setExamsOrder.status,
+  );
 
   const validationSchema = Yup.object().shape({
     idSegment: Yup.string().required(t("validation.requiredField")),
   });
-  const initialValues = {
+  const initialValues: IExamsOrderValues = {
     idSegment: null,
     exams: {
       exam0: null,
@@ -47,14 +53,14 @@ export default function ExamsOrder({ open, setOpen }) {
     open,
   };
 
-  const onSave = (params) => {
+  const onSave = (params: IExamsOrderValues) => {
     const payload = {
       idSegment: params.idSegment,
       exams: Object.values(params.exams).map((v) => v),
     };
 
-    dispatch(setExamsOrder(payload)).then((response) => {
-      if (response.error) {
+    dispatch(setExamsOrder(payload)).then((response: unknown) => {
+      if (setExamsOrder.rejected.match(response)) {
         notification.error({
           message: getErrorMessage(response, t),
         });
@@ -86,7 +92,7 @@ export default function ExamsOrder({ open, setOpen }) {
           centered
           destroyOnHidden
           onCancel={onCancel}
-          onOk={handleSubmit}
+          onOk={() => handleSubmit()}
           okText={t("actions.save")}
           cancelText={t("actions.cancel")}
           confirmLoading={status === "loading"}
