@@ -21,6 +21,9 @@ export interface IAdminExam {
 /** An exam that may be added to a segment's most frequent list. */
 export interface IMostFrequentExam {
   type: string;
+  count?: number;
+  min?: number | null;
+  max?: number | null;
   [key: string]: unknown;
 }
 
@@ -46,6 +49,11 @@ export interface ISetExamsOrderParams {
 
 interface IListResponse<T> {
   data: { data: T[] };
+}
+
+/** `copyExams` answers with the number of exams inserted in the destiny. */
+export interface ICopyExamsResponse {
+  data: { data: number };
 }
 
 type Status = "idle" | "loading" | "succeeded" | "failed";
@@ -149,7 +157,7 @@ export const setExamsOrder = createAsyncThunk<
 });
 
 export const copyExams = createAsyncThunk<
-  unknown,
+  ICopyExamsResponse,
   ICopyExamsParams,
   { rejectValue: unknown }
 >("admin-exam/copy-exams", async (params, thunkAPI) => {

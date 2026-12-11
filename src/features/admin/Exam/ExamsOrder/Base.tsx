@@ -1,38 +1,53 @@
-import React, { useEffect } from "react";
-import { useSelector, useDispatch } from "react-redux";
+import { useEffect } from "react";
 import { useFormikContext } from "formik";
+import type { FormikErrors, FormikTouched } from "formik";
 
 import { Select } from "components/Inputs";
-import { listExamsOrder } from "../ExamSlice";
+import { useAppDispatch, useAppSelector } from "src/store";
+import { listExamsOrder, IAdminExam } from "../ExamSlice";
 
-export default function ExamsOrderBase() {
-  const dispatch = useDispatch();
-  const { values, setFieldValue, errors, touched } = useFormikContext();
-  const list = useSelector((state) => state.admin.exam.setExamsOrder.list);
-  const listLoading = useSelector(
-    (state) => state.admin.exam.setExamsOrder.status === "loading"
+/** Slot name (`exam0`…`exam19`) → exam type shown in that position. */
+type ExamSlots = Record<string, string | null>;
+
+export interface IExamsOrderValues {
+  idSegment: number | null;
+  exams: ExamSlots;
+  // kept in the values so reopening the modal reinitializes the form
+  open: boolean;
+}
+
+export function ExamsOrderBase() {
+  const dispatch = useAppDispatch();
+  const { values, setFieldValue, errors, touched } =
+    useFormikContext<IExamsOrderValues>();
+  const list = useAppSelector((state) => state.admin.exam.setExamsOrder.list);
+  const listLoading = useAppSelector(
+    (state) => state.admin.exam.setExamsOrder.status === "loading",
   );
-  const segmentList = useSelector((state) => state.segments.list);
+  const segmentList = useAppSelector((state) => state.segments.list);
 
   useEffect(() => {
     if (values.idSegment) {
       dispatch(listExamsOrder({ idSegment: values.idSegment })).then(
-        (response) => {
+        (response: unknown) => {
+          // a failed list leaves the slots as they are
+          if (!listExamsOrder.fulfilled.match(response)) return;
+
           const examList = [...response.payload.data.data].sort((a, b) => {
-            const v1 = a.order === null ? 99 : a.order;
-            const v2 = b.order === null ? 99 : b.order;
+            const v1 = a.order ?? 99;
+            const v2 = b.order ?? 99;
             return v1 - v2;
           });
 
           Object.keys(values.exams).forEach((e, idx) => {
             setFieldValue(`exams.${e}`, examList[idx]?.type ?? "");
           });
-        }
+        },
       );
     }
   }, [values.idSegment]); //eslint-disable-line
 
-  const setExam = (attr, value) => {
+  const setExam = (attr: string, value: string | null) => {
     Object.keys(values.exams).forEach((e) => {
       if (values.exams[e] === value) {
         setFieldValue(`exams.${e}`, null);
@@ -56,7 +71,7 @@ export default function ExamsOrderBase() {
           <Select
             onChange={(value) => setFieldValue("idSegment", value)}
             value={values.idSegment}
-            status={errors.idSegment && touched.idSegment ? "error" : null}
+            status={errors.idSegment && touched.idSegment ? "error" : undefined}
             placeholder="Selecione o segmento"
             optionFilterProp="children"
             showSearch
@@ -89,6 +104,7 @@ export default function ExamsOrderBase() {
         >
           {Object.keys(values.exams).map((e, idx) => (
             <ExamField
+              key={e}
               errors={errors}
               touched={touched}
               values={values}
@@ -105,6 +121,17 @@ export default function ExamsOrderBase() {
   );
 }
 
+interface IExamFieldProps {
+  errors: FormikErrors<IExamsOrderValues>;
+  touched: FormikTouched<IExamsOrderValues>;
+  values: IExamsOrderValues;
+  listLoading: boolean;
+  list: IAdminExam[];
+  idx: number;
+  e: string;
+  setExam: (attr: string, value: string | null) => void;
+}
+
 function ExamField({
   errors,
   touched,
@@ -114,22 +141,23 @@ function ExamField({
   idx,
   e,
   setExam,
-}) {
+}: IExamFieldProps) {
+  const examErrors = errors.exams as FormikErrors<ExamSlots> | undefined;
+  const examTouched = touched.exams as FormikTouched<ExamSlots> | undefined;
+  const error = examErrors?.[e] && examTouched?.[e] ? examErrors[e] : null;
+
   return (
     <div
-      key={e}
-      className={`form-row ${
-        errors.exams && errors.exams[e] && touched.exams[e] ? "error" : ""
-      }`}
+      className={`form-row ${error ? "error" : ""}`}
       style={{ marginTop: "15px" }}
     >
       <div className="form-input">
         <Select
-          onChange={(value) => setExam(e, value || "", idx)}
-          value={values.exams[e]}
-          status={
-            errors.exams && errors.exams[e] && touched.exams[e] ? "error" : null
+          onChange={(value) =>
+            setExam(e, typeof value === "string" ? value : "")
           }
+          value={values.exams[e]}
+          status={error ? "error" : undefined}
           loading={listLoading}
           optionFilterProp="children"
           showSearch
@@ -144,9 +172,7 @@ function ExamField({
           ))}
         </Select>
       </div>
-      {errors.exams && errors.exams[e] && touched.exams[e] && (
-        <div className="form-error">{errors.exams[e]}</div>
-      )}
+      {error && <div className="form-error">{error}</div>}
     </div>
   );
 }
